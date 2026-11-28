@@ -400,11 +400,15 @@ test("trade separates real events, exposes inline choices and keeps the layout r
       ).toBeLessThanOrEqual(width + 1);
     }
     await page.setViewportSize({ width: 1512, height: 827 });
+    // Resizing from mobile remounts the desktop entry panel after the resize event.
+    // Wait for it before measuring contrast of its animated entry values.
+    await expect(page.locator(".trade-layout > .composer")).toBeVisible();
     await page.waitForFunction(
       () =>
         document
           .getAnimations()
           .every((animation) => animation.playState !== "running"),
+      undefined,
       { timeout: 5000 },
     );
     const audit = await new AxeBuilder({ page })
