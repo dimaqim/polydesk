@@ -49,6 +49,9 @@ test("private routes require a real verified session", async ({
   await expect(page).toHaveURL(/\/login/);
   const response = await request.get("/api/workspace");
   expect(response.status()).toBe(401);
+  expect(
+    (await request.get("/api/market-stream?marketId=unknown")).status(),
+  ).toBe(401);
   const result = await request.post("/api/workspace", {
     data: { document: {}, revision: 0 },
     headers: { origin: "https://attacker.invalid" },
@@ -116,6 +119,10 @@ test("wallet metadata is saved to Supabase, received in another tab, and cannot 
   context,
 }) => {
   test.setTimeout(60000);
+  // Prove delivery through Realtime rather than the version-poll fallback.
+  await context.route("**/api/workspace?version=1", (route) =>
+    route.fulfill({ status: 204 }),
+  );
   await login(page);
   await page.goto("/wallets");
   await page
@@ -252,6 +259,103 @@ test("MetaMask permission can be retried without trading authentication or walle
           .walletPermissionCalls,
     ),
   ).toEqual(["eth_requestAccounts", "eth_requestAccounts"]);
+});
+
+test("live server fallback streams real books without resetting the order draft", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.LIVE_MARKET_TEST !== "1",
+    "Requires the real production upstream; no quote fixtures.",
+  );
+  test.setTimeout(90000);
+  await page.routeWebSocket(
+    "wss://ws-subscriptions-clob.polymarket.com/**",
+    (socket) => socket.close(),
+  );
+  await page.addInitScript(() => {
+    const Original = window.EventSource;
+    Object.assign(window, {
+      receivedQuoteFrames: 0,
+      EventSource: class extends Original {
+        constructor(url: string | URL, options?: EventSourceInit) {
+          super(url, options);
+          this.addEventListener("message", () => {
+            const target = window as unknown as { receivedQuoteFrames: number };
+            target.receivedQuoteFrames++;
+          });
+        }
+      },
+    });
+  });
+  await login(page);
+  await page.goto("/wallets");
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page
+    .getByLabel("Адрес кошелька Polymarket", { exact: true })
+    .fill("0x0000000000000000000000000000000000000001");
+  await page
+    .getByRole("button", { name: "Добавить для просмотра", exact: true })
+    .click();
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  await page.goto("/trade");
+  const timestamp = Math.floor(Date.now() / 300000) * 300;
+  await page
+    .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+    .fill(`https://polymarket.com/event/btc-updown-5m-${timestamp}`);
+  await page
+    .getByRole("button", { name: "Открыть рынок", exact: true })
+    .click();
+  await expect(page.locator(".catalog-row").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Тип заявки", exact: true }).click();
+  await page.getByRole("option", { name: "Лимитная", exact: true }).click();
+  const amount = page.getByRole("spinbutton", {
+    name: "Сумма сделки",
+    exact: true,
+  });
+  const price = page.getByRole("spinbutton", {
+    name: "Лимитная цена",
+    exact: true,
+  });
+  await amount.fill("27.35");
+  await price.fill("0.43");
+  const chosen = await page
+    .locator(".wallet-choice[aria-checked='true']")
+    .count();
+  expect(chosen).toBe(1);
+  await expect(page.locator("[data-feed-status]")).toHaveAttribute(
+    "data-feed-status",
+    "live",
+    { timeout: 25000 },
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { receivedQuoteFrames: number })
+              .receivedQuoteFrames,
+        ),
+      { timeout: 15000 },
+    )
+    .toBeGreaterThan(2);
+  await expect(amount).toHaveValue("27.35");
+  await expect(price).toHaveValue("0.43");
+  await expect(page.locator(".wallet-choice[aria-checked='true']")).toHaveCount(
+    chosen,
+  );
+  const books = await page
+    .locator(".book-half")
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().height),
+    );
+  expect(books.length).toBe(2);
+  expect(books.every((height) => height <= 381)).toBe(true);
 });
 
 test("logout clears the previous workspace before a different account signs in", async ({
