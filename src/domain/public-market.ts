@@ -60,7 +60,7 @@ function levels(value: unknown, side: "bids" | "asks"): Level[] {
         .slice(0, 100)
     : [];
 }
-export async function loadPublicEvent(input: string) {
+export async function loadPublicEvent(input: string, details = true) {
   const { eventSlug, marketSlug } = parseMarketUrl(input);
   const rawEvent = await json(
     `https://gamma-api.polymarket.com/events/slug/${encodeURIComponent(eventSlug)}`,
@@ -158,7 +158,7 @@ export async function loadPublicEvent(input: string) {
           let bids: Level[] = [],
             asks: Level[] = [],
             history: { time: number; value: number }[] = [];
-          if (item.id === selected.id && tokens[index]) {
+          if (details && item.id === selected.id && tokens[index]) {
             const end = isShort
                 ? Math.min(Date.now(), Date.parse(ends))
                 : Date.now(),

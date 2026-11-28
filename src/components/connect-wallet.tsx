@@ -27,8 +27,9 @@ export function ConnectWallet({
     setBusy(true);
     setError("");
     try {
-      const { connectAccount } = await import("@/domain/live-wallet");
-      const result = await connectAccount(address.trim() || undefined);
+      const { connectInjectedWallet } =
+        await import("@/domain/injected-wallet");
+      const result = await connectInjectedWallet(address.trim() || undefined);
       useWorkspace.getState().attachWallet(result.wallet, result.signer);
       onClose();
       setAddress("");
@@ -45,26 +46,26 @@ export function ConnectWallet({
       open={open}
       onClose={onClose}
       title="Добавить кошелёк"
-      description="Подключите кошелёк для подписи операций или добавьте публичный адрес для просмотра."
+      description="Подключите MetaMask или добавьте публичный адрес для просмотра."
     >
       <div className="wallet-connect-content">
         <Field label="Адрес кошелька Polymarket">
           <Input
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="0x…"
+            placeholder="0x… (необязательно для MetaMask)"
             autoComplete="off"
             spellCheck={false}
           />
         </Field>
         <p className="muted">
-          Используйте адрес из профиля Polymarket. Приватные ключи и seed-фразы
-          не нужны.
+          Для MetaMask можно оставить поле пустым. Если торгуете через отдельный
+          кошелёк Polymarket, укажите адрес из его профиля.
         </p>
         <ErrorMessage>{error}</ErrorMessage>
         <Button variant="primary" onClick={connect} disabled={busy}>
           <Wallet size={17} />
-          {busy ? "Подключаем…" : "Подключить кошелёк"}
+          {busy ? "Подтвердите в MetaMask…" : "Подключить MetaMask"}
         </Button>
         <Button onClick={add} disabled={busy || !address.trim()}>
           Добавить для просмотра

@@ -8,11 +8,13 @@ export function addressLookup(
   resolve = lookup,
 ): LookupFunction {
   return (hostname, options, callback) => {
-    resolve(hostname, { all: true }, (error, addresses) => {
+    // Vercel Functions have IPv4 egress. Including AAAA records here can make
+    // every retry select an unreachable IPv6 address before any A record.
+    resolve(hostname, { all: true, family: 4 }, (error, addresses) => {
       if (error) return callback(error, []);
-      const ordered = [...addresses].sort((a, b) =>
-        a.address.localeCompare(b.address),
-      );
+      const ordered = addresses
+        .filter((address) => address.family === 4)
+        .sort((a, b) => a.address.localeCompare(b.address));
       const address = ordered[attempt % ordered.length];
       if (!address)
         return callback(

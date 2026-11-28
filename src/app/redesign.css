@@ -2907,6 +2907,9 @@ small {
 }
 body {
   font-size: 14px;
+  font-weight: 450;
+  line-height: 1.55;
+  font-synthesis: none;
 }
 .workspace-bar > .workspace-switch {
   margin-left: 0;
@@ -2919,7 +2922,7 @@ body {
 .page-header h1 {
   font-size: 30px;
   font-weight: 650;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
 }
 .header-date,
 .workspace-location {
@@ -2927,6 +2930,7 @@ body {
 }
 .button {
   font-size: 14px;
+  font-weight: 550;
   min-height: 40px;
 }
 .field > span,
@@ -2940,6 +2944,8 @@ body {
 }
 .panel-head h2 {
   font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .panel-head p {
   font-size: 13px;

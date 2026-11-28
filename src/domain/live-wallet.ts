@@ -1,10 +1,5 @@
 "use client";
-import {
-  createWalletClient,
-  custom,
-  erc20Abi,
-  type EIP1193Provider,
-} from "viem";
+import { createWalletClient, custom, erc20Abi } from "viem";
 import { polygon } from "viem/chains";
 import { POLYMARKET_COLLATERAL } from "./contracts";
 import {
@@ -15,18 +10,14 @@ import {
 } from "@polymarket/client";
 import { signerFrom } from "@polymarket/client/viem";
 import type { FundingRequest, OrderRequest, State, Wallet } from "./types";
+import {
+  connectInjectedWallet,
+  ensurePolygon,
+  metamaskProvider,
+} from "./injected-wallet";
 const clients = new Map<string, SecureClient>();
-function provider() {
-  const injected = (window as unknown as { ethereum?: EIP1193Provider })
-    .ethereum;
-  if (!injected)
-    throw Error(
-      "Установите кошелёк с поддержкой Ethereum, например MetaMask, и откройте сайт в его браузере.",
-    );
-  return injected;
-}
 async function authenticate(wallet?: string, expectedSigner?: string) {
-  const injected = provider();
+  const injected = await metamaskProvider();
   const walletClient = createWalletClient({
     chain: polygon,
     transport: custom(injected),
@@ -37,6 +28,7 @@ async function authenticate(wallet?: string, expectedSigner?: string) {
     throw Error(
       "Выберите в расширении аккаунт, который управляет этим кошельком.",
     );
+  await ensurePolygon(injected);
   const signerClient = createWalletClient({
     account,
     chain: polygon,
@@ -44,20 +36,27 @@ async function authenticate(wallet?: string, expectedSigner?: string) {
   });
   const client = await createSecureClient({
     signer: signerFrom(signerClient),
-    ...(wallet ? { wallet } : {}),
+    // An omitted wallet must not trigger SDK deposit-wallet deployment.
+    wallet: wallet ?? account,
   });
   clients.set(client.account.wallet.toLowerCase(), client);
   return client;
 }
 export async function connectAccount(wallet?: string) {
-  const client = await authenticate(wallet);
-  return { wallet: client.account.wallet, signer: client.account.signer };
+  return connectInjectedWallet(wallet);
 }
 async function forWallet(wallet: Wallet) {
   if (wallet.walletType !== "injected" || !wallet.signerAddress)
     throw Error(
       `Подключите «${wallet.name}» через расширение для подписи операций.`,
     );
+  const injected = await metamaskProvider();
+  const accounts = await injected.request({ method: "eth_accounts" });
+  if (accounts[0]?.toLowerCase() !== wallet.signerAddress.toLowerCase())
+    throw Error(
+      "Выберите в MetaMask аккаунт, который управляет этим кошельком.",
+    );
+  await ensurePolygon(injected);
   return (
     clients.get(wallet.tradingWalletAddress.toLowerCase()) ??
     authenticate(wallet.tradingWalletAddress, wallet.signerAddress)
@@ -175,7 +174,7 @@ export async function cancelLiveOrders(state: State, ids: string[]) {
 export async function fundingSource() {
   const walletClient = createWalletClient({
     chain: polygon,
-    transport: custom(provider()),
+    transport: custom(await metamaskProvider()),
   });
   const [address] = await walletClient.requestAddresses();
   if (!address) throw Error("Не удалось получить адрес отправителя.");
@@ -190,7 +189,7 @@ export async function fundingSource() {
 export async function transferLive(state: State, request: FundingRequest) {
   const walletClient = createWalletClient({
     chain: polygon,
-    transport: custom(provider()),
+    transport: custom(await metamaskProvider()),
   });
   const [account] = await walletClient.requestAddresses();
   if (!account) throw Error("Подключите кошелёк отправителя.");

@@ -143,6 +143,8 @@ describe("Polymarket URL and public data boundary", () => {
       { address: "192.0.2.3", family: 4 },
       { address: "192.0.2.1", family: 4 },
       { address: "192.0.2.2", family: 4 },
+      { address: "2600:9000::1", family: 6 },
+      { address: "2600:9000::2", family: 6 },
     ];
     const resolve = vi.fn((_host, _options, cb) =>
       cb(null, [...addresses].reverse()),
@@ -161,6 +163,22 @@ describe("Polymarket URL and public data boundary", () => {
       addresses.reverse();
     }
     expect(new Set(tried).size).toBe(3);
+    expect(tried.every((address) => !address.includes(":"))).toBe(true);
+    expect(resolve).toHaveBeenCalledWith(
+      "gamma-api.polymarket.com",
+      { all: true, family: 4 },
+      expect.any(Function),
+    );
+  });
+  it("opens event metadata without waiting for book or history requests", async () => {
+    const request = mockPublicData();
+    const result = await loadPublicEvent(
+      "https://polymarket.com/event/btc-updown-5m-1795883400",
+      false,
+    );
+    expect(result.selectedId).toBe("pm-42");
+    expect(result.markets[0].outcomes[0].history).toEqual([]);
+    expect(request).toHaveBeenCalledTimes(1);
   });
   it("keeps live sports open beyond their planned end when Polymarket still accepts orders", async () => {
     const m = {

@@ -1,0 +1,129 @@
+"use client";
+import type { EIP1193Provider } from "viem";
+
+type InjectedProvider = EIP1193Provider & {
+  isMetaMask?: boolean;
+  isPhantom?: boolean;
+  isBraveWallet?: boolean;
+  providers?: InjectedProvider[];
+  on?: (event: string, listener: () => void) => void;
+};
+type Announcement = CustomEvent<{
+  info: { rdns: string };
+  provider: InjectedProvider;
+}>;
+let selected: InjectedProvider | undefined;
+let discovery: Promise<InjectedProvider> | undefined;
+const addressPattern = /^0x[0-9a-fA-F]{40}$/;
+
+/** Select MetaMask explicitly when several extensions inject Ethereum providers. */
+export async function metamaskProvider(): Promise<InjectedProvider> {
+  if (selected) return selected;
+  if (discovery) return discovery;
+  discovery = new Promise<InjectedProvider>((resolve, reject) => {
+    const legacy = (window as unknown as { ethereum?: InjectedProvider })
+      .ethereum;
+    const finish = (provider?: InjectedProvider) => {
+      clearTimeout(timer);
+      window.removeEventListener("eip6963:announceProvider", announce);
+      if (provider) {
+        selected = provider;
+        resolve(provider);
+      } else {
+        reject(
+          Error(
+            "MetaMask не найден. Включите расширение MetaMask для этого сайта и обновите страницу.",
+          ),
+        );
+      }
+    };
+    const announce = (event: Event) => {
+      const detail = (event as Announcement).detail;
+      if (detail?.info?.rdns === "io.metamask" && detail.provider)
+        finish(detail.provider);
+    };
+    window.addEventListener("eip6963:announceProvider", announce);
+    const timer = setTimeout(() => {
+      const providers = legacy?.providers ?? (legacy ? [legacy] : []);
+      finish(
+        providers.find((p) => p.isMetaMask && !p.isPhantom && !p.isBraveWallet),
+      );
+    }, 200);
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+  }).finally(() => {
+    discovery = undefined;
+  });
+  return discovery;
+}
+
+export function walletError(error: unknown): string {
+  let current = error;
+  for (
+    let depth = 0;
+    depth < 5 && current && typeof current === "object";
+    depth++
+  ) {
+    const item = current as { code?: number; cause?: unknown };
+    if (item.code === 4001)
+      return "Подключение отменено в MetaMask. Вы можете попробовать ещё раз.";
+    if (item.code === -32002)
+      return "В MetaMask уже открыт запрос. Откройте расширение и подтвердите или отмените его.";
+    if (item.code === 4100)
+      return "Разрешите этому сайту доступ к выбранному аккаунту в MetaMask.";
+    current = item.cause;
+  }
+  return error instanceof Error &&
+    /MetaMask|адрес|аккаунт|кошелёк|Polygon/.test(error.message)
+    ? error.message
+    : "Не удалось подключить MetaMask. Проверьте расширение и повторите попытку.";
+}
+
+/** Connecting is only an account permission request: no API keys, signatures or wallet deployment. */
+export async function connectInjectedWallet(wallet?: string) {
+  if (wallet && !addressPattern.test(wallet))
+    throw Error(
+      "Введите корректный адрес кошелька Polymarket: 0x и 40 символов.",
+    );
+  try {
+    const provider = await metamaskProvider();
+    const accounts = await provider.request({ method: "eth_requestAccounts" });
+    const signer = accounts[0];
+    if (!signer || !addressPattern.test(signer))
+      throw Error(
+        "MetaMask не предоставил доступ к аккаунту. Выберите аккаунт в расширении.",
+      );
+    return { wallet: wallet ?? signer, signer };
+  } catch (error) {
+    throw Error(walletError(error));
+  }
+}
+
+export async function ensurePolygon(provider: EIP1193Provider) {
+  const chain = await provider.request({ method: "eth_chainId" });
+  if (Number(chain) === 137) return;
+  try {
+    await provider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0x89" }],
+    });
+  } catch (error) {
+    const code = (error as { code?: number }).code;
+    if (code !== 4902) throw error;
+    await provider.request({
+      method: "wallet_addEthereumChain",
+      params: [
+        {
+          chainId: "0x89",
+          chainName: "Polygon Mainnet",
+          nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 },
+          rpcUrls: ["https://polygon-bor-rpc.publicnode.com"],
+          blockExplorerUrls: ["https://polygonscan.com"],
+        },
+      ],
+    });
+    await provider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: "0x89" }],
+    });
+  }
+}

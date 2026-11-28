@@ -8,20 +8,19 @@ import "./globals.css";
 import "./redesign.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
-const golos = localFont({
-  src: "./fonts/golos-text-latin-wght-normal.woff2",
-  weight: "400 900",
+const montserrat = localFont({
+  src: "./fonts/montserrat-latin-wght-normal.woff2",
+  weight: "100 900",
   style: "normal",
   variable: "--font-ui",
   display: "swap",
 });
-const golosCyrillic = localFont({
-  src: "./fonts/golos-text-cyrillic-wght-normal.woff2",
-  weight: "400 900",
+const montserratCyrillic = localFont({
+  src: "./fonts/montserrat-cyrillic-wght-normal.woff2",
+  weight: "100 900",
   style: "normal",
   variable: "--font-ui-cyrillic",
   display: "swap",
-  preload: false,
 });
 export const metadata: Metadata = {
   title: "PolyDesk — Торговое пространство",
@@ -44,7 +43,7 @@ export default function RootLayout({
       lang="ru"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${golos.variable} ${golosCyrillic.variable}`}
+      className={`${montserrat.variable} ${montserratCyrillic.variable}`}
     >
       <body>
         <Providers>

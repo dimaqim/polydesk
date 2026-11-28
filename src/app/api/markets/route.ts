@@ -8,7 +8,12 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   try {
-    return Response.json(await loadPublicEvent(input));
+    return Response.json(
+      await loadPublicEvent(
+        input,
+        new URL(request.url).searchParams.get("details") !== "0",
+      ),
+    );
   } catch (error) {
     console.error("Polymarket market data request failed", error);
     const message =

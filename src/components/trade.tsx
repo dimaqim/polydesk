@@ -58,9 +58,13 @@ const Chart = dynamic(() => import("./chart"), {
   ssr: false,
   loading: () => <div className="chart-skeleton" />,
 });
-async function requestPublicMarket(input: string, signal: AbortSignal) {
+async function requestPublicMarket(
+  input: string,
+  signal: AbortSignal,
+  details = false,
+) {
   const response = await fetch(
-    `/api/markets?url=${encodeURIComponent(input)}`,
+    `/api/markets?url=${encodeURIComponent(input)}&details=${details ? "1" : "0"}`,
     {
       signal,
       cache: "no-store",
@@ -876,12 +880,7 @@ function LoadedTradeWorkspace() {
     }
   }
   useEffect(() => {
-    if (
-      market.source !== "polymarket" ||
-      market.status === "Closed" ||
-      loadingMarket
-    )
-      return;
+    if (market.source !== "polymarket" || loadingMarket) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
@@ -891,6 +890,7 @@ function LoadedTradeWorkspace() {
           const result = await requestPublicMarket(
             `https://polymarket.com/event/${market.eventSlug ?? market.slug}/${market.slug}`,
             AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+            true,
           );
           if (controller.signal.aborted) return;
           // Refreshing must not undo a user's removal from the catalog.
@@ -909,10 +909,22 @@ function LoadedTradeWorkspace() {
                     return old
                       ? {
                           ...o,
-                          price: old.price,
-                          bids: old.bids,
-                          asks: old.asks,
-                          history: old.history,
+                          price:
+                            old.bids.length || old.asks.length
+                              ? old.price
+                              : o.price,
+                          bids: old.bids.length ? old.bids : o.bids,
+                          asks: old.asks.length ? old.asks : o.asks,
+                          history: [
+                            ...new Map(
+                              [...o.history, ...old.history].map((p) => [
+                                p.time,
+                                p,
+                              ]),
+                            ).values(),
+                          ]
+                            .sort((a, b) => a.time - b.time)
+                            .slice(-10000),
                         }
                       : o;
                   }),
@@ -928,9 +940,11 @@ function LoadedTradeWorkspace() {
           );
         }
       }
-      timer = setTimeout(() => void refresh(), 60000);
+      if (market.status !== "Closed")
+        timer = setTimeout(() => void refresh(), 60000);
     };
-    timer = setTimeout(() => void refresh(), hasTokens ? 60000 : 0);
+    // Render event metadata first; enrich history/books without blocking opening.
+    timer = setTimeout(() => void refresh(), 0);
     return () => {
       controller.abort();
       clearTimeout(timer);
