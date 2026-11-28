@@ -27,6 +27,7 @@ interface Store {
   workspaceId: string;
   syncStatus: "loading" | "saved" | "saving" | "error";
   refresh: () => Promise<void>;
+  refreshBalances: () => Promise<void>;
   attachWallet: (address: string, signer?: string) => void;
   sync: (raw: unknown) => void;
   clearToast: () => void;
@@ -71,6 +72,7 @@ export const useWorkspace = create<Store>((set, get) => {
   let flushing = false;
   let flushPromise: Promise<void> | undefined;
   let session = 0;
+  let balanceRefresh: Promise<void> | undefined;
   let load: Promise<void> | undefined;
   let mutation = 0;
   const flush = (): Promise<void> => {
@@ -187,6 +189,33 @@ export const useWorkspace = create<Store>((set, get) => {
         syncStatus: "saved",
         error: "",
       });
+    },
+    async refreshBalances() {
+      if (balanceRefresh) return balanceRefresh;
+      const epoch = session;
+      balanceRefresh = (async () => {
+        const { syncWallet } = await import("./live-wallet");
+        const wallets = [...get().data.wallets];
+        let failed = 0;
+        for (let index = 0; index < wallets.length; index += 2) {
+          if (epoch !== session || document.visibilityState !== "visible")
+            break;
+          const results = await Promise.allSettled(
+            wallets.slice(index, index + 2).map((wallet) => syncWallet(wallet)),
+          );
+          failed += results.filter((r) => r.status === "rejected").length;
+        }
+        if (epoch !== session) return;
+        await get().refresh();
+        if (failed)
+          set({
+            toast:
+              "Часть кошельков не обновлена. Последние подтверждённые данные сохранены.",
+          });
+      })().finally(() => {
+        balanceRefresh = undefined;
+      });
+      return balanceRefresh;
     },
     attachWallet(address, signer) {
       if (

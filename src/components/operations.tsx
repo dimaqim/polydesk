@@ -245,7 +245,7 @@ export function FundingPage() {
                 {selected.map((w) => (
                   <Field
                     key={w.id}
-                    label={`${w.name} · ${mode === "Percentage" ? "%" : "USDC"}`}
+                    label={`${w.name} · ${mode === "Percentage" ? "%" : "pUSD"}`}
                   >
                     <Input
                       aria-label={`Перевод ${w.name}`}

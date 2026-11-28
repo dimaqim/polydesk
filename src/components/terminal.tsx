@@ -123,6 +123,16 @@ export function Terminal() {
         if (status === "SUBSCRIBED") refresh();
       });
     const interval = setInterval(checkVersion, 5000);
+    const balances = setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        useWorkspace.getState().syncStatus === "saved"
+      )
+        void useWorkspace
+          .getState()
+          .refreshBalances()
+          .catch(() => {});
+    }, 60000);
     const focus = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -135,6 +145,7 @@ export function Terminal() {
     });
     return () => {
       clearInterval(interval);
+      clearInterval(balances);
       void client.removeChannel(channel);
       document.removeEventListener("visibilitychange", focus);
       auth.data.subscription.unsubscribe();

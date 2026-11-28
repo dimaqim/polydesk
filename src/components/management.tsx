@@ -9,7 +9,7 @@ import {
 import { useWorkspace } from "@/domain/store";
 import type { OrderType } from "@/domain/types";
 import { orderTypeName, ru } from "@/lib/locale";
-import { ArrowUpDown, Copy, Download, Plus } from "lucide-react";
+import { ArrowUpDown, Copy, Download, Plus, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -68,6 +68,7 @@ function useFilters(key: string) {
 }
 export function WalletsPage() {
   const store = useWorkspace();
+  const [refreshing, setRefreshing] = useState(false);
   const s = store.data;
   const { search, setSearch, filter, setFilter } = useFilters("wallets");
   const [sort, setSort] = useState<"name" | "equity">("name");
@@ -133,7 +134,7 @@ export function WalletsPage() {
           },
           {
             label: "Доступно для торговли",
-            badge: "USDC",
+            badge: "pUSD",
             detail: "Свободный баланс всех кошельков",
             value: money(portfolio(s).available),
           },
@@ -147,6 +148,22 @@ export function WalletsPage() {
       />
       <Panel>
         <div className="filter-bar">
+          <Button
+            disabled={refreshing || !s.wallets.length}
+            onClick={async () => {
+              setRefreshing(true);
+              try {
+                await store.refreshBalances();
+              } catch (error) {
+                useWorkspace.setState({ toast: (error as Error).message });
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+          >
+            <RefreshCw size={15} />
+            {refreshing ? "Обновляем…" : "Обновить балансы"}
+          </Button>
           <SearchBox
             value={search}
             onChange={setSearch}
