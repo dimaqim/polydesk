@@ -1310,13 +1310,18 @@ function LoadedTradeWorkspace() {
                     />
                   ) : (
                     <div className="order-book">
-                      <div className="book-half">
+                      <div
+                        className="book-half"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Заявки на продажу"
+                      >
                         <div className="book-label">
                           <span>{ru("Price (USD)")}</span>
                           <span>{ru("Shares")}</span>
                           <span>{ru("Total")}</span>
                         </div>
-                        {[...outcome.asks].reverse().map((l, i, ls) => (
+                        {outcome.asks.map((l, i, ls) => (
                           <div
                             className="book-row ask"
                             key={l.price}
@@ -1332,7 +1337,7 @@ function LoadedTradeWorkspace() {
                               {ru(
                                 money(
                                   ls
-                                    .slice(i)
+                                    .slice(0, i + 1)
                                     .reduce(
                                       (n, x) => n + x.price * x.quantity,
                                       0,
@@ -1343,7 +1348,12 @@ function LoadedTradeWorkspace() {
                           </div>
                         ))}
                       </div>
-                      <div className="book-half">
+                      <div
+                        className="book-half"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Заявки на покупку"
+                      >
                         <div className="book-label">
                           <span>{ru("Price (USD)")}</span>
                           <span>{ru("Shares")}</span>

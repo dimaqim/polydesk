@@ -2045,9 +2045,20 @@ select.input {
   padding: 5px var(--space-2);
 }
 .book-label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
   color: var(--muted);
   font-size: 12px;
   padding-bottom: 10px;
+}
+.book-half {
+  min-width: 0;
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 .book-label > span:first-child,
 .book-row > span:first-child {

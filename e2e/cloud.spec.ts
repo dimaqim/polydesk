@@ -194,6 +194,66 @@ test("a public Polymarket event loads and its real watchlist survives reload", a
   expect(raw.wallets).toHaveLength(0);
 });
 
+test("MetaMask permission can be retried without trading authentication or wallet deployment", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    Object.assign(window, { walletPermissionCalls: calls });
+    const provider = {
+      request: async ({ method }: { method: string }) => {
+        calls.push(method);
+        if (calls.length === 1) throw { code: 4001 };
+        if (method === "eth_requestAccounts")
+          return ["0x1111111111111111111111111111111111111111"];
+        throw Error("Unexpected wallet operation: " + method);
+      },
+    };
+    window.addEventListener("eip6963:requestProvider", () =>
+      window.dispatchEvent(
+        new CustomEvent("eip6963:announceProvider", {
+          detail: { info: { rdns: "io.metamask" }, provider },
+        }),
+      ),
+    );
+  });
+  await login(page);
+  await page.goto("/wallets");
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Подключить MetaMask", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Подключение отменено в MetaMask. Вы можете попробовать ещё раз.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Подключить MetaMask", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const raw = await (await page.request.get("/api/workspace")).json();
+  expect(raw.wallets).toHaveLength(1);
+  expect(raw.wallets[0]).toMatchObject({
+    walletType: "injected",
+    signerAddress: "0x1111111111111111111111111111111111111111",
+  });
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { walletPermissionCalls: string[] })
+          .walletPermissionCalls,
+    ),
+  ).toEqual(["eth_requestAccounts", "eth_requestAccounts"]);
+});
+
 test("logout clears the previous workspace before a different account signs in", async ({
   page,
 }) => {

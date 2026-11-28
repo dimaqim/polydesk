@@ -3,7 +3,7 @@ import { useWorkspace } from "@/domain/store";
 import { browserSupabase } from "@/lib/supabase/client";
 import { ConnectWallet } from "./connect-wallet";
 import { Cloud, LogOut } from "lucide-react";
-import type { AuthChangeEvent } from "@supabase/supabase-js";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { ru } from "@/lib/locale";
 import {
   Activity,
@@ -107,21 +107,30 @@ export function Terminal() {
         checking = false;
       }
     };
-    const channel = client
-      .channel(`workspace:${store.workspaceId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "workspaces",
-          filter: `id=eq.${store.workspaceId}`,
-        },
-        refresh,
-      )
-      .subscribe((status: string) => {
-        if (status === "SUBSCRIBED") refresh();
-      });
+    let disposed = false;
+    const channel = client.channel(`workspace:${store.workspaceId}`).on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "workspaces",
+        filter: `id=eq.${store.workspaceId}`,
+      },
+      refresh,
+    );
+    void client.auth
+      .getSession()
+      .then(async ({ data }: { data: { session: Session | null } }) => {
+        if (disposed || !data.session) return;
+        // Cookies can be ready before Realtime has received the browser JWT.
+        // An anonymous join cannot see the private workspace filter column.
+        await client.realtime.setAuth(data.session.access_token);
+        if (!disposed)
+          channel.subscribe((status: string) => {
+            if (status === "SUBSCRIBED") refresh();
+          });
+      })
+      .catch(() => {});
     const interval = setInterval(checkVersion, 5000);
     const balances = setInterval(() => {
       if (
@@ -144,6 +153,7 @@ export function Terminal() {
       }
     });
     return () => {
+      disposed = true;
       clearInterval(interval);
       clearInterval(balances);
       void client.removeChannel(channel);
