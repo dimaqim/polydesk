@@ -1,0 +1,224 @@
+import { test, expect } from "@playwright/test";
+import { createClient, type User } from "@supabase/supabase-js";
+import crypto from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { workspaceFromCloud, workspaceDocument } from "../src/domain/cloud";
+process.loadEnvFile(".env.local");
+const admin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SECRET_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
+let user: User | undefined;
+let email: string, password: string;
+test.beforeEach(async () => {
+  email = `browser-${crypto.randomUUID()}@polydesk.invalid`;
+  password = crypto.randomBytes(24).toString("base64url");
+  const result = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  expect(result.error).toBeNull();
+  user = result.data.user!;
+});
+test.afterEach(async () => {
+  if (user) {
+    const result = await admin.auth.admin.deleteUser(user.id);
+    expect(result.error).toBeNull();
+    user = undefined;
+  }
+});
+async function login(
+  page: import("@playwright/test").Page,
+  mail = email,
+  pass = password,
+) {
+  await page.goto("/login");
+  await page.getByLabel("Электронная почта", { exact: true }).fill(mail);
+  await page.getByLabel("Пароль", { exact: true }).fill(pass);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
+}
+
+test("private routes require a real verified session", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/wallets");
+  await expect(page).toHaveURL(/\/login/);
+  const response = await request.get("/api/workspace");
+  expect(response.status()).toBe(401);
+  const result = await request.post("/api/workspace", {
+    data: { document: {}, revision: 0 },
+    headers: { origin: "https://attacker.invalid" },
+  });
+  expect([401, 403]).toContain(result.status());
+});
+
+test("empty accounts render all eight pages in both themes without seeded funds or browser errors", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((theme) => {
+      localStorage.setItem("theme", theme);
+    }, theme);
+    await page.reload();
+    for (const width of [1512, 1280, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 827 });
+      for (const section of [
+        "",
+        "wallets",
+        "trade",
+        "orders",
+        "positions",
+        "funding",
+        "activity",
+        "settings",
+      ]) {
+        await page.goto(`/${section}`);
+        await expect(page.locator(".page-content")).toBeVisible();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width + 1);
+        const raw = await (await page.request.get("/api/workspace")).json();
+        expect(raw.wallets).toHaveLength(0);
+        expect(raw.markets).toHaveLength(0);
+        expect(raw.orders).toHaveLength(0);
+        expect(raw.positions).toHaveLength(0);
+        if ([1512, 390].includes(width)) {
+          await page.screenshot({
+            path: `qa/cloud-${section || "overview"}-${theme}-${width}.png`,
+            fullPage: true,
+          });
+          const audit = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+            .analyze();
+          expect(
+            audit.violations.map((v) => ({
+              id: v.id,
+              nodes: v.nodes.map((n) => n.target),
+            })),
+          ).toEqual([]);
+        }
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("wallet metadata is saved to Supabase, received in another tab, and cannot forge a balance", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000);
+  await login(page);
+  await page.goto("/wallets");
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page
+    .getByLabel("Адрес кошелька Polymarket", { exact: true })
+    .fill("0x0000000000000000000000000000000000000001");
+  await page
+    .getByRole("button", { name: "Добавить для просмотра", exact: true })
+    .click();
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+    { timeout: 20000 },
+  );
+  const second = await context.newPage();
+  await second.goto("/wallets");
+  await expect(second.locator(".wallet-cell").first()).toBeVisible();
+  const raw = await (await page.request.get("/api/workspace")).json();
+  expect(raw.wallets).toHaveLength(1);
+  expect(raw.wallets[0].walletType).toBe("watch");
+  const parsed = workspaceFromCloud(raw);
+  parsed.data.wallets[0].name = "Мой кошелёк";
+  parsed.data.wallets[0].cash = 999999999;
+  const origin = new URL(page.url()).origin;
+  const saved = await page.request.post("/api/workspace", {
+    headers: { origin },
+    data: {
+      document: workspaceDocument(parsed.data),
+      revision: parsed.revision,
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  await expect(
+    second.getByRole("button", { name: /Мой кошелёк/ }).first(),
+  ).toBeVisible({ timeout: 20000 });
+  const fresh = await (await page.request.get("/api/workspace")).json();
+  expect(fresh.wallets[0].cash).not.toBe(999999999);
+  await second.close();
+});
+
+test("a public Polymarket event loads and its real watchlist survives reload", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.LIVE_MARKET_TEST !== "1",
+    "Real upstream test is enabled explicitly with LIVE_MARKET_TEST=1; no mocked markets are injected.",
+  );
+  test.setTimeout(90000);
+  await login(page);
+  await page.goto("/trade");
+  const link =
+    "https://polymarket.com/ru/esports/cs2/cct-europe/cs2-maybe-lt-2026-11-28";
+  await page
+    .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+    .fill(link);
+  await page
+    .getByRole("button", { name: "Открыть рынок", exact: true })
+    .click();
+  await expect(page.locator(".catalog-row").first()).toBeVisible({
+    timeout: 45000,
+  });
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+    { timeout: 20000 },
+  );
+  await page.reload();
+  await expect(page.locator(".catalog-row").first()).toBeVisible();
+  const raw = await (await page.request.get("/api/workspace")).json();
+  expect(raw.markets.length).toBeGreaterThan(0);
+  expect(
+    raw.markets.every((m: { source: string }) => m.source === "polymarket"),
+  ).toBe(true);
+  expect(raw.wallets).toHaveLength(0);
+});
+
+test("logout clears the previous workspace before a different account signs in", async ({
+  page,
+}) => {
+  await login(page);
+  const response = await page.request.get("/api/workspace");
+  const a = await response.json();
+  await page
+    .getByRole("button", { name: "Выйти из аккаунта", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/login/);
+  const otherEmail = `browser-${crypto.randomUUID()}@polydesk.invalid`,
+    otherPassword = crypto.randomBytes(24).toString("base64url");
+  const created = await admin.auth.admin.createUser({
+    email: otherEmail,
+    password: otherPassword,
+    email_confirm: true,
+  });
+  expect(created.error).toBeNull();
+  try {
+    await login(page, otherEmail, otherPassword);
+    const b = await (await page.request.get("/api/workspace")).json();
+    expect(b.id).not.toBe(a.id);
+    expect(b.wallets).toHaveLength(0);
+    await expect(page.locator(".wallet-performance tbody tr")).toHaveCount(0);
+  } finally {
+    await admin.auth.admin.deleteUser(created.data.user!.id);
+  }
+});

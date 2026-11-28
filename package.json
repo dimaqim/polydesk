@@ -1,0 +1,60 @@
+{
+  "name": "polydesk",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:migrate": "node scripts/migrate.mjs",
+    "test:cloud": "node scripts/test-cloud.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.0",
+    "@number-flow/react": "^0.6.2",
+    "@polymarket/client": "^0.20.1",
+    "@radix-ui/colors": "^3.0.0",
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-dropdown-menu": "^2.1.16",
+    "@radix-ui/react-select": "^2.4.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "lightweight-charts": "^5.3.0",
+    "lucide-react": "^0.577.0",
+    "motion": "^14.14.0",
+    "next": "16.4.6",
+    "next-themes": "^0.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "undici": "^8.14.0",
+    "viem": "^2.58.8",
+    "zod": "^4.3.6",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "agentation": "3.1.2",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "postgres": "^4.1.1",
+    "prettier": "^3.10.1",
+    "supabase": "^3.4.0",
+    "typescript": "^5.9.3",
+    "ui-craft-detect": "^0.13.0",
+    "vitest": "^4"
+  },
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  }
+}

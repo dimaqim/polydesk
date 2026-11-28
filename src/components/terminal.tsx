@@ -1,0 +1,391 @@
+"use client";
+import { useWorkspace } from "@/domain/store";
+import { browserSupabase } from "@/lib/supabase/client";
+import { ConnectWallet } from "./connect-wallet";
+import { Cloud, LogOut } from "lucide-react";
+import type { AuthChangeEvent } from "@supabase/supabase-js";
+import { ru } from "@/lib/locale";
+import {
+  Activity,
+  ArrowDownUp,
+  BookOpen,
+  ChartNoAxesCombined,
+  Check,
+  LayoutDashboard,
+  ListFilter,
+  Moon,
+  MoreHorizontal,
+  Plus,
+  Settings,
+  Sun,
+  Wallet,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useTheme } from "next-themes";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { OrdersPage, PositionsPage, WalletsPage } from "./management";
+import { fastSpring } from "./motion-tokens";
+import { ActivityPage, FundingPage, SettingsPage } from "./operations";
+import { Overview } from "./overview";
+import { TradeWorkspace } from "./trade";
+import { Button, IconButton, Modal } from "./ui";
+import { CounterScope } from "./counter-text";
+const DevAnnotations = dynamic(() => import("./dev-annotations"), {
+  ssr: false,
+});
+const PageShader = dynamic(
+  () => import("./shader-background").then((m) => m.ShaderBackground),
+  { ssr: false },
+);
+const nav = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "wallets", label: "Wallets", icon: Wallet },
+  { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
+  { id: "orders", label: "Orders", icon: BookOpen },
+  { id: "positions", label: "Positions", icon: ListFilter },
+  { id: "funding", label: "Funding", icon: ArrowDownUp },
+  { id: "activity", label: "Activity", icon: Activity },
+];
+export function Terminal() {
+  const path = usePathname();
+  const router = useRouter();
+  const current = path === "/" ? "overview" : path.split("/")[1];
+  const { resolvedTheme, setTheme } = useTheme();
+  const store = useWorkspace(
+    useShallow((state) => ({
+      ready: state.ready,
+      error: state.error,
+      toast: state.toast,
+      compact: state.data.settings.compact,
+      syncStatus: state.syncStatus,
+      workspaceId: state.workspaceId,
+      addWallet: state.addWallet,
+      dismissError: state.dismissError,
+      clearToast: state.clearToast,
+    })),
+  );
+  const [more, setMore] = useState(false);
+  const [addWalletOpen, setAddWalletOpen] = useState(false);
+  useEffect(() => {
+    if (![...nav.map((n) => n.id), "settings"].includes(current)) return;
+    if (!useWorkspace.getState().ready)
+      void useWorkspace.getState().initialize();
+  }, [current]);
+  useEffect(() => {
+    if (!store.workspaceId) return;
+    const client = browserSupabase();
+    const refresh = () => {
+      void useWorkspace
+        .getState()
+        .refresh()
+        .catch(() => {});
+    };
+    let checking = false;
+    let version = "";
+    const checkVersion = async () => {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      try {
+        const response = await fetch("/api/workspace?version=1", {
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        const next = `${data.revision}:${data.updated_at}`;
+        if (next !== version) {
+          version = next;
+          refresh();
+        }
+      } catch {
+        /* Realtime or the next foreground check will retry. */
+      } finally {
+        checking = false;
+      }
+    };
+    const channel = client
+      .channel(`workspace:${store.workspaceId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "workspaces",
+          filter: `id=eq.${store.workspaceId}`,
+        },
+        refresh,
+      )
+      .subscribe((status: string) => {
+        if (status === "SUBSCRIBED") refresh();
+      });
+    const interval = setInterval(checkVersion, 5000);
+    const focus = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", focus);
+    const auth = client.auth.onAuthStateChange((event: AuthChangeEvent) => {
+      if (event === "SIGNED_OUT") {
+        useWorkspace.getState().resetSession();
+        router.replace("/login");
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      void client.removeChannel(channel);
+      document.removeEventListener("visibilitychange", focus);
+      auth.data.subscription.unsubscribe();
+    };
+  }, [store.workspaceId, router]);
+  useEffect(() => {
+    if (!store.toast) return;
+    const id = setTimeout(() => useWorkspace.getState().clearToast(), 5000);
+    return () => clearTimeout(id);
+  }, [store.toast]);
+  useEffect(() => {
+    document.title = `${ru(current[0].toUpperCase() + current.slice(1))} — PolyDesk`;
+  }, [current]);
+  const reduced = useReducedMotion();
+  const label = current[0].toUpperCase() + current.slice(1);
+  if (![...nav.map((n) => n.id), "settings"].includes(current)) return null;
+  return (
+    <div className={`app-shell ${store.compact ? "density-compact" : ""}`}>
+      <div className="site-background" aria-hidden="true">
+        <PageShader
+          surface="page"
+          light={resolvedTheme === "light"}
+          reducedMotion={!!reduced}
+        />
+      </div>
+      <a className="skip-link" href="#main">
+        {ru("Skip to content")}
+      </a>
+      <header className="topbar">
+        <Link href="/" className="brand" aria-label={ru("PolyDesk overview")}>
+          <svg
+            className="brand-monogram"
+            viewBox="0 0 36 36"
+            aria-hidden="true"
+          >
+            <path d="M6 29V7h12a7 7 0 0 1 0 14H6" />
+            <path d="M16 29V15h8a7 7 0 0 1 0 14h-8" />
+          </svg>
+          <span>{ru("PolyDesk")}</span>
+        </Link>
+        <div className="topbar-divider" />
+        <nav className="desktop-nav" aria-label={ru("Main navigation")}>
+          {nav.map((n) => (
+            <Link
+              href={n.id === "overview" ? "/" : `/${n.id}`}
+              key={n.id}
+              className={current === n.id ? "active" : ""}
+              aria-current={current === n.id ? "page" : undefined}
+            >
+              {ru(n.label)}
+              {current === n.id && (
+                <motion.span
+                  className="nav-pill"
+                  layoutId="desktop-navigation"
+                  transition={fastSpring}
+                />
+              )}
+            </Link>
+          ))}
+        </nav>
+        <div className="topbar-actions">
+          <span
+            className="cloud-status"
+            data-state={store.syncStatus}
+            title="Синхронизация Supabase"
+          >
+            <Cloud size={15} />
+            <span>
+              {store.syncStatus === "saving"
+                ? "Сохраняем…"
+                : store.syncStatus === "error"
+                  ? "Не сохранено"
+                  : store.syncStatus === "loading"
+                    ? "Подключаем…"
+                    : "Сохранено"}
+            </span>
+          </span>
+          <IconButton
+            label="Выйти из аккаунта"
+            onClick={async () => {
+              await browserSupabase().auth.signOut();
+              useWorkspace.getState().resetSession();
+              router.replace("/login");
+            }}
+          >
+            <LogOut size={17} />
+          </IconButton>
+          <IconButton
+            label={ru("Toggle theme")}
+            onClick={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
+          >
+            <Sun size={18} className="theme-sun" />
+            <Moon size={18} className="theme-moon" />
+          </IconButton>
+          <Link
+            className={`icon-button settings-link ${current === "settings" ? "active" : ""}`}
+            aria-label={ru("Settings")}
+            href="/settings"
+          >
+            <Settings size={18} />
+          </Link>
+        </div>
+      </header>
+      <main id="main" className="page-container">
+        <div className="page-header">
+          <div>
+            <div className="title-row">
+              <h1>{ru(label)}</h1>
+            </div>
+          </div>
+          <div className="page-actions">
+            {current === "wallets" ? (
+              <Button variant="primary" onClick={() => setAddWalletOpen(true)}>
+                <Plus size={16} />
+                {ru("Add demo wallet")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        {ru(
+          store.error && (
+            <div className="workspace-error" role="alert">
+              {ru(store.error)}
+              <Button onClick={() => void useWorkspace.getState().retrySave()}>
+                Обновить данные
+              </Button>
+              <IconButton
+                label={ru("Dismiss workspace error")}
+                onClick={store.dismissError}
+              >
+                <X size={16} />
+              </IconButton>
+            </div>
+          ),
+        )}
+        {!store.ready ? (
+          <div className="app-loading" role="status">
+            <div />
+            <div />
+            <span>{ru("Loading your workspace…")}</span>
+          </div>
+        ) : (
+          <CounterScope key={current}>
+            <div className="page-content">
+              {current === "overview" ? (
+                <Overview />
+              ) : current === "trade" ? (
+                <TradeWorkspace />
+              ) : current === "wallets" ? (
+                <WalletsPage />
+              ) : current === "orders" ? (
+                <OrdersPage />
+              ) : current === "positions" ? (
+                <PositionsPage />
+              ) : current === "funding" ? (
+                <FundingPage />
+              ) : current === "activity" ? (
+                <ActivityPage />
+              ) : (
+                <SettingsPage />
+              )}
+            </div>
+          </CounterScope>
+        )}
+      </main>
+      <nav className="mobile-nav" aria-label={ru("Mobile navigation")}>
+        {["overview", "trade", "wallets", "activity"].map((id) => {
+          const n = nav.find((n) => n.id === id)!;
+          return (
+            <Link
+              href={id === "overview" ? "/" : `/${id}`}
+              key={id}
+              className={current === id ? "active" : ""}
+              aria-current={current === id ? "page" : undefined}
+            >
+              {current === id && (
+                <motion.span
+                  className="nav-lens"
+                  layoutId="mobile-navigation"
+                  transition={fastSpring}
+                />
+              )}
+              <n.icon size={20} />
+              <span>{ru(n.label)}</span>
+            </Link>
+          );
+        })}
+        <button
+          onClick={() => setMore(true)}
+          className={
+            ["orders", "positions", "funding", "settings"].includes(current)
+              ? "active"
+              : ""
+          }
+        >
+          <MoreHorizontal size={20} />
+          <span>{ru("More")}</span>
+        </button>
+      </nav>
+      <Modal
+        open={more}
+        onClose={() => setMore(false)}
+        title={ru("Personal workspace")}
+        description={ru("Navigate and manage your local trading workspace.")}
+      >
+        <div className="more-navigation">
+          {[...nav, { id: "settings", label: "Settings", icon: Settings }].map(
+            (n) => (
+              <Link
+                key={n.id}
+                href={n.id === "overview" ? "/" : `/${n.id}`}
+                onClick={() => setMore(false)}
+              >
+                <n.icon size={18} />
+                {ru(n.label)}
+                {current === n.id && <Check size={16} />}
+              </Link>
+            ),
+          )}
+        </div>
+      </Modal>
+      <AnimatePresence initial={false}>
+        {ru(
+          store.toast && (
+            <motion.div
+              className="toast"
+              role="status"
+              initial={{ opacity: 0, y: reduced ? 0 : 8, x: "-50%" }}
+              animate={{ opacity: 1, y: 0, x: "-50%" }}
+              exit={{ opacity: 0, y: reduced ? 0 : 4, x: "-50%" }}
+              transition={{ duration: 0.2 }}
+            >
+              <Check size={17} />
+              <span>{ru(store.toast)}</span>
+              <button
+                aria-label={ru("Dismiss notification")}
+                onClick={store.clearToast}
+              >
+                <X size={15} />
+              </button>
+            </motion.div>
+          ),
+        )}
+      </AnimatePresence>
+      <ConnectWallet
+        open={addWalletOpen}
+        onClose={() => setAddWalletOpen(false)}
+      />
+      <DevAnnotations />
+    </div>
+  );
+}

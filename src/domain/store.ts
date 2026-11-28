@@ -1,0 +1,598 @@
+"use client";
+import { create } from "zustand";
+import { uid } from "./utils";
+import { emptyWorkspace } from "./empty";
+import { fetchWorkspace, saveWorkspace, workspaceDocument } from "./cloud";
+import { log, now } from "./engine";
+import { migrate } from "./persistence";
+import type { QuoteUpdate } from "./market-stream";
+import type {
+  AutomationRule,
+  Market,
+  FundingRequest,
+  OrderRequest,
+  OrderType,
+  Settings,
+  State,
+} from "./types";
+export const WORKSPACE_KEY = "polydesk.workspace.v1";
+interface Store {
+  data: State;
+  ready: boolean;
+  error: string;
+  toast: string;
+  initialize: () => Promise<void>;
+  resetSession: () => void;
+  retrySave: () => Promise<void>;
+  workspaceId: string;
+  syncStatus: "loading" | "saved" | "saving" | "error";
+  refresh: () => Promise<void>;
+  attachWallet: (address: string, signer?: string) => void;
+  sync: (raw: unknown) => void;
+  clearToast: () => void;
+  select: (ids: string[]) => void;
+  addMarkets: (markets: Market[], selectedId?: string) => void;
+  updateQuotes: (
+    marketId: string,
+    updates: QuoteUpdate[],
+    winner?: string,
+  ) => void;
+  hideMarket: (id: string) => void;
+  execute: (
+    r: OrderRequest,
+  ) => Promise<{ walletId: string; orderId?: string; error?: string }[]>;
+  amend: (id: string, price: number) => Promise<void>;
+  close: (
+    ids: string[],
+    percentage: number,
+    type: OrderType,
+    price: number,
+  ) => Promise<void>;
+  cancel: (ids: string[]) => Promise<void>;
+  fund: (r: FundingRequest) => Promise<void>;
+  addWallet: (count?: number) => void;
+  updateWallet: (id: string, name: string, enabled: boolean) => void;
+  saveRule: (rule: AutomationRule) => void;
+  toggleRule: (id: string) => void;
+  deleteRule: (id: string) => void;
+  duplicateRule: (id: string) => void;
+  simulate: (market: string, outcome: string, price: number) => void;
+  settings: (s: Partial<Settings>) => void;
+  group: (name: string, ids: string[], id?: string) => void;
+  deleteGroup: (id: string) => void;
+  reset: () => void;
+  import: (raw: unknown) => void;
+  dismissError: () => void;
+}
+export const useWorkspace = create<Store>((set, get) => {
+  let revision = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: State | undefined;
+  let flushing = false;
+  let flushPromise: Promise<void> | undefined;
+  let session = 0;
+  let load: Promise<void> | undefined;
+  let mutation = 0;
+  const flush = (): Promise<void> => {
+    if (flushPromise) return flushPromise;
+    const epoch = session;
+    flushPromise = (async () => {
+      if (!pending) return;
+      flushing = true;
+      while (pending && session === epoch) {
+        const next = pending;
+        pending = undefined;
+        try {
+          const saved = await saveWorkspace(workspaceDocument(next), revision);
+          if (session !== epoch) return;
+          revision = saved;
+          if (!pending) set({ syncStatus: "saved", error: "" });
+        } catch (error) {
+          if (session !== epoch) return;
+          pending = undefined;
+          set({ syncStatus: "error", error: (error as Error).message });
+          break;
+        }
+      }
+    })().finally(() => {
+      flushing = false;
+      flushPromise = undefined;
+    });
+    return flushPromise;
+  };
+  const commit = (data: State, message?: string) => {
+    if (!get().ready) throw Error("Дождитесь загрузки рабочего пространства.");
+    pending = data;
+    mutation++;
+    set({
+      data,
+      syncStatus: "saving",
+      toast: message && data.settings.notifications ? message : "",
+      error: "",
+    });
+    clearTimeout(timer);
+    timer = setTimeout(flush, 120);
+  };
+  return {
+    resetSession() {
+      session++;
+      mutation++;
+      pending = undefined;
+      clearTimeout(timer);
+      load = undefined;
+      revision = 0;
+      set({
+        data: emptyWorkspace(),
+        workspaceId: "",
+        ready: false,
+        syncStatus: "loading",
+        error: "",
+        toast: "",
+      });
+    },
+    async retrySave() {
+      if (get().syncStatus !== "error") return;
+      // Explicit reload protects changes committed on another device from being overwritten.
+      await get().initialize();
+    },
+    data: emptyWorkspace(),
+    workspaceId: "",
+    syncStatus: "loading",
+    ready: false,
+    error: "",
+    toast: "",
+    async initialize() {
+      if (load) return load;
+      const epoch = session;
+      load = (async () => {
+        try {
+          const workspace = await fetchWorkspace();
+          if (epoch !== session) return;
+          revision = workspace.revision;
+          set({
+            data: workspace.data,
+            workspaceId: workspace.id,
+            ready: true,
+            syncStatus: "saved",
+            error: "",
+          });
+        } catch (error) {
+          set({
+            ready: false,
+            syncStatus: "error",
+            error: (error as Error).message,
+          });
+        } finally {
+          load = undefined;
+        }
+      })();
+      return load;
+    },
+    async refresh() {
+      if (pending || flushing) return;
+      const started = mutation;
+      const workspace = await fetchWorkspace();
+      if (
+        pending ||
+        flushing ||
+        mutation !== started ||
+        workspace.revision < revision
+      )
+        return;
+      revision = workspace.revision;
+      set({
+        data: { ...workspace.data, treasury: get().data.treasury },
+        workspaceId: workspace.id,
+        ready: true,
+        syncStatus: "saved",
+        error: "",
+      });
+    },
+    attachWallet(address, signer) {
+      if (
+        !/^0x[0-9a-fA-F]{40}$/.test(address) ||
+        (signer && !/^0x[0-9a-fA-F]{40}$/.test(signer))
+      )
+        throw Error("Укажите корректный адрес кошелька 0x…");
+      const current = get().data;
+      if (current.wallets.length >= 100)
+        throw Error("В рабочем пространстве уже 100 кошельков.");
+      const existing = current.wallets.find(
+        (w) => w.tradingWalletAddress.toLowerCase() === address.toLowerCase(),
+      );
+      if (existing) {
+        if (!signer) throw Error("Этот кошелёк уже добавлен.");
+        commit(
+          {
+            ...current,
+            wallets: current.wallets.map((w) =>
+              w.id === existing.id
+                ? {
+                    ...w,
+                    signerAddress: signer,
+                    walletType: "injected",
+                    connectionStatus: "Connected",
+                    signingMode: "wallet",
+                    enabled: true,
+                  }
+                : w,
+            ),
+          },
+          "Кошелёк подключён для подписи.",
+        );
+        return;
+      }
+      const id = uid();
+      commit(
+        {
+          ...current,
+          wallets: [
+            ...current.wallets,
+            {
+              id,
+              name: `Кошелёк ${current.wallets.length + 1}`,
+              tradingWalletAddress: address,
+              signerAddress: signer ?? "",
+              walletType: signer ? "injected" : "watch",
+              connectionStatus: signer ? "Connected" : "Watching",
+              signingMode: signer ? "wallet" : "none",
+              enabled: true,
+              cash: 0,
+              realized: 0,
+              balanceKnown: false,
+              color: ["#a991d5", "#719fd0", "#ceab74", "#78a99c"][
+                current.wallets.length % 4
+              ],
+            },
+          ],
+          selectedWallets: [...current.selectedWallets, id],
+        },
+        "Кошелёк добавлен.",
+      );
+      void (async () => {
+        await flush();
+        if (get().syncStatus !== "saved") return;
+        const wallet = get().data.wallets.find((w) => w.id === id);
+        if (!wallet) return;
+        try {
+          const { syncWallet } = await import("./live-wallet");
+          await syncWallet(wallet);
+        } catch {
+          set({
+            toast:
+              "Кошелёк добавлен. Не удалось обновить баланс — повторите синхронизацию.",
+          });
+        }
+        await get()
+          .refresh()
+          .catch(() => {});
+      })();
+    },
+    dismissError() {
+      set({ error: "" });
+    },
+    sync() {
+      void get().refresh();
+    },
+    clearToast() {
+      set({ toast: "" });
+    },
+    select(ids) {
+      commit({ ...get().data, selectedWallets: ids });
+    },
+    hideMarket(id) {
+      const current = get().data;
+      commit(
+        {
+          ...current,
+          hiddenMarkets: [...new Set([...current.hiddenMarkets, id])],
+        },
+        "Рынок удалён из списка.",
+      );
+    },
+    addMarkets(markets, selectedId) {
+      const current = get().data;
+      const byId = new Map(current.markets.map((m) => [m.id, m]));
+      for (const market of markets) byId.set(market.id, market);
+      if (byId.size > 100)
+        throw Error(
+          "В рабочем пространстве уже 100 рынков. Экспортируйте данные и сбросьте пример для нового набора.",
+        );
+      const incoming = new Set(markets.map((m) => m.id));
+      commit(
+        migrate({
+          ...current,
+          markets: [
+            ...markets,
+            ...current.markets.filter((m) => !incoming.has(m.id)),
+          ],
+          hiddenMarkets: current.hiddenMarkets.filter(
+            (id) => id !== selectedId,
+          ),
+        }),
+      );
+    },
+    updateQuotes(marketId, updates, winner) {
+      const current = get().data;
+      const markets = current.markets.map((market) => {
+        if (market.id !== marketId || market.source !== "polymarket")
+          return market;
+        return {
+          ...market,
+          ...(winner
+            ? { status: "Closed" as const, acceptingOrders: false }
+            : {}),
+          outcomes: market.outcomes.map((outcome) => {
+            const quote = updates.find((q) => q.tokenId === outcome.tokenId);
+            if (winner)
+              return {
+                ...outcome,
+                price: outcome.tokenId === winner ? 1 : 0,
+                bids: [],
+                asks: [],
+              };
+            if (!quote || market.status === "Closed") return outcome;
+            const price = quote.price ?? outcome.price;
+            const time = Math.floor(quote.time / 1000) * 1000;
+            const history = [...outcome.history];
+            const last = history.at(-1);
+            if (!last || time > last.time) history.push({ time, value: price });
+            else if (time === last.time)
+              history[history.length - 1] = { time, value: price };
+            return {
+              ...outcome,
+              price,
+              bids: quote.bids,
+              asks: quote.asks,
+              history: history.slice(-10000),
+            };
+          }),
+        };
+      });
+      // Feed updates never touch wallet selections, drafts, orders or financial balances.
+      set({ data: { ...current, markets } });
+    },
+    async execute(request) {
+      await flush();
+      if (get().syncStatus !== "saved")
+        throw Error("Сначала сохраните рабочее пространство.");
+      const { placeLiveOrders } = await import("./live-wallet");
+      const results = await placeLiveOrders(get().data, request);
+      await get().refresh();
+      const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
+      set({
+        data: {
+          ...get().data,
+          orders: get().data.orders.map((o) =>
+            accepted.has(o.id) ? { ...o, batchId: request.id } : o,
+          ),
+        },
+        toast: results.some((r) => r.error)
+          ? "Часть заявок не отправлена. Проверьте результаты по кошелькам."
+          : "Заявки отправлены в Polymarket.",
+      });
+      return results;
+    },
+    async amend(id, price) {
+      if (!Number.isFinite(price) || price <= 0 || price >= 1)
+        throw Error("Введите цену от 0 до 1.");
+      const current = get().data,
+        order = current.orders.find((o) => o.id === id && o.active);
+      if (!order) throw Error("Активная заявка не найдена.");
+      const { cancelLiveOrders, placeLiveOrders } =
+        await import("./live-wallet");
+      await cancelLiveOrders(current, [id]);
+      await get().refresh();
+      await placeLiveOrders(get().data, {
+        id: uid(),
+        marketId: order.marketId,
+        outcomeId: order.outcomeId,
+        side: order.side,
+        type: "Limit",
+        tif: order.tif,
+        limitPrice: price,
+        maxPrice: order.side === "Buy" ? price : 0.01,
+        slippage: 0,
+        expires: order.expires,
+        allocations: [
+          {
+            walletId: order.walletId,
+            amount:
+              order.side === "Buy" ? order.remaining * price : order.remaining,
+          },
+        ],
+      });
+      await get().refresh();
+    },
+    async close(ids, percentage, type, price) {
+      if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100)
+        throw Error("Укажите долю закрытия от 1 до 100%.");
+      const { placeLiveOrders } = await import("./live-wallet");
+      for (const position of get().data.positions.filter(
+        (p) => ids.includes(p.id) && p.status === "Open",
+      )) {
+        await placeLiveOrders(get().data, {
+          id: uid(),
+          marketId: position.marketId,
+          outcomeId: position.outcomeId,
+          side: "Sell",
+          type,
+          tif: type === "Market" ? "FAK" : "GTC",
+          limitPrice: price,
+          maxPrice: 0.01,
+          slippage: get().data.settings.slippage,
+          allocations: [
+            {
+              walletId: position.walletId,
+              amount: (position.quantity * percentage) / 100,
+            },
+          ],
+        });
+      }
+      await get().refresh();
+    },
+    async cancel(ids) {
+      const { cancelLiveOrders } = await import("./live-wallet");
+      await cancelLiveOrders(get().data, ids);
+      await get().refresh();
+    },
+    async fund(request) {
+      const { transferLive } = await import("./live-wallet");
+      await transferLive(get().data, request);
+      await get().refresh();
+    },
+    addWallet() {
+      throw Error(
+        "Добавьте адрес кошелька или подключите его через расширение браузера.",
+      );
+    },
+    updateWallet(id, name, enabled) {
+      if (!name.trim() || name.trim().length > 40)
+        throw Error("Use a name between 1 and 40 characters.");
+      const s = structuredClone(get().data);
+      const w = s.wallets.find((w) => w.id === id)!;
+      w.name = name.trim();
+      w.enabled = enabled;
+      log(s, {
+        type: "Wallet Updated",
+        walletId: id,
+        description: `${w.name} · ${enabled ? "Trading enabled" : "Trading disabled"}`,
+        status: "Completed",
+      });
+      commit(s, "Wallet updated.");
+    },
+    saveRule(rule) {
+      const s = structuredClone(get().data);
+      if (
+        !rule.name.trim() ||
+        !rule.wallets.length ||
+        !Number.isFinite(rule.amount) ||
+        rule.amount <= 0 ||
+        !Number.isFinite(rule.threshold)
+      )
+        throw Error(
+          "Add a name, select wallets and use valid trigger and allocation values.",
+        );
+      const previous = s.rules.find((r) => r.id === rule.id);
+      s.rules = s.rules.filter((r) => r.id !== rule.id);
+      s.rules.unshift({
+        ...rule,
+        name: rule.name.trim(),
+        history: [
+          ...(previous?.history ?? []),
+          { time: now(), description: previous ? "Updated" : "Created" },
+        ],
+      });
+      log(s, {
+        type: "Automation Created",
+        marketId: rule.marketId,
+        description: rule.name,
+        status: "Completed",
+        ref: rule.id,
+      });
+      if (
+        rule.sizing === "Position %" &&
+        (rule.amount <= 0 || rule.amount > 100)
+      )
+        throw Error("Position reduction must be between 1% and 100%.");
+      commit(migrate(s), "Automation saved.");
+    },
+    toggleRule(id) {
+      const s = structuredClone(get().data);
+      const r = s.rules.find((r) => r.id === id)!;
+      if (r.fired)
+        throw Error(
+          "This rule has already fired. Duplicate it to create a new one-shot rule.",
+        );
+      r.enabled = !r.enabled;
+      r.history.push({
+        time: now(),
+        description: r.enabled ? "Enabled" : "Paused",
+      });
+      log(s, {
+        type: r.enabled ? "Automation Enabled" : "Automation Paused",
+        description: r.name,
+        status: r.enabled ? "Enabled" : "Paused",
+        ref: id,
+      });
+      commit(s);
+    },
+    deleteRule(id) {
+      const s = structuredClone(get().data);
+      const r = s.rules.find((r) => r.id === id);
+      s.rules = s.rules.filter((r) => r.id !== id);
+      log(s, {
+        type: "Automation Deleted",
+        description: r?.name ?? id,
+        status: "Completed",
+        ref: id,
+      });
+      commit(s, "Rule deleted.");
+    },
+    duplicateRule(id) {
+      const r = get().data.rules.find((r) => r.id === id)!;
+      get().saveRule({
+        ...r,
+        id: uid(),
+        name: `${r.name} copy`,
+        enabled: false,
+        fired: false,
+        created: now(),
+        history: [],
+      });
+    },
+    simulate() {
+      throw Error("Котировки обновляются только из Polymarket.");
+    },
+    settings(settings) {
+      const s = {
+        ...get().data,
+        settings: { ...get().data.settings, ...settings },
+      };
+      commit(migrate(s), "Settings saved.");
+    },
+    group(name, ids, id) {
+      if (!name.trim() || !ids.length)
+        throw Error("Name the group and select at least one wallet.");
+      const s = structuredClone(get().data);
+      const group = { id: id ?? uid(), name: name.trim(), wallets: ids };
+      s.groups = s.groups.filter((g) => g.id !== group.id);
+      s.groups.push(group);
+      commit(s, "Wallet group saved.");
+    },
+    deleteGroup(id) {
+      const s = structuredClone(get().data);
+      s.groups = s.groups.filter((g) => g.id !== id);
+      commit(s, "Group deleted.");
+    },
+    reset() {
+      commit(
+        {
+          ...emptyWorkspace(),
+          wallets: get().data.wallets,
+          markets: get().data.markets,
+          positions: get().data.positions,
+          orders: get().data.orders,
+          funding: get().data.funding,
+          activity: get().data.activity,
+          snapshots: get().data.snapshots,
+        },
+        "Настройки сброшены.",
+      );
+    },
+    import(raw) {
+      const data = migrate(raw);
+      if (
+        data.wallets.some((w) => w.walletType === "demo") ||
+        data.orders.length ||
+        data.positions.length ||
+        data.funding.length ||
+        data.treasury
+      )
+        throw Error(
+          "Импорт финансовых данных недоступен. Добавьте реальные адреса кошельков.",
+        );
+      commit(data, "Настройки импортированы.");
+    },
+  };
+});

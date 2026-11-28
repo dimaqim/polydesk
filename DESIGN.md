@@ -1,0 +1,56 @@
+# PolyDesk — актуальная система интерфейса
+
+Последнее направление задано пользователем 28 ноября 2026. Оно заменяет прежние требования Manrope, Quick trade на Overview и раздела Automation. Не возвращать удалённые элементы.
+
+## Типографика и язык
+
+Весь интерфейс на русском, включая доступные имена, состояния, ошибки, подтверждения, фильтры и периоды. Golos Text, локальные variable WOFF2 для латиницы и кириллицы, 400–900. Основной текст 14px, важные подписи 14–16px, вспомогательные подписи минимум 12px. Заголовки страниц 30px; показатели 28–36px; капитал 44px. Табличные цифры, формат сумм и дат ru-RU, время Europe/Kyiv. Служебные enum/ID в persisted state не локализуются.
+
+## Композиция
+
+Восемь разделов: Обзор, Кошельки, Торговля, Заявки, Позиции, Переводы, Журнал, Настройки. Нет автоматизации в навигации, маршрутах или деталях позиций. Нет руководства, подзаголовков под названиями страниц, повторяющихся demo/виртуальных пометок и поясняющих футеров. Не заявлять о подключённых реальных аккаунтах.
+
+Обзор: капитал занимает 4/12, график 8/12; следующая строка — кошельки 8/12 и распределение 4/12; реестр занимает 12/12. Быстрой сделки нет. На телефоне всё становится вертикальным, реестр перед распределением.
+
+Единый компонент SummaryCards для кошельков, заявок, позиций и переводов: одна поверхность, радиусы, отступы, шкала подписей и чисел. Таблицы имеют читаемые вторичные подписи, выделение выбранных строк, hover и явные действия.
+
+Переводы: три шага слева (направление, сумма/распределение, кошельки), итог с суммой и проверкой справа, история ниже на всю ширину. Активное направление фиолетовое с явным радиоиндикатором; отличаются также иконка и текст маршрута. Обе темы равноправны.
+
+Торговля: изменяемая колонка «Мои рынки», график/стакан, форма. Ширина колонки меняется мышью и стрелками клавиатуры, сохраняется. Удаление рынка подтверждается; записи, необходимые позициям и истории, сохраняются, рынок скрывается из списка. Повторное открытие ссылки возвращает его. Кошельки, галочки и индивидуальные суммы сразу в форме; выбора кошельков в отдельном модальном окне нет. Редактирование одной суммы сохраняет остальные. На телефоне форма находится в торговой панели.
+
+## Цвет, поверхности и изображения
+
+Графитовые поверхности в тёмной теме, фарфоровые/белые в светлой, фиолетовый акцент; зелёный/красный только для финансовой семантики. 4px база, panel 14–18px, controls 10px, простор между группами. Смысловые токены в src/app/redesign.css.
+
+Портфель использует присланный пользователем WebGL ShaderBackground (21st.dev Mesh drift), адаптированный под две явные палитры. Тёмная: #17141f/#2d2139/#473356/#221b2d. Светлая: #ffffff/#f5f0fc/#ece3f7/#fdfbff. Не разбирать цвета из computed CSS: минификация #ffffff→#fff и гонка смены темы ранее нарушали палитру. Максимум 240000 пикселей, 30 кадров/с, пауза вне экрана/вкладки; при reduced motion статичный кадр. CSS fallback. Paper Shaders заменён этим кодом.
+
+У загруженных рынков — изображения Polymarket; при ошибке загрузки тематический SVG. У исходных рынков — Lucide Bitcoin/Landmark/Trophy/CloudSnow/Rocket и другие смысловые иконки, не буквенные заглушки.
+
+## Графики и взаимодействие
+
+Lightweight Charts: точные сегменты, crosshair, tooltip, zoom/reset. Логотип внутри canvas выключен, требуемая атрибуция в Настройки → О программе. Мелких инструкций под графиком нет. Не менять масштаб при ререндере с теми же данными.
+
+Все видимые списки — Radix Select с темами сайта, фокусом, стрелками, Enter/Escape, selected indicator, scrolling, typeahead и мобильными целями 44px. При открытии фон inert, при закрытии восстанавливается. Dialog/Menu — Radix; Motion — умеренные springs без отскока, reduced motion; Number Flow только для сводных значений, не для подтверждений.
+
+## Данные
+
+Поддерживаются канонические и локализованные ссылки /event/, /market/, /sports/ и /esports/, в том числе присланные пользователем CS2-матчи. Только публичное чтение Gamma/CLOB, сервер валидирует host/path, неизвестным рынкам не генерируются котировки. На событии по умолчанию выбирается основной матч, а не первая карта. Реальные котировки — снимок с кнопкой обновления. Исполнение и кошельки остаются локальными; подключение настоящей торговли не было частью задания.
+
+
+Live market data uses the public Polymarket WebSocket, never 15-second quote polling. Preserve drafts, wallet checks, individual allocations, limit price and chart zoom during updates/reconnect. Distinguish connecting/live/reconnecting/offline and wait for full snapshots before accepting deltas. Agentation is enabled in local optimized previews on desktop only; loopback annotation endpoint 127.0.0.1:4747.
+
+
+Latest Page Feedback (supersedes earlier header/number notes): workspace avatar, search, notifications, workspace breadcrumb, Overview date and New trade action are removed. Keep compact page spacing, theme/settings controls and mobile More navigation. Show periods with a space and lowercase Russian unit. CounterText/CounterScope animate financial values/counts at entry and update with accurate accessible copies and stable width; editable values/identifiers/dates are static. Keep metric typography isolated from label CSS. Funding adjacent amount/select controls share 42px height. Mesh drift GLSL remains, compilation/render in an OffscreenCanvas Worker, 160k pixels /30fps; same-palette CSS fills the card from its first paint.
+
+
+Latest reference-led polish: a persistent violet Mesh drift background spans every route. Keep working panels opaque. Use explicit near-white/lilac page colors in light mode and subdued plum/graphite in dark; CSS supplies the first frame and fallback. Page canvas: 240000 pixels maximum, 20 fps, time scale .12; capital canvas: 160000 pixels, 30 fps. Both compile/render in a Worker, pause while hidden, and freeze for reduced motion. Never mount a canvas per metric card.
+
+Shared summary metrics on Wallets, Orders, Positions and Funding follow one anatomy: label and factual badge, large tabular value, supporting detail at the bottom. First metric uses a static deep-violet gradient with white text; peers use panel surfaces. Equal row heights, 16px gap, 24px padding; two columns on tablets and one under 480px. Retain financial status semantics. CounterText uses two text layers with 220ms compositor-only transform/opacity transitions, cached formats and reserved width; edits and identifiers stay static.
+
+Overview wallet results show all workspace wallets in a bounded scroll region, actual derived balances/exposure/orders and current portfolio chart value. Storage events synchronize validated workspace changes across tabs without writing echoes. The management action is a primary pill CTA. Currency-unit USD and the wallet table footer are removed. Activity has no CSV export action.
+
+Tablet Overview (768–1199px): wallet results use the whole row so financial columns retain readable width. Ledger follows, then allocation with a two-column ranking. Percentages remain unbroken; only direct ranking label spans receive flex sizing.
+
+Performance follow-up: replace the per-digit NumberFlow DOM with lightweight whole-value rolls in CounterText. Keep accurate accessible text, cancel superseded animations, and honor reduced motion. No layout reads, per-frame React updates, persistent will-change or animation queues. Terminal subscribes only to shell state. Allocation rows use explicit marker/name/value/percentage grid columns; percentages stay on one line.
+
+Production backend correction: new accounts start empty, with no localStorage financial seed. Supabase Auth gates all workspace routes. Shell shows a quiet cloud-save status and logout. Add wallet accepts a real public Polymarket address or an injected signer; secrets/seed phrases are never form fields. The existing cards, themes, inline allocations and counter transitions remain. Missing unverified balances use a dash instead of a made-up amount. Funding connects a real source wallet; persisted metadata excludes balances, orders, history and signing material. Keep the database and signing boundary described in SECURITY.md.

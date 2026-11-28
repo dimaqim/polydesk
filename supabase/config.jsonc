@@ -1,0 +1,17 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "polydesk",
+  "auth": {
+    "site_url": "https://polydesk-ten.vercel.app",
+    "additional_redirect_urls": [
+      "https://polydesk-ten.vercel.app/auth/callback**",
+      "https://polydesk-ten.vercel.app/auth/confirm**",
+      "http://localhost:3000/auth/callback**",
+      "http://localhost:3000/auth/confirm**",
+      "http://127.0.0.1:3000/auth/callback**"
+    ],
+    "minimum_password_length": 10,
+    "email": { "enable_confirmations": true, "secure_password_change": true }
+  },
+  "db": { "seed": { "enabled": false } }
+}
