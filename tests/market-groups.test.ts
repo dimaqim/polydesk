@@ -3,6 +3,7 @@ import {
   groupMarkets,
   marketLabel,
   marketSection,
+  marketHref,
 } from "../src/domain/market-groups";
 import { seed } from "./fixtures/workspace";
 import type { Market } from "../src/domain/types";
@@ -17,6 +18,14 @@ const market = (slug: string, extra: Partial<Market> = {}): Market => ({
   ...extra,
 });
 describe("event market organization", () => {
+  it("links to the parent event or an exact child market on Polymarket", () => {
+    expect(marketHref(market("cs2-alpha-beta"))).toBe(
+      "https://polymarket.com/event/cs2-alpha-beta",
+    );
+    expect(marketHref(market("cs2-alpha-beta-game1"))).toBe(
+      "https://polymarket.com/event/cs2-alpha-beta/cs2-alpha-beta-game1",
+    );
+  });
   it("keeps matches separate and puts their markets into a deterministic numeric order", () => {
     const groups = groupMarkets([
       market("cs2-alpha-beta-game10"),
@@ -62,5 +71,24 @@ describe("event market organization", () => {
     expect(groupMarkets([market("cs2-alpha-beta-game1")], "missing")).toEqual(
       [],
     );
+  });
+  it("distinguishes opposite team handicaps with the same numeric line", () => {
+    const base = market("cs2-alpha-beta-handicap", { line: "-1.5" });
+    const first = {
+      ...base,
+      outcomes: base.outcomes.map((outcome, index) => ({
+        ...outcome,
+        name: index ? "Beta" : "Alpha",
+      })),
+    };
+    const second = {
+      ...base,
+      outcomes: base.outcomes.map((outcome, index) => ({
+        ...outcome,
+        name: index ? "Alpha" : "Beta",
+      })),
+    };
+    expect(marketLabel(first)).toBe("Фора по картам · Alpha -1.5");
+    expect(marketLabel(second)).toBe("Фора по картам · Beta -1.5");
   });
 });

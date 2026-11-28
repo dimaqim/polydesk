@@ -353,7 +353,7 @@ test("trade separates real events, exposes inline choices and keeps the layout r
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Polymarket", exact: true }),
-  ).toHaveAttribute("href", /https:\/\/polymarket\.com\/event\/.+\/.+/);
+  ).toHaveAttribute("href", /https:\/\/polymarket\.com\/event\/cs2-/);
   await expect(page.locator(".comparison-legends button")).toHaveCount(2);
   await expect(page.locator(".matchup-team img")).toHaveCount(2);
   await expect
@@ -400,13 +400,23 @@ test("trade separates real events, exposes inline choices and keeps the layout r
       ).toBeLessThanOrEqual(width + 1);
     }
     await page.setViewportSize({ width: 1512, height: 827 });
+    await page.waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every((animation) => animation.playState !== "running"),
+      { timeout: 5000 },
+    );
     const audit = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(
       audit.violations.map((v) => ({
         id: v.id,
-        nodes: v.nodes.map((n) => n.target),
+        nodes: v.nodes.map((n) => ({
+          target: n.target,
+          summary: n.failureSummary,
+        })),
       })),
     ).toEqual([]);
   }

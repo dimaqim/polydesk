@@ -8,6 +8,8 @@ export const marketSections = [
 ] as const;
 export type MarketSection = (typeof marketSections)[number];
 export const eventKey = (market: Market) => market.eventSlug ?? market.slug;
+export const marketHref = (market: Market) =>
+  `https://polymarket.com/event/${eventKey(market)}${eventKey(market) === market.slug ? "" : `/${market.slug}`}`;
 export function eventTitle(market: Market) {
   if (/-\d+m-\d+$/.test(market.slug)) return market.name;
   const title = (
@@ -43,8 +45,15 @@ export function marketLabel(market: Market) {
     market.name.match(/(?:O\/U|[+-])\s*(\d+(?:\.\d+)?)/)?.[0];
   if (section === "Матч") return "Победитель матча";
   if (section === "Карты") return `${prefix}Победитель`;
-  if (section === "Форы")
-    return `${prefix}${/round|раунд/i.test(market.name) ? "Фора по раундам" : "Фора по картам"}${line ? ` · ${line}` : ""}`;
+  if (section === "Форы") {
+    const first = market.outcomes[0]?.name;
+    const team =
+      first && !/^(yes|no|over|under|up|down)$/i.test(first)
+        ? first
+        : undefined;
+    const condition = [team, line].filter(Boolean).join(" ");
+    return `${prefix}${/round|раунд/i.test(market.name) ? "Фора по раундам" : "Фора по картам"}${condition ? ` · ${condition}` : ""}`;
+  }
   if (section === "Тоталы")
     return `${prefix}${/round|раунд/i.test(market.name) ? "Тотал раундов" : "Тотал карт"}${line ? ` · ${line}` : ""}`;
   return market.shortName;

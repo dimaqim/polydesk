@@ -2,7 +2,7 @@
 import { TradeChoices, ChoiceField } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
 import { marketArtwork } from "@/domain/market-artwork";
-import { eventTitle, marketLabel } from "@/domain/market-groups";
+import { eventTitle, marketHref, marketLabel } from "@/domain/market-groups";
 import { CounterText } from "./counter-text";
 import { round, uid } from "@/domain/utils";
 import {
@@ -1088,7 +1088,7 @@ function LoadedTradeWorkspace() {
                     <h2>{eventTitle(market)}</h2>
                     <a
                       className="button button-secondary polymarket-link"
-                      href={`https://polymarket.com/event/${market.eventSlug ?? market.slug}/${market.slug}`}
+                      href={marketHref(market)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -1338,10 +1338,8 @@ function LoadedTradeWorkspace() {
               <button
                 className="copy-url text-link"
                 onClick={() => {
-                  setUrl(`https://polymarket.com/event/${market.slug}`);
-                  navigator.clipboard?.writeText(
-                    `https://polymarket.com/event/${market.slug}`,
-                  );
+                  setUrl(marketHref(market));
+                  navigator.clipboard?.writeText(marketHref(market));
                 }}
               >
                 {market.source === "polymarket"
