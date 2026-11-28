@@ -41,6 +41,46 @@ async function login(
   await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
 }
 
+async function expectRenderedMontserrat(
+  page: import("@playwright/test").Page,
+  selectors: string[],
+) {
+  await page.evaluate(() => document.fonts.ready);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { root } = await cdp.send("DOM.getDocument");
+    for (const selector of selectors) {
+      const { nodeId } = await cdp.send("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector,
+      });
+      expect(nodeId, selector).toBeGreaterThan(0);
+      const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {
+        nodeId,
+      });
+      expect(fonts.length, selector).toBeGreaterThan(0);
+      expect(
+        fonts.every(
+          (font) =>
+            font.isCustomFont && font.familyName.startsWith("Montserrat"),
+        ),
+        JSON.stringify({ selector, fonts }),
+      ).toBe(true);
+    }
+  } finally {
+    await cdp.detach();
+  }
+}
+
+test("Russian headings, labels and buttons render actual Montserrat glyphs without Arial fallback", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await expectRenderedMontserrat(page, ["h1", "label", "button[type=submit]"]);
+});
+
 test("private routes require a real verified session", async ({
   page,
   request,
@@ -85,6 +125,7 @@ test("empty accounts render all eight pages in both themes without seeded funds 
       ]) {
         await page.goto(`/${section}`);
         await expect(page.locator(".page-content")).toBeVisible();
+        if (width === 1512) await expectRenderedMontserrat(page, ["h1"]);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width + 1);

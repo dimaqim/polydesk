@@ -14,6 +14,8 @@ const montserrat = localFont({
   style: "normal",
   variable: "--font-ui",
   display: "swap",
+  // A generated Arial fallback here would capture Cyrillic before the next face.
+  adjustFontFallback: false,
 });
 const montserratCyrillic = localFont({
   src: "./fonts/montserrat-cyrillic-wght-normal.woff2",
@@ -21,6 +23,7 @@ const montserratCyrillic = localFont({
   style: "normal",
   variable: "--font-ui-cyrillic",
   display: "swap",
+  adjustFontFallback: false,
 });
 export const metadata: Metadata = {
   title: "PolyDesk — Торговое пространство",
