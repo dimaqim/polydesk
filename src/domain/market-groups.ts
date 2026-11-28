@@ -1,0 +1,76 @@
+import type { Market } from "./types";
+export const marketSections = [
+  "Матч",
+  "Карты",
+  "Форы",
+  "Тоталы",
+  "Другие",
+] as const;
+export type MarketSection = (typeof marketSections)[number];
+export const eventKey = (market: Market) => market.eventSlug ?? market.slug;
+export function eventTitle(market: Market) {
+  return (
+    market.eventTitle ??
+    market.shortName.split(" · ").at(-1) ??
+    market.name
+  )
+    .replace(/^Counter-Strike:\s*/i, "CS2: ")
+    .replace(/\s+vs\.?\s+/gi, " — ");
+}
+export function marketSection(market: Market): MarketSection {
+  const text =
+    `${market.sportsMarketType ?? ""} ${market.slug} ${market.name}`.toLowerCase();
+  if (/total|тотал|\bo\/u\b/.test(text)) return "Тоталы";
+  if (/handicap|spread|фора/.test(text)) return "Форы";
+  if (/(?:game|map)[-_ ]?\d|карты? \d/.test(text)) return "Карты";
+  return market.category === "Киберспорт" || /moneyline|match.winner/.test(text)
+    ? "Матч"
+    : "Другие";
+}
+export function marketLabel(market: Market) {
+  const section = marketSection(market);
+  const map = `${market.slug} ${market.name}`.match(
+    /(?:game|map)[-_ ]?(\d+)|карт[аы] (\d+)/i,
+  );
+  const prefix = map ? `Карта ${map[1] ?? map[2]} · ` : "";
+  const line =
+    market.line ??
+    market.groupTitle?.match(/[+-]?\d+(?:\.\d+)?/)?.[0] ??
+    market.name.match(/(?:O\/U|[+-])\s*(\d+(?:\.\d+)?)/)?.[0];
+  if (section === "Матч") return "Победитель матча";
+  if (section === "Карты") return `${prefix}Победитель`;
+  if (section === "Форы")
+    return `${prefix}${/round|раунд/i.test(market.name) ? "Фора по раундам" : "Фора по картам"}${line ? ` · ${line}` : ""}`;
+  if (section === "Тоталы")
+    return `${prefix}${/round|раунд/i.test(market.name) ? "Тотал раундов" : "Тотал карт"}${line ? ` · ${line}` : ""}`;
+  return market.shortName;
+}
+export function groupMarkets(markets: Market[], search = "") {
+  const groups = new Map<
+    string,
+    { key: string; title: string; markets: Market[] }
+  >();
+  for (const market of markets) {
+    const key = eventKey(market),
+      title = eventTitle(market);
+    if (
+      search &&
+      !`${title} ${market.name} ${marketLabel(market)}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase())
+    )
+      continue;
+    const group = groups.get(key) ?? { key, title, markets: [] };
+    group.markets.push(market);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map((group) => ({
+    ...group,
+    markets: group.markets.sort(
+      (a, b) =>
+        marketSections.indexOf(marketSection(a)) -
+          marketSections.indexOf(marketSection(b)) ||
+        marketLabel(a).localeCompare(marketLabel(b), "ru", { numeric: true }),
+    ),
+  }));
+}

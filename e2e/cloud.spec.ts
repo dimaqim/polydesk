@@ -353,8 +353,7 @@ test("live server fallback streams real books without resetting the order draft"
     .getByRole("button", { name: "Открыть рынок", exact: true })
     .click();
   await expect(page.locator(".catalog-row").first()).toBeVisible();
-  await page.getByRole("combobox", { name: "Тип заявки", exact: true }).click();
-  await page.getByRole("option", { name: "Лимитная", exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Тип заявки", exact: true }).getByRole("radio", { name: "Лимитная", exact: true }).click();
   const amount = page.getByRole("spinbutton", {
     name: "Сумма сделки",
     exact: true,

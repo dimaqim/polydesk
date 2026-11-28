@@ -180,6 +180,40 @@ describe("Polymarket URL and public data boundary", () => {
     expect(result.markets[0].outcomes[0].history).toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
   });
+  it("preserves real team artwork and distinct handicap lines across persistence", async () => {
+    const item = {
+      ...market("105", "cs2-alpha-beta-handicap"),
+      sportsMarketType: "map_handicap",
+      groupItemTitle: "Alpha -1.5",
+      line: -1.5,
+    };
+    mockPublicData({
+      ...event([item]),
+      title: "Alpha vs. Beta",
+      teams: [
+        { name: "Alpha", logo: "https://example.com/alpha.png" },
+        { name: "Beta", logo: "https://example.com/beta.png" },
+      ],
+    } as ReturnType<typeof event>);
+    const result = await loadPublicEvent(
+      "https://polymarket.com/event/cs2-alpha-beta-handicap",
+      false,
+    );
+    expect(result.markets[0]).toMatchObject({
+      eventTitle: "Alpha vs. Beta",
+      line: "-1.5",
+      teams: [
+        { name: "Alpha", logo: "https://example.com/alpha.png" },
+        { name: "Beta", logo: "https://example.com/beta.png" },
+      ],
+    });
+    expect(
+      migrate({
+        ...seed(),
+        markets: [...seed().markets, ...result.markets],
+      }).markets.at(-1)?.teams?.[0].logo,
+    ).toBe("https://example.com/alpha.png");
+  });
   it("keeps live sports open beyond their planned end when Polymarket still accepts orders", async () => {
     const m = {
       ...market("99", "cs2-live-match"),

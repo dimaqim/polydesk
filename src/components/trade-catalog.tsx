@@ -1,0 +1,144 @@
+"use client";
+import { useState } from "react";
+import { ChevronDown, Layers3, Trash2 } from "lucide-react";
+import {
+  eventKey,
+  groupMarkets,
+  marketLabel,
+  marketSection,
+  marketSections,
+} from "@/domain/market-groups";
+import type { Market } from "@/domain/types";
+import { cents, IconButton, MarketMark } from "./ui";
+export function TradeCatalog({
+  markets,
+  selected,
+  search,
+  onSelect,
+  onDelete,
+}: {
+  markets: Market[];
+  selected: Market;
+  search: string;
+  onSelect: (market: Market) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [sections, setSections] = useState<Record<string, string>>({});
+  const groups = groupMarkets(markets, search);
+  return (
+    <div className="catalog-items event-catalog">
+      {!groups.length && <p className="catalog-empty">Ничего не найдено</p>}
+      {groups.map((group) => {
+        const active = group.key === eventKey(selected);
+        const open = !!search || (expanded[group.key] ?? active);
+        const section = sections[group.key] ?? "Все";
+        const available = marketSections.filter((section) =>
+          group.markets.some((market) => marketSection(market) === section),
+        );
+        const rows = group.markets.filter(
+          (market) => section === "Все" || marketSection(market) === section,
+        );
+        const representative = group.markets[0];
+        return (
+          <section
+            key={group.key}
+            className={`catalog-event ${active ? "current-event" : ""}`}
+          >
+            <button
+              type="button"
+              className="catalog-event-toggle"
+              aria-expanded={open}
+              aria-label={`Событие ${group.title}`}
+              onClick={() =>
+                setExpanded((previous) => ({ ...previous, [group.key]: !open }))
+              }
+            >
+              <MarketMark
+                image={representative.icon}
+                symbol={representative.symbol}
+                color={representative.color}
+              />
+              <span>
+                <strong>{group.title}</strong>
+                <small>
+                  <Layers3 size={12} />
+                  {group.markets.length} рынков
+                </small>
+              </span>
+              <ChevronDown size={15} className={open ? "expanded" : ""} />
+            </button>
+            {open && (
+              <div className="catalog-event-body">
+                {available.length > 1 && (
+                  <div
+                    className="catalog-categories"
+                    role="group"
+                    aria-label={`Категории события ${group.title}`}
+                  >
+                    {["Все", ...available].map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={section === item}
+                        onClick={() =>
+                          setSections((previous) => ({
+                            ...previous,
+                            [group.key]: item,
+                          }))
+                        }
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {rows.map((market, index) => (
+                  <div key={market.id}>
+                    {section === "Все" &&
+                      (index === 0 ||
+                        marketSection(rows[index - 1]) !==
+                          marketSection(market)) && (
+                        <div className="catalog-section-label">
+                          {marketSection(market)}
+                        </div>
+                      )}
+                    <div
+                      className={`catalog-row ${market.id === selected.id ? "active" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="catalog-item"
+                        aria-label={`Открыть рынок ${market.name}`}
+                        aria-current={
+                          market.id === selected.id ? "true" : undefined
+                        }
+                        onClick={() => onSelect(market)}
+                      >
+                        <span className="catalog-market-text">
+                          <strong>{marketLabel(market)}</strong>
+                          <small>
+                            {market.outcomes
+                              .slice(0, 2)
+                              .map((outcome) => cents(outcome.price))
+                              .join(" / ")}
+                          </small>
+                        </span>
+                      </button>
+                      <IconButton
+                        label={`Удалить рынок ${marketLabel(market)}`}
+                        onClick={() => onDelete(market.id)}
+                      >
+                        <Trash2 size={14} />
+                      </IconButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

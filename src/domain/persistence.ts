@@ -50,6 +50,22 @@ const schema = z.object({
         slug: text,
         source: z.literal("polymarket").optional(),
         eventSlug: text.optional(),
+        eventTitle: text.optional(),
+        sportsMarketType: text.optional(),
+        groupTitle: text.optional(),
+        line: text.optional(),
+        teams: z
+          .array(
+            z.object({
+              name: text,
+              abbreviation: text.optional(),
+              logo: z.string().url().max(2000).optional(),
+            }),
+          )
+          .max(50)
+          .optional(),
+        score: text.optional(),
+        period: text.optional(),
         fetchedAt: time.optional(),
         starts: time.optional(),
         eventState: z.enum(["Live", "Upcoming", "Ended"]).optional(),

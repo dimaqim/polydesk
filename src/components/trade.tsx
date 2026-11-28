@@ -1,4 +1,7 @@
 "use client";
+import { TradeChoices } from "./trade-choices";
+import { TradeCatalog } from "./trade-catalog";
+import { eventTitle, marketLabel } from "@/domain/market-groups";
 import { CounterText } from "./counter-text";
 import { round, uid } from "@/domain/utils";
 import {
@@ -25,7 +28,6 @@ import {
   ExternalLink,
   Link2,
   ShieldCheck,
-  Trash2,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
@@ -38,7 +40,6 @@ import {
   Empty,
   ErrorMessage,
   Field,
-  IconButton,
   Input,
   MarketMark,
   Modal,
@@ -54,7 +55,7 @@ import {
 import { useMobile } from "./use-mobile";
 import { useMarketStream } from "./use-market-stream";
 import { WalletSelector } from "./wallet-selector";
-const Chart = dynamic(() => import("./chart"), {
+const MarketComparison = dynamic(() => import("./market-comparison"), {
   ssr: false,
   loading: () => <div className="chart-skeleton" />,
 });
@@ -245,87 +246,76 @@ export function TradeComposer({
               </div>
             </div>
           )}
-          <Tabs
-            values={["Buy", "Sell"] as Side[]}
+          <TradeChoices
+            label="Направление сделки"
             value={side}
-            onChange={(v) => {
-              setSide(v);
-              setMaxPrice(v === "Buy" ? ".99" : ".01");
+            tone={side === "Buy" ? "buy" : "sell"}
+            options={[
+              { value: "Buy", label: "Покупка" },
+              { value: "Sell", label: "Продажа" },
+            ]}
+            onChange={(value) => {
+              setSide(value);
+              setMaxPrice(value === "Buy" ? ".99" : ".01");
             }}
-            label={ru("Trade side")}
           />
-          {compact ? (
-            <div
-              className="composer-outcomes"
-              role="group"
-              aria-label={ru("Outcome")}
-            >
-              {market.outcomes.map((o) => (
-                <button
-                  key={o.id}
-                  aria-pressed={selectedOutcome === o.id}
-                  className={selectedOutcome === o.id ? "selected" : ""}
-                  onClick={() => {
-                    setOwnOutcome(o.id);
-                    onOutcome?.(o.id);
-                  }}
-                >
-                  <span>{ru(o.name)}</span>
-                  <strong>
-                    <CounterText>{ru(cents(o.price))}</CounterText>
-                  </strong>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Field label={ru("Outcome")}>
-              <Select
-                aria-label={ru("Outcome")}
-                value={selectedOutcome}
-                onChange={(e) => {
-                  setOwnOutcome(e.target.value);
-                  onOutcome?.(e.target.value);
-                  const o = market.outcomes.find(
-                    (o) => o.id === e.target.value,
-                  )!;
-                  setLimit(String(round(o.price - 0.02)));
-                }}
-              >
-                {market.outcomes.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {ru(o.name)} · {ru(cents(o.price))}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          <div className="two-fields">
-            <Field label={ru("Order type")}>
-              <Select
-                aria-label={ru("Order type")}
-                value={type}
-                onChange={(e) => changeType(e.target.value as OrderType)}
-              >
-                <option value={"Market"}>{ru("Market")}</option>
-                <option value={"Limit"}>{ru("Limit")}</option>
-              </Select>
-            </Field>
-            <Field label={ru("Time in force")}>
-              <Select
-                aria-label={ru("Time in force")}
-                value={tif}
-                onChange={(e) => setTif(e.target.value as TIF)}
-              >
-                {(type === "Market" ? ["FAK", "FOK"] : ["GTC", "GTD"]).map(
-                  (t) => (
-                    <option key={t} value={t}>
-                      {ru(t)}
-                    </option>
-                  ),
-                )}
-              </Select>
-            </Field>
-          </div>
+          <Field label="Исход">
+            <TradeChoices
+              label="Исход"
+              value={selectedOutcome}
+              options={market.outcomes.map((option) => ({
+                value: option.id,
+                label: (
+                  <>
+                    <span>{ru(option.name)}</span>
+                    <strong>{cents(option.price)}</strong>
+                  </>
+                ),
+              }))}
+              onChange={(id) => {
+                setOwnOutcome(id);
+                onOutcome?.(id);
+              }}
+            />
+          </Field>
+          <Field label="Тип заявки">
+            <TradeChoices
+              label="Тип заявки"
+              value={type}
+              onChange={changeType}
+              options={[
+                { value: "Market", label: "Рыночная" },
+                { value: "Limit", label: "Лимитная" },
+              ]}
+            />
+          </Field>
+          <Field label="Срок действия">
+            <TradeChoices
+              label="Срок действия"
+              value={tif}
+              onChange={setTif}
+              options={(type === "Market"
+                ? (["FAK", "FOK"] as TIF[])
+                : (["GTC", "GTD"] as TIF[])
+              ).map((value) => ({
+                value,
+                label: (
+                  <>
+                    <strong>{value}</strong>
+                    <span>
+                      {value === "FAK"
+                        ? "Частичное исполнение"
+                        : value === "FOK"
+                          ? "Только целиком"
+                          : value === "GTC"
+                            ? "До отмены"
+                            : "До даты"}
+                    </span>
+                  </>
+                ),
+              }))}
+            />
+          </Field>
           {type === "Limit" && (
             <Field label={ru("Limit price · USD")}>
               <Input
@@ -335,7 +325,7 @@ export function TradeComposer({
                 max="0.99"
                 step="0.01"
                 value={limit}
-                onChange={(e) => setLimit(e.target.value)}
+                onChange={(event) => setLimit(event.target.value)}
               />
             </Field>
           )}
@@ -345,33 +335,31 @@ export function TradeComposer({
                 aria-label={ru("Order expiration")}
                 type="datetime-local"
                 value={expires}
-                onChange={(e) => setExpires(e.target.value)}
+                onChange={(event) => setExpires(event.target.value)}
               />
             </Field>
           )}
           <Field label={ru("Allocation")}>
-            <Select
-              aria-label={ru("Allocation mode")}
+            <TradeChoices
+              label="Распределение"
               value={allocation}
-              onChange={(e) => {
-                if (e.target.value === "Custom" && allocation !== "Custom")
+              onChange={(value) => {
+                if (value === "Custom" && allocation !== "Custom")
                   setCustom(
                     Object.fromEntries(
-                      allocations.map((a) => [a.walletId, String(a.amount)]),
+                      allocations.map((item) => [
+                        item.walletId,
+                        String(item.amount),
+                      ]),
                     ),
                   );
-                setAllocation(e.target.value);
+                setAllocation(value);
               }}
-            >
-              {(side === "Sell"
+              options={(side === "Sell"
                 ? ["Per wallet", "Total budget", "Custom"]
                 : ["Per wallet", "Total budget", "% available", "Custom"]
-              ).map((v) => (
-                <option key={v} value={v}>
-                  {ru(v)}
-                </option>
-              ))}
-            </Select>
+              ).map((value) => ({ value, label: ru(value) }))}
+            />
           </Field>
           <Field
             label={ru(
@@ -833,7 +821,6 @@ function LoadedTradeWorkspace() {
   const [quoteError, setQuoteError] = useState("");
   const feed = useMarketStream(market, loadingMarket);
   const hasTokens = market.outcomes.every((o) => !!o.tokenId);
-  const [period, setPeriod] = useState("1D");
   const [tab, setTab] = useState("Order book");
   const changeMarket = (m: Market) => {
     setMarketId(m.id);
@@ -958,25 +945,6 @@ function LoadedTradeWorkspace() {
     loadingMarket,
     hasTokens,
   ]);
-  const data = (() => {
-    const end = outcome.history.at(-1)?.time ?? 0;
-    const duration =
-      period === "1H"
-        ? 3600e3
-        : period === "6H"
-          ? 6 * 3600e3
-          : period === "1D"
-            ? 24 * 3600e3
-            : Infinity;
-    const points = outcome.history.filter((p) => p.time >= end - duration);
-    return period === "All"
-      ? [
-          ...new Map(
-            points.map((p) => [new Date(p.time).toISOString().slice(0, 10), p]),
-          ).values(),
-        ]
-      : points;
-  })();
   return (
     <>
       <div className="market-url">
@@ -1020,51 +988,13 @@ function LoadedTradeWorkspace() {
                 onChange={setMarketSearch}
                 placeholder="Найти рынок…"
               />
-              <div className="catalog-items">
-                {visibleMarkets
-                  .filter((m) =>
-                    `${ru(m.name)} ${m.name}`
-                      .toLowerCase()
-                      .includes(marketSearch.toLowerCase()),
-                  )
-                  .map((m) => (
-                    <div
-                      className={`catalog-row ${m.id === market.id ? "active" : ""}`}
-                      key={m.id}
-                    >
-                      <button
-                        type="button"
-                        aria-label={`Открыть рынок ${ru(m.name)}`}
-                        className={`catalog-item ${m.id === market.id ? "active" : ""}`}
-                        onClick={() =>
-                          m.source === "polymarket"
-                            ? void openMarket(
-                                `https://polymarket.com/event/${m.eventSlug ?? m.slug}/${m.slug}`,
-                              )
-                            : changeMarket(m)
-                        }
-                      >
-                        <MarketMark
-                          symbol={m.symbol}
-                          color={m.color}
-                          image={m.icon}
-                        />
-                        <span className="catalog-market-text">
-                          <strong>{ru(m.shortName)}</strong>
-                          <small>
-                            {ru(m.category)} · {cents(m.outcomes[0].price)}
-                          </small>
-                        </span>
-                      </button>
-                      <IconButton
-                        label={`Удалить рынок ${ru(m.shortName)}`}
-                        onClick={() => setDeleteId(m.id)}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
-                    </div>
-                  ))}
-              </div>
+              <TradeCatalog
+                markets={visibleMarkets}
+                selected={market}
+                search={marketSearch}
+                onSelect={changeMarket}
+                onDelete={setDeleteId}
+              />
               <div
                 role="separator"
                 tabIndex={0}
@@ -1151,7 +1081,18 @@ function LoadedTradeWorkspace() {
                       <Status status="Open" />
                     )}
                   </div>
-                  <h2>{ru(market.name)}</h2>
+                  <div className="trade-event-title">
+                    <h2>{eventTitle(market)}</h2>
+                    <a
+                      className="button button-secondary polymarket-link"
+                      href={`https://polymarket.com/event/${market.eventSlug ?? market.slug}/${market.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Polymarket <ExternalLink size={15} />
+                    </a>
+                  </div>
+                  <p className="trade-market-label">{marketLabel(market)}</p>
                   {market.source === "polymarket" && (
                     <div
                       className="public-market-note"
@@ -1227,54 +1168,12 @@ function LoadedTradeWorkspace() {
                         : money(market.volume, 0)}
                     </span>
                   </p>
-                  <div className="outcomes">
-                    {market.outcomes.map((o) => (
-                      <button
-                        key={o.id}
-                        className={outcome.id === o.id ? "active" : ""}
-                        onClick={() => setOutcomeId(o.id)}
-                      >
-                        <span>{ru(o.name)}</span>
-                        <strong>{ru(cents(o.price))}</strong>
-                      </button>
-                    ))}
-                  </div>
                 </div>
-                <div className="market-chart-head">
-                  <div>
-                    <strong>{ru(cents(outcome.price))}</strong>
-                    <span
-                      className={
-                        outcome.price >= outcome.initialPrice
-                          ? "positive"
-                          : "negative"
-                      }
-                    >
-                      {ru(outcome.name)}
-                      {ru(" probability")}
-                    </span>
-                  </div>
-                  <Tabs
-                    values={["1H", "6H", "1D", "All"]}
-                    value={period}
-                    onChange={setPeriod}
-                    label={ru("Market chart period")}
-                    small
-                  />
-                </div>
-                {data.length ? (
-                  <Chart
-                    data={data}
-                    price
-                    height={270}
-                    viewKey={`${market.id}:${outcome.id}:${period}`}
-                  />
-                ) : (
-                  <Empty
-                    title="История котировок недоступна"
-                    description="Polymarket не вернул исторические точки этого исхода. Текущая цена показана выше."
-                  />
-                )}
+                <MarketComparison
+                  market={market}
+                  selected={outcome.id}
+                  onSelect={setOutcomeId}
+                />
                 <div className="market-metrics">
                   <DetailRow label={ru("Best bid")}>
                     {outcome.bids.length ? cents(outcome.bids[0].price) : "—"}

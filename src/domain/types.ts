@@ -41,6 +41,13 @@ export interface Outcome {
 export interface Market {
   source?: "polymarket";
   eventSlug?: string;
+  eventTitle?: string;
+  sportsMarketType?: string;
+  groupTitle?: string;
+  line?: string;
+  teams?: { name: string; abbreviation?: string; logo?: string }[];
+  score?: string;
+  period?: string;
   fetchedAt?: string;
   starts?: string;
   eventState?: "Live" | "Upcoming" | "Ended";

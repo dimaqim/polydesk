@@ -23,6 +23,9 @@ const publicMarketSchema = z.object({
   acceptingOrders: z.boolean().optional(),
   volume: z.union([z.string(), z.number()]).nullish(),
   volumeNum: z.number().nullish(),
+  sportsMarketType: z.string().nullish(),
+  groupItemTitle: z.string().nullish(),
+  line: z.union([z.string(), z.number()]).nullish(),
 });
 const eventSchema = z.object({
   slug: z.string(),
@@ -33,6 +36,9 @@ const eventSchema = z.object({
   live: z.boolean().nullish(),
   ended: z.boolean().nullish(),
   startTime: z.string().nullish(),
+  teams: z.array(z.unknown()).nullish(),
+  score: z.string().nullish(),
+  period: z.string().nullish(),
 });
 const list = (value: string | unknown[] | undefined): unknown[] => {
   if (value === undefined) return [];
@@ -98,6 +104,55 @@ export async function loadPublicEvent(input: string, details = true) {
     : (event.markets.find((m) => m.slug === eventSlug) ?? event.markets[0]);
   if (!selected)
     throw Error("Указанный рынок не найден внутри этого события Polymarket.");
+  const teamSchema = z.object({
+    name: z.string(),
+    abbreviation: z.string().nullish(),
+    logo: z.string().nullish(),
+  });
+  const main =
+    event.markets.find((m) => m.slug === event.slug) ?? event.markets[0];
+  const isSport =
+    /^(?:cs2|lol|dota2|val)-/.test(main.slug) || !!event.teams?.length;
+  const rawTeams = (event.teams ?? []).flatMap((raw) => {
+    const parsed = teamSchema.safeParse(raw);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const teamNames = isSport
+    ? rawTeams.length
+      ? rawTeams.map((t) => t.name)
+      : list(main.outcomes).map(String)
+    : [];
+  const teams = await Promise.all(
+    teamNames.slice(0, 2).map(async (name) => {
+      let team = rawTeams.find(
+        (t) => t.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (details && !team?.logo) {
+        try {
+          const raw = await json(
+            `https://gamma-api.polymarket.com/teams?name=${encodeURIComponent(name)}&limit=10`,
+            true,
+          );
+          const candidates = z.array(teamSchema).safeParse(raw);
+          const exact =
+            candidates.success &&
+            candidates.data.find((t) =>
+              [t.name, t.abbreviation].some(
+                (value) => value?.toLowerCase() === name.toLowerCase(),
+              ),
+            );
+          if (exact) team = exact;
+        } catch {
+          /* Team artwork must never block usable market data. */
+        }
+      }
+      return {
+        name,
+        abbreviation: team?.abbreviation ?? undefined,
+        logo: team?.logo?.startsWith("https://") ? team.logo : undefined,
+      };
+    }),
+  );
   const fetchedAt = new Date().toISOString();
   // Preserve event siblings as selectable metadata. Only the chosen market needs books/history.
   const candidates = [
@@ -225,6 +280,13 @@ export async function loadPublicEvent(input: string, details = true) {
         id: `pm-${item.id}`,
         slug: item.slug,
         eventSlug: event.slug,
+        eventTitle: event.title,
+        sportsMarketType: item.sportsMarketType ?? undefined,
+        groupTitle: item.groupItemTitle ?? undefined,
+        line: item.line == null ? undefined : String(item.line),
+        teams: teams.length ? teams : undefined,
+        score: event.score ?? undefined,
+        period: event.period ?? undefined,
         source: "polymarket" as const,
         icon:
           [item.icon, item.image].find((url) => url?.startsWith("https://")) ??
