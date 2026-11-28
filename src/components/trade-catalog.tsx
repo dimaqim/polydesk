@@ -9,6 +9,7 @@ import {
   marketSections,
 } from "@/domain/market-groups";
 import type { Market } from "@/domain/types";
+import { marketArtwork } from "@/domain/market-artwork";
 import { cents, IconButton, MarketMark } from "./ui";
 export function TradeCatalog({
   markets,
@@ -55,7 +56,7 @@ export function TradeCatalog({
               }
             >
               <MarketMark
-                image={representative.icon}
+                image={marketArtwork(representative.icon)}
                 symbol={representative.symbol}
                 color={representative.color}
               />
@@ -63,7 +64,14 @@ export function TradeCatalog({
                 <strong>{group.title}</strong>
                 <small>
                   <Layers3 size={12} />
-                  {group.markets.length} рынков
+                  {group.markets.length}{" "}
+                  {group.markets.length % 10 === 1 &&
+                  group.markets.length % 100 !== 11
+                    ? "рынок"
+                    : [2, 3, 4].includes(group.markets.length % 10) &&
+                        ![12, 13, 14].includes(group.markets.length % 100)
+                      ? "рынка"
+                      : "рынков"}
                 </small>
               </span>
               <ChevronDown size={15} className={open ? "expanded" : ""} />
@@ -95,7 +103,8 @@ export function TradeCatalog({
                 )}
                 {rows.map((market, index) => (
                   <div key={market.id}>
-                    {section === "Все" &&
+                    {group.markets.length > 1 &&
+                      section === "Все" &&
                       (index === 0 ||
                         marketSection(rows[index - 1]) !==
                           marketSection(market)) && (

@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { Maximize2 } from "lucide-react";
 import type { Market } from "@/domain/types";
+import { marketArtwork } from "@/domain/market-artwork";
 import { dateTime, MarketMark, number, Tabs } from "./ui";
 import { ru } from "@/lib/locale";
 
@@ -230,7 +231,7 @@ export default function MarketComparison({
               <MarketMark
                 symbol="G"
                 color={index ? "#b98bdd" : "#78a7e8"}
-                image={team.logo}
+                image={marketArtwork(team.logo)}
               />
               <strong>{team.name}</strong>
               {scores && (
@@ -281,7 +282,7 @@ export default function MarketComparison({
       </div>
       <div
         className="comparison-canvas"
-        role="img"
+        role="group"
         aria-label={outcomes
           .map(
             (outcome) =>

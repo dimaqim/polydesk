@@ -9,13 +9,17 @@ export const marketSections = [
 export type MarketSection = (typeof marketSections)[number];
 export const eventKey = (market: Market) => market.eventSlug ?? market.slug;
 export function eventTitle(market: Market) {
-  return (
+  if (/-\d+m-\d+$/.test(market.slug)) return market.name;
+  const title = (
     market.eventTitle ??
     market.shortName.split(" · ").at(-1) ??
     market.name
   )
     .replace(/^Counter-Strike:\s*/i, "CS2: ")
     .replace(/\s+vs\.?\s+/gi, " — ");
+  return market.category === "Киберспорт"
+    ? title.split(/\s+\(BO\d+\)/i)[0]
+    : title;
 }
 export function marketSection(market: Market): MarketSection {
   const text =

@@ -1,5 +1,19 @@
 "use client";
 import type { ReactNode } from "react";
+export function ChoiceField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="field">
+      <span>{label}</span>
+      {children}
+    </div>
+  );
+}
 export function TradeChoices<T extends string>({
   label,
   value,

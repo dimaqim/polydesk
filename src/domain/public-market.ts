@@ -95,7 +95,9 @@ export async function loadPublicEvent(input: string, details = true) {
       slug: parent.success
         ? (parent.data.events?.[0]?.slug ?? eventSlug)
         : eventSlug,
-      title: item.question,
+      title: parent.success
+        ? (parent.data.events?.[0]?.title ?? item.question)
+        : item.question,
       markets: [item],
     };
   }

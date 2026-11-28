@@ -1,6 +1,7 @@
 "use client";
-import { TradeChoices } from "./trade-choices";
+import { TradeChoices, ChoiceField } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
+import { marketArtwork } from "@/domain/market-artwork";
 import { eventTitle, marketLabel } from "@/domain/market-groups";
 import { CounterText } from "./counter-text";
 import { round, uid } from "@/domain/utils";
@@ -227,7 +228,7 @@ export function TradeComposer({
             <div className="quick-market">
               <MarketMark
                 symbol={market.symbol}
-                image={market.icon}
+                image={marketArtwork(market.icon)}
                 color={market.color}
               />
               <div>
@@ -256,10 +257,12 @@ export function TradeComposer({
             ]}
             onChange={(value) => {
               setSide(value);
+              if (value === "Sell" && allocation === "% available")
+                setAllocation("Per wallet");
               setMaxPrice(value === "Buy" ? ".99" : ".01");
             }}
           />
-          <Field label="Исход">
+          <ChoiceField label="Исход">
             <TradeChoices
               label="Исход"
               value={selectedOutcome}
@@ -277,8 +280,8 @@ export function TradeComposer({
                 onOutcome?.(id);
               }}
             />
-          </Field>
-          <Field label="Тип заявки">
+          </ChoiceField>
+          <ChoiceField label="Тип заявки">
             <TradeChoices
               label="Тип заявки"
               value={type}
@@ -288,8 +291,8 @@ export function TradeComposer({
                 { value: "Limit", label: "Лимитная" },
               ]}
             />
-          </Field>
-          <Field label="Срок действия">
+          </ChoiceField>
+          <ChoiceField label="Срок действия">
             <TradeChoices
               label="Срок действия"
               value={tif}
@@ -315,7 +318,7 @@ export function TradeComposer({
                 ),
               }))}
             />
-          </Field>
+          </ChoiceField>
           {type === "Limit" && (
             <Field label={ru("Limit price · USD")}>
               <Input
@@ -339,7 +342,7 @@ export function TradeComposer({
               />
             </Field>
           )}
-          <Field label={ru("Allocation")}>
+          <ChoiceField label={ru("Allocation")}>
             <TradeChoices
               label="Распределение"
               value={allocation}
@@ -360,7 +363,7 @@ export function TradeComposer({
                 : ["Per wallet", "Total budget", "% available", "Custom"]
               ).map((value) => ({ value, label: ru(value) }))}
             />
-          </Field>
+          </ChoiceField>
           <Field
             label={ru(
               allocation === "% available"
@@ -532,7 +535,7 @@ export function TradeComposer({
               <div className="preview-market">
                 <MarketMark
                   symbol={market.symbol}
-                  image={market.icon}
+                  image={marketArtwork(market.icon)}
                   color={market.color}
                 />
                 <div>
@@ -1056,7 +1059,7 @@ function LoadedTradeWorkspace() {
                   <div className="row">
                     <MarketMark
                       symbol={market.symbol}
-                      image={market.icon}
+                      image={marketArtwork(market.icon)}
                       color={market.color}
                     />
                     <Badge>{ru(market.category)}</Badge>
@@ -1092,7 +1095,9 @@ function LoadedTradeWorkspace() {
                       Polymarket <ExternalLink size={15} />
                     </a>
                   </div>
-                  <p className="trade-market-label">{marketLabel(market)}</p>
+                  {marketLabel(market) !== eventTitle(market) && (
+                    <p className="trade-market-label">{marketLabel(market)}</p>
+                  )}
                   {market.source === "polymarket" && (
                     <div
                       className="public-market-note"

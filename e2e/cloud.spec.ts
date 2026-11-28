@@ -302,6 +302,117 @@ test("MetaMask permission can be retried without trading authentication or walle
   ).toEqual(["eth_requestAccounts", "eth_requestAccounts"]);
 });
 
+test("trade separates real events, exposes inline choices and keeps the layout readable", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.LIVE_MARKET_TEST !== "1",
+    "Uses real production event metadata.",
+  );
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await login(page);
+  await page.goto("/trade");
+  for (const slug of ["cs2-maybe-lt-2026-11-28", "cs2-mouzn-hon1-2026-11-28"]) {
+    await page
+      .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+      .fill(`https://polymarket.com/ru/esports/cs2/cct-europe/${slug}`);
+    await page
+      .getByRole("button", { name: "Открыть рынок", exact: true })
+      .click();
+    await expect(page.locator(".catalog-event")).toHaveCount(
+      slug.includes("maybe") ? 1 : 2,
+    );
+  }
+  const current = page.locator(".catalog-event.current-event");
+  await expect(current.locator(".catalog-event-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await current.getByRole("button", { name: "Карты", exact: true }).click();
+  const mapNames = await current
+    .locator(".catalog-market-text strong")
+    .allTextContents();
+  expect(mapNames.length).toBeGreaterThan(0);
+  expect(mapNames.every((name) => name.startsWith("Карта"))).toBe(true);
+  await current.getByRole("button", { name: "Все", exact: true }).click();
+  const composer = page.locator(".trade-layout > .composer");
+  for (const label of ["Исход", "Тип заявки", "Срок действия", "Распределение"])
+    await expect(
+      composer.getByRole("radiogroup", { name: label, exact: true }),
+    ).toBeVisible();
+  await expect(composer.getByRole("combobox")).toHaveCount(1); // Existing wallet group control.
+  await composer.getByRole("radio", { name: "Продажа", exact: true }).click();
+  await expect(
+    composer.getByRole("radio", { name: "Продажа", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await composer.getByRole("radio", { name: "Лимитная", exact: true }).click();
+  await expect(
+    composer.getByRole("spinbutton", { name: "Лимитная цена", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Polymarket", exact: true }),
+  ).toHaveAttribute("href", /https:\/\/polymarket\.com\/event\/.+\/.+/);
+  await expect(page.locator(".comparison-legends button")).toHaveCount(2);
+  await expect(page.locator(".matchup-team img")).toHaveCount(2);
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(".matchup-team img")
+          .evaluateAll((images) =>
+            images.every(
+              (image) => (image as HTMLImageElement).naturalWidth > 0,
+            ),
+          ),
+      { timeout: 25000 },
+    )
+    .toBe(true);
+  await composer
+    .getByRole("radio", { name: "Лимитная", exact: true })
+    .press("ArrowLeft");
+  await expect(
+    composer.getByRole("radio", { name: "Рыночная", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await current
+    .getByRole("button", { name: /^Удалить рынок / })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Отмена", exact: true })
+    .click();
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((theme) => localStorage.setItem("theme", theme), theme);
+    await page.reload();
+    await expect(page.locator(".catalog-event")).toHaveCount(2);
+    for (const width of [1512, 1280, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 827 });
+      await page.screenshot({
+        path: `qa/trade-events-${theme}-${width}.png`,
+        fullPage: false,
+        animations: "disabled",
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width + 1);
+    }
+    await page.setViewportSize({ width: 1512, height: 827 });
+    const audit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(
+      audit.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => n.target),
+      })),
+    ).toEqual([]);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("live server fallback streams real books without resetting the order draft", async ({
   page,
 }) => {
@@ -353,7 +464,10 @@ test("live server fallback streams real books without resetting the order draft"
     .getByRole("button", { name: "Открыть рынок", exact: true })
     .click();
   await expect(page.locator(".catalog-row").first()).toBeVisible();
-  await page.getByRole("radiogroup", { name: "Тип заявки", exact: true }).getByRole("radio", { name: "Лимитная", exact: true }).click();
+  await page
+    .getByRole("radiogroup", { name: "Тип заявки", exact: true })
+    .getByRole("radio", { name: "Лимитная", exact: true })
+    .click();
   const amount = page.getByRole("spinbutton", {
     name: "Сумма сделки",
     exact: true,
