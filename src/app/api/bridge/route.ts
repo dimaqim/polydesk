@@ -465,7 +465,10 @@ export async function POST(request: Request) {
           throw Error(
             "Транзакция не соответствует времени подготовки маршрута.",
           );
-        if ((await sourceRpc.getBlockNumber()) >= receipt.blockNumber + 1n)
+        if (
+          !sourceConfirmed.has(status) &&
+          (await sourceRpc.getBlockNumber()) >= receipt.blockNumber + 1n
+        )
           status = "SourceConfirmed";
       }
     } catch (e) {
@@ -497,9 +500,13 @@ export async function POST(request: Request) {
           const report = settlementReport(plan, t);
           if (!report) continue;
           if (report === "source-reported") {
-            status = "BridgeCompleted";
+            if (status !== "Completed") status = "BridgeCompleted";
             break;
           }
+          // A matched COMPLETED report confirms the bridge stage even while
+          // its destination receipt is not yet available from our RPC.
+          // Only independently verified pUSD logs below can mark it Completed.
+          if (status !== "Completed") status = "BridgeCompleted";
           try {
             const destinationRpc = createPublicClient({
               chain: fundingNetwork(plan.destination_chain_id ?? 137).chain,

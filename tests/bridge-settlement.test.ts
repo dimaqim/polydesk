@@ -105,4 +105,33 @@ describe("Independent bridge settlement proof", () => {
       settlementReport(plan, { ...destination, txHash: "solana-hash" }),
     ).toBeNull();
   });
+  it("accepts a Polygon USDC.e onramp hop only as a fresh destination candidate, never as pUSD receipt proof", () => {
+    const token = "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174";
+    const deposit = { ...plan, chain_id: 137, token_address: token };
+    const hop = {
+      ...report,
+      fromChainId: "137",
+      fromTokenAddress: token,
+      toTokenAddress: token,
+      txHash: `0x${"b".repeat(64)}`,
+      createdTimeMs: Date.now(),
+    };
+    expect(settlementReport(deposit, hop)).toBe("destination-candidate");
+    expect(
+      settlementReport(deposit, { ...hop, txHash: deposit.transaction_hash! }),
+    ).toBeNull();
+    expect(
+      settlementReport(deposit, { ...hop, createdTimeMs: Date.now() - 600000 }),
+    ).toBeNull();
+    expect(
+      settlementReport(deposit, { ...hop, toTokenAddress: to }),
+    ).toBeNull();
+    expect(
+      settlementReport({ ...deposit, direction: "Withdrawal" }, hop),
+    ).toBeNull();
+    // The reported hop token alone cannot prove receipt of trading collateral.
+    expect(
+      transferredAmount([transfer(token)], POLYMARKET_COLLATERAL, to),
+    ).toBe(0n);
+  });
 });
