@@ -1,6 +1,7 @@
 import { authenticatedSupabase } from "@/lib/supabase/server";
 import { fundingNetwork } from "@/domain/bridge";
 import { createPublicClient, http, erc20Abi, formatUnits } from "viem";
+import { polygonClient } from "@/lib/polygon";
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   if (!(await authenticatedSupabase()))
@@ -17,11 +18,15 @@ export async function GET(request: Request) {
   try {
     const network = fundingNetwork(
       Number(new URL(request.url).searchParams.get("chainId") ?? 137),
+      new URL(request.url).searchParams.get("token") ?? undefined,
     );
-    const client = createPublicClient({
-      chain: network.chain,
-      transport: http(undefined, { timeout: 10000, retryCount: 1 }),
-    });
+    const client =
+      network.chain.id === 137
+        ? polygonClient()
+        : createPublicClient({
+            chain: network.chain,
+            transport: http(undefined, { timeout: 10000, retryCount: 1 }),
+          });
     const [balance, nativeBalance] = await Promise.all([
       client.readContract({
         address: network.token,
@@ -38,6 +43,8 @@ export async function GET(request: Request) {
         nativeBalance: formatUnits(nativeBalance, 18),
         nativeSymbol: network.chain.nativeCurrency.symbol,
         chainId: network.chain.id,
+        token: network.token,
+        symbol: network.symbol,
       },
       { headers },
     );

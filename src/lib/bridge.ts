@@ -50,7 +50,7 @@ export async function listFundingAssets() {
         Number(a.chainId) === network.chain.id &&
         a.token.address.toLowerCase() === network.token.toLowerCase() &&
         a.token.decimals === 6 &&
-        a.token.symbol === "USDC",
+        a.token.symbol === network.symbol,
     );
     return asset
       ? [
@@ -58,15 +58,20 @@ export async function listFundingAssets() {
             chainId: network.chain.id,
             chainName: network.chain.name,
             token: network.token,
+            symbol: network.symbol,
             minCheckoutUsd: asset.minCheckoutUsd,
           },
         ]
       : [];
   });
 }
-export async function supportedFundingAsset(chainId: number) {
-  const network = fundingNetwork(chainId);
-  const asset = (await listFundingAssets()).find((a) => a.chainId === chainId);
+export async function supportedFundingAsset(chainId: number, token?: string) {
+  const network = fundingNetwork(chainId, token);
+  const asset = (await listFundingAssets()).find(
+    (a) =>
+      a.chainId === chainId &&
+      a.token.toLowerCase() === network.token.toLowerCase(),
+  );
   if (!asset)
     throw Error(
       "Мост сейчас не поддерживает USDC в выбранной сети. Выберите другую сеть.",

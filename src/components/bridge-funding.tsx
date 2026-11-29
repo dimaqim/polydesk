@@ -48,8 +48,9 @@ export function FundingPage() {
   const allWallets = useWorkspace((s) => s.data.wallets);
   const wallets = allWallets.filter((w) => !w.archived);
   const [chain, setChain] = useState(137);
+  const [token, setToken] = useState<string>(fundingNetwork(137).token);
   const [assets, setAssets] = useState<
-    { chainId: number; minCheckoutUsd: number }[]
+    { chainId: number; token: string; minCheckoutUsd: number }[]
   >([]);
   const [source, setSource] = useState<Source | null>(null);
   const [sourceAccounts, setSourceAccounts] = useState<string[]>([]);
@@ -117,11 +118,12 @@ export function FundingPage() {
       ) {
         void useWorkspace.getState().refreshBalances();
         if (source)
-          void readFundingSource(source.address, source.chainId)
+          void readFundingSource(source.address, source.chainId, source.token)
             .then((fresh) =>
               setSource((current) =>
                 current?.address === fresh.address &&
-                current.chainId === fresh.chainId
+                current.chainId === fresh.chainId &&
+                current.token === fresh.token
                   ? fresh
                   : current,
               ),
@@ -142,7 +144,10 @@ export function FundingPage() {
       w.signerAddress &&
       w.signerAddress.toLowerCase() !== w.tradingWalletAddress.toLowerCase(),
   );
-  const network = fundingNetwork(chain);
+  const network = fundingNetwork(chain, token);
+  const supportedAsset = assets.find(
+    (a) => a.chainId === chain && a.token.toLowerCase() === token.toLowerCase(),
+  );
   const total = selected.reduce((n, id) => n + Number(amounts[id] || 0), 0);
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
@@ -186,6 +191,7 @@ export function FundingPage() {
         const fresh = await readFundingSource(
           source.address,
           source.chainId,
+          source.token,
         ).catch(() => null);
         if (fresh) setSource(fresh);
       }
@@ -196,7 +202,7 @@ export function FundingPage() {
       <SummaryCards
         items={[
           {
-            label: "Main · USDC",
+            label: `Main · ${network.symbol}`,
             value: source ? money(source.balance) : "—",
             badge: network.chain.name,
             detail: "Доступно в выбранной сети",
@@ -219,7 +225,7 @@ export function FundingPage() {
           {
             label: "Сумма переводов",
             value: Number.isFinite(total) ? money(total) : "—",
-            badge: withdrawal ? "pUSD" : "USDC",
+            badge: withdrawal ? "pUSD" : network.symbol,
             detail: "Комиссии моста — в расчёте ниже",
           },
         ]}
@@ -241,6 +247,10 @@ export function FundingPage() {
                 className={direction === value ? "selected" : ""}
                 onClick={() => {
                   setDirection(value);
+                  if (value === "Вывод" && network.symbol !== "USDC") {
+                    setToken(fundingNetwork(chain).token);
+                    setSource(null);
+                  }
                   setPlans([]);
                   setError("");
                 }}
@@ -266,33 +276,42 @@ export function FundingPage() {
             <p className="muted">
               {withdrawal
                 ? "pUSD выводится с торгового счёта через официальный мост в USDC на Main. Подписывает владелец счёта; торговая сессия не может выводить деньги. Выберите Main получателем, затем нужного владельца в MetaMask для подписи."
-                : "Main отправляет USDC напрямую на мост каждого торгового счёта. На Polymarket поступает pUSD в Polygon. Отправлять деньги сначала на MetaMask Бобы, Стаса или Славика не требуется."}
+                : "Main отправляет выбранный USDC или USDC.e напрямую на мост торгового счёта. На Polymarket поступает pUSD в Polygon. Промежуточный перевод на MetaMask Бобы, Стаса или Славика не требуется."}
             </p>
             <Field
               label={
-                withdrawal ? "Сеть получения USDC на Main" : "Сеть USDC на Main"
+                withdrawal
+                  ? "Сеть получения USDC на Main"
+                  : "Токен и сеть на Main"
               }
             >
               <Select
-                value={String(chain)}
+                value={`${chain}:${token}`}
                 disabled={!!busy}
                 onChange={(e) => {
-                  setChain(Number(e.target.value));
+                  const [nextChain, nextToken] = e.target.value.split(":");
+                  setChain(Number(nextChain));
+                  setToken(nextToken);
                   setSource(null);
                   setPlans([]);
                 }}
               >
-                {fundingNetworks.map((n) => (
-                  <option key={n.chain.id} value={n.chain.id}>
-                    USDC · {n.chain.name}
-                  </option>
-                ))}
+                {fundingNetworks
+                  .filter((n) => !withdrawal || n.symbol === "USDC")
+                  .map((n) => (
+                    <option
+                      key={`${n.chain.id}:${n.token}`}
+                      value={`${n.chain.id}:${n.token}`}
+                    >
+                      {n.symbol} · {n.chain.name}
+                    </option>
+                  ))}
               </Select>
             </Field>
             <p className="muted">
               {withdrawal
                 ? "Main получит USDC в выбранной сети. Проверьте сеть и адрес получателя в расчёте."
-                : `Пополните выбранный адрес Main обычным USDC в сети ${network.chain.name} и оставьте ${network.chain.nativeCurrency.symbol} на комиссию. USDC.e — другой токен; эта форма его не отправляет.`}
+                : `Выбран ${network.symbol} в сети ${network.chain.name}. Для комиссии нужен ${network.chain.nativeCurrency.symbol} на Main в этой же сети. USDC и USDC.e имеют разные балансы: выберите тот токен, который у вас есть.`}
             </p>
             <Button
               variant="primary"
@@ -300,13 +319,17 @@ export function FundingPage() {
               onClick={() =>
                 run("Подключаем Main…", async () => {
                   if (source)
-                    setSource(await readFundingSource(source.address, chain));
+                    setSource(
+                      await readFundingSource(source.address, chain, token),
+                    );
                   else {
                     const chosen = await chooseWalletAccount();
                     setSourceAccounts(
                       await chosen.provider.request({ method: "eth_accounts" }),
                     );
-                    setSource(await readFundingSource(chosen.account, chain));
+                    setSource(
+                      await readFundingSource(chosen.account, chain, token),
+                    );
                   }
                   setPlans([]);
                 })
@@ -324,7 +347,11 @@ export function FundingPage() {
                   onChange={(event) =>
                     void run("Проверяем выбранный Main…", async () => {
                       setSource(
-                        await readFundingSource(event.target.value, chain),
+                        await readFundingSource(
+                          event.target.value,
+                          chain,
+                          token,
+                        ),
                       );
                       setPlans([]);
                     })
@@ -347,7 +374,9 @@ export function FundingPage() {
                     setSourceAccounts(
                       await chosen.provider.request({ method: "eth_accounts" }),
                     );
-                    setSource(await readFundingSource(chosen.account, chain));
+                    setSource(
+                      await readFundingSource(chosen.account, chain, token),
+                    );
                     setPlans([]);
                   })
                 }
@@ -360,7 +389,7 @@ export function FundingPage() {
                 <DetailRow label="Адрес Main">
                   <code>{shortAddress(source.address)}</code>
                 </DetailRow>
-                <DetailRow label="Доступно USDC">
+                <DetailRow label={`Доступно ${network.symbol}`}>
                   <CounterText>{money(source.balance)}</CounterText>
                 </DetailRow>
                 <DetailRow label={`Комиссия сети · ${source.nativeSymbol}`}>
@@ -370,11 +399,11 @@ export function FundingPage() {
                 </DetailRow>
               </>
             )}
-            {assets.find((a) => a.chainId === chain) && (
+            {supportedAsset && (
               <p className="muted">
                 Минимум на каждый счёт в этой сети:{" "}
-                {money(assets.find((a) => a.chainId === chain)!.minCheckoutUsd)}
-                . Поддержка и минимум проверяются ещё раз при расчёте.
+                {money(supportedAsset.minCheckoutUsd)}. Поддержка и минимум
+                проверяются ещё раз при расчёте.
               </p>
             )}
             <h3>Торговые счета и суммы</h3>
@@ -392,7 +421,7 @@ export function FundingPage() {
                 label={
                   withdrawal
                     ? "Общая сумма вывода pUSD"
-                    : "Общая сумма пополнения USDC"
+                    : `Общая сумма пополнения ${network.symbol}`
                 }
               >
                 <Input
@@ -450,7 +479,11 @@ export function FundingPage() {
                       <strong>{w.name}</strong>
                       <small>{shortAddress(w.tradingWalletAddress)}</small>
                     </span>
-                    <Field label={withdrawal ? "Сумма pUSD" : "Сумма USDC"}>
+                    <Field
+                      label={
+                        withdrawal ? "Сумма pUSD" : `Сумма ${network.symbol}`
+                      }
+                    >
                       <Input
                         disabled={!!busy}
                         type="number"
@@ -485,12 +518,13 @@ export function FundingPage() {
                   if (
                     !source ||
                     source.chainId !== chain ||
+                    source.token.toLowerCase() !== token.toLowerCase() ||
                     !selected.length ||
                     !Number.isFinite(total) ||
                     (!withdrawal && total > source.balance)
                   )
                     throw Error(
-                      "Проверьте подключение Main и доступный баланс USDC.",
+                      `Проверьте подключение Main и доступный баланс ${network.symbol}.`,
                     );
                   if (
                     selected.some(
@@ -513,6 +547,7 @@ export function FundingPage() {
                       walletId: id,
                       source: source.address,
                       chainId: chain,
+                      token,
                       amount: amounts[id],
                     });
                     next.push(plan);
@@ -554,7 +589,11 @@ export function FundingPage() {
                 : `Main · ${network.chain.name}`}
             </DetailRow>
             <DetailRow
-              label={withdrawal ? "К выводу pUSD" : "Сумма списания USDC"}
+              label={
+                withdrawal
+                  ? "К выводу pUSD"
+                  : `Сумма списания ${network.symbol}`
+              }
             >
               <CounterText>{money(total)}</CounterText>
             </DetailRow>
@@ -607,7 +646,7 @@ export function FundingPage() {
                     label={
                       p.direction === "Withdrawal"
                         ? "Списывается pUSD"
-                        : "Отправляете USDC"
+                        : `Отправляете ${fundingNetwork(p.chain_id, p.token_address).symbol}`
                     }
                   >
                     {formatUnits(BigInt(p.amount_base_units), 6)}
@@ -669,7 +708,9 @@ export function FundingPage() {
                         BigInt(p.amount_base_units),
                         6,
                       )}{" "}
-                      {p.direction === "Withdrawal" ? "pUSD" : "USDC"}
+                      {p.direction === "Withdrawal"
+                        ? "pUSD"
+                        : fundingNetwork(p.chain_id, p.token_address).symbol}
                     </Button>
                   ) : (
                     <Button
@@ -725,7 +766,7 @@ export function FundingPage() {
                   · {formatUnits(BigInt(p.amount_base_units), 6)}{" "}
                   {p.direction === "Withdrawal"
                     ? "pUSD → Main"
-                    : "USDC → Polymarket"}
+                    : `${fundingNetwork(p.chain_id, p.token_address).symbol} → Polymarket`}
                 </strong>
                 <small>
                   {fundingNetwork(p.chain_id).chain.name} →{" "}

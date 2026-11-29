@@ -11,15 +11,19 @@ import {
 import { metamaskProvider, walletError } from "./injected-wallet";
 import { fundingNetwork, type BridgePlan } from "./bridge";
 import type { Wallet } from "./types";
-export async function connectFundingSource(chainId: number) {
+export async function connectFundingSource(chainId: number, token?: string) {
   const provider = await metamaskProvider();
   const accounts = await provider.request({ method: "eth_requestAccounts" });
   if (!accounts[0]) throw Error("Выберите Main в MetaMask.");
-  return readFundingSource(accounts[0], chainId);
+  return readFundingSource(accounts[0], chainId, token);
 }
-export async function readFundingSource(address: string, chainId: number) {
+export async function readFundingSource(
+  address: string,
+  chainId: number,
+  token?: string,
+) {
   const response = await fetch(
-    `/api/wallets/source?address=${address}&chainId=${chainId}`,
+    `/api/wallets/source?address=${address}&chainId=${chainId}${token ? `&token=${encodeURIComponent(token)}` : ""}`,
     { cache: "no-store" },
   );
   const body = await response.json();
@@ -30,6 +34,8 @@ export async function readFundingSource(address: string, chainId: number) {
     nativeBalance: string;
     nativeSymbol: string;
     chainId: number;
+    token: string;
+    symbol: string;
   };
 }
 export async function sendDepositBatch(
@@ -50,11 +56,12 @@ export async function sendDepositBatch(
     pending.some(
       (p) =>
         p.chain_id !== first.chain_id ||
-        p.source_address.toLowerCase() !== first.source_address.toLowerCase(),
+        p.source_address.toLowerCase() !== first.source_address.toLowerCase() ||
+        p.token_address.toLowerCase() !== first.token_address.toLowerCase(),
     )
   )
     throw Error("Для общей отправки выберите одну сеть и один Main.");
-  const network = fundingNetwork(first.chain_id),
+  const network = fundingNetwork(first.chain_id, first.token_address),
     rpc = createPublicClient({
       chain: network.chain,
       transport: http(undefined, { timeout: 12000, retryCount: 1 }),
@@ -71,7 +78,7 @@ export async function sendDepositBatch(
   ]);
   if (pending.reduce((n, p) => n + BigInt(p.amount_base_units), 0n) > cash)
     throw Error(
-      "На Main недостаточно USDC для всех выбранных переводов. Ничего не отправлено.",
+      `На Main недостаточно ${network.symbol} для всех выбранных переводов. Ничего не отправлено.`,
     );
   const gas = await Promise.all(
     pending.map((p) =>
@@ -193,7 +200,7 @@ export async function sendBridgeDeposit(plan: BridgePlan) {
       throw Error(
         "Выберите в MetaMask тот же Main, который указан в расчёте перевода.",
       );
-    const network = fundingNetwork(plan.chain_id);
+    const network = fundingNetwork(plan.chain_id, plan.token_address);
     const chainHex = `0x${plan.chain_id.toString(16)}`;
     try {
       await provider.request({
@@ -249,11 +256,11 @@ export async function sendBridgeDeposit(plan: BridgePlan) {
       rpc.getGasPrice(),
     ]);
     if (balance < BigInt(plan.amount_base_units))
-      throw Error("В выбранной сети на Main недостаточно USDC.");
+      throw Error(`В выбранной сети на Main недостаточно ${network.symbol}.`);
     const gas = await rpc.estimateContractGas(transfer);
     if (native < (gas * gasPrice * 120n) / 100n)
       throw Error(
-        `На Main не хватает ${network.chain.nativeCurrency.symbol} для комиссии сети. USDC: ${formatUnits(balance, 6)}.`,
+        `На Main не хватает ${network.chain.nativeCurrency.symbol} для комиссии сети. ${network.symbol}: ${formatUnits(balance, 6)}.`,
       );
     // A direct token transfer needs no token spending approval. MetaMask shows exact network/token/recipient.
     const current = await provider.request({ method: "eth_accounts" });

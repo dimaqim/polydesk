@@ -394,6 +394,46 @@ test("wallet connections can be removed, retained in history, restored and separ
   expect(restored.wallets[0].enabled).toBe(false);
 });
 
+test("funding distinguishes USDC.e from native USDC and resets withdrawal to native USDC", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/funding");
+  const asset = page.getByRole("combobox", {
+    name: "Токен и сеть на Main",
+    exact: true,
+  });
+  await asset.click();
+  await page
+    .getByRole("option", { name: "USDC.e · Polygon", exact: true })
+    .click();
+  await expect(asset).toContainText("USDC.e · Polygon");
+  await expect(
+    page.getByText("Общая сумма пополнения USDC.e", { exact: true }),
+  ).toBeVisible();
+  for (const width of [1512, 768, 390]) {
+    await page.setViewportSize({ width, height: 827 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("button", { name: /^Вывод/ }).click();
+  const destination = page.getByRole("combobox", {
+    name: "Сеть получения USDC на Main",
+    exact: true,
+  });
+  await expect(destination).toContainText("USDC · Polygon");
+  await destination.click();
+  await expect(
+    page.getByRole("option", { name: "USDC.e · Polygon", exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
 test("multi-account discovery does not assume that the first permitted MetaMask account owns the trading wallet", async ({
   page,
 }) => {

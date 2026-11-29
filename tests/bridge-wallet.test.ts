@@ -107,6 +107,44 @@ describe("Real deposit safety", () => {
       false,
     );
   });
+  it("keeps Polygon native USDC and USDC.e separate and rejects arbitrary token contracts", () => {
+    const bridged = "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174";
+    expect(fundingNetwork(137).symbol).toBe("USDC");
+    expect(fundingNetwork(137, bridged).symbol).toBe("USDC.e");
+    expect(() => fundingNetwork(1, bridged)).toThrow();
+    expect(() => fundingNetwork(137, sender)).toThrow();
+  });
+  it("sends the reviewed USDC.e contract instead of native USDC", async () => {
+    const p = {
+      ...plan(),
+      chain_id: 137,
+      token_address: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+    };
+    await sendBridgeDeposit(p);
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: p.token_address,
+        args: [p.bridge_address, 50000000n],
+      }),
+    );
+  });
+  it("rejects a mixed-token batch before reading balances or sending any transfer", async () => {
+    const first = {
+      ...plan(),
+      chain_id: 137,
+      token_address: fundingNetwork(137).token,
+    };
+    const second = {
+      ...first,
+      id: crypto.randomUUID(),
+      token_address: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+    };
+    await expect(sendDepositBatch([first, second], vi.fn())).rejects.toThrow(
+      "одну сеть",
+    );
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.balance).not.toHaveBeenCalled();
+  });
   it("checks Main, source balance, gas and quote age before any transfer", async () => {
     mocks.request.mockResolvedValueOnce([plan().trading_address]);
     await expect(sendBridgeDeposit(plan())).rejects.toThrow("тот же Main");

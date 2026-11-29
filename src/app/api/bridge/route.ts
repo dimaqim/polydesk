@@ -34,6 +34,7 @@ const prepare = z.object({
   walletId: z.string().min(1).max(100),
   source: address,
   chainId: z.number().int(),
+  token: address.optional(),
   amount: z.string().regex(/^\d{1,9}(\.\d{1,6})?$/),
   direction: z.enum(["Deposit", "Withdrawal"]).default("Deposit"),
 });
@@ -175,6 +176,9 @@ export async function POST(request: Request) {
         throw Error("Main и торговый адрес должны отличаться.");
       const source = withdraw ? w.address : b.source,
         recipient = withdraw ? b.source : w.address;
+      const selectedAsset = fundingNetwork(b.chainId, b.token);
+      if (withdraw && selectedAsset.symbol !== "USDC")
+        throw Error("Для вывода выберите native USDC в сети получения.");
       const { data: old } = await auth.client
         .from("bridge_transfers")
         .select("*")
@@ -187,12 +191,19 @@ export async function POST(request: Request) {
           old.source_address.toLowerCase() !== source.toLowerCase() ||
           old.recipient_address.toLowerCase() !== recipient.toLowerCase() ||
           old.amount_base_units !== amount.toString() ||
-          (withdraw ? old.destination_chain_id : old.chain_id) !== b.chainId
+          (withdraw ? old.destination_chain_id : old.chain_id) !== b.chainId ||
+          (withdraw
+            ? old.destination_token_address
+            : old.token_address
+          )?.toLowerCase() !== selectedAsset.token.toLowerCase()
         )
           throw Error("Параметры ранее созданного перевода отличаются.");
         return Response.json({ plan: old }, { headers });
       }
-      const network = await supportedFundingAsset(b.chainId);
+      const network = await supportedFundingAsset(
+        b.chainId,
+        selectedAsset.token,
+      );
       if (withdraw) await requireWithdrawable(w.id, w.address, amount);
       const fromChain = withdraw ? 137 : b.chainId,
         fromToken = withdraw ? POLYMARKET_COLLATERAL : network.token,

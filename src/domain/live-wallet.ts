@@ -1,6 +1,7 @@
 "use client";
 import { createWalletClient, custom } from "viem";
 import { polygon } from "viem/chains";
+import { polymarketEnvironment } from "./polymarket-environment";
 import {
   createSecureClient,
   OrderSide,
@@ -42,6 +43,7 @@ async function authenticate(
     transport: custom(injected),
   });
   const client = await createSecureClient({
+    environment: polymarketEnvironment,
     signer: signerFrom(signerClient),
     // An omitted wallet must not trigger SDK deposit-wallet deployment.
     wallet: wallet ?? account,
@@ -149,6 +151,7 @@ export async function authorizeTradingSession(wallet: Wallet) {
   });
   try {
     const client = await createSecureClient({
+      environment: polymarketEnvironment,
       wallet: wallet.tradingWalletAddress,
       signer: privateKey(key),
     });
