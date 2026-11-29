@@ -101,6 +101,19 @@
 .catalog-event.current-event {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
+.catalog-event-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+  padding-right: 6px;
+}
+.catalog-event-head > .icon-button {
+  color: var(--muted);
+}
+.catalog-event-head > .icon-button:hover {
+  color: var(--negative);
+  background: var(--hover);
+}
 .catalog-event-toggle {
   width: 100%;
   display: grid;

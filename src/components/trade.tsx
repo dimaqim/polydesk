@@ -3,6 +3,7 @@ import { TradeChoices, ChoiceField } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
 import { marketArtwork } from "@/domain/market-artwork";
 import {
+  eventKey,
   eventTitle,
   marketHref,
   marketLabel,
@@ -880,7 +881,16 @@ function LoadedTradeWorkspace() {
     visibleMarkets[0] ??
     s.markets.find(isRequestedMarket)!;
   const [marketSearch, setMarketSearch] = useState("");
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: "market" | "event";
+    id: string;
+  } | null>(null);
+  const deletingEvent = deleteTarget?.kind === "event";
+  const deletingMarkets = s.markets.filter((item) =>
+    deletingEvent
+      ? eventKey(item) === deleteTarget?.id
+      : item.id === deleteTarget?.id,
+  );
   const [catalogWidth, setCatalogWidth] = useState(() =>
     typeof window === "undefined"
       ? 260
@@ -1078,7 +1088,8 @@ function LoadedTradeWorkspace() {
                 selected={market}
                 search={marketSearch}
                 onSelect={changeMarket}
-                onDelete={setDeleteId}
+                onDelete={(id) => setDeleteTarget({ kind: "market", id })}
+                onDeleteEvent={(id) => setDeleteTarget({ kind: "event", id })}
               />
               <div
                 role="separator"
@@ -1484,35 +1495,48 @@ function LoadedTradeWorkspace() {
         )}
       </CounterText>
       <Modal
-        open={!!deleteId}
-        onClose={() => setDeleteId(null)}
-        title="Удалить рынок?"
-        description="Рынок будет убран из списка. Открытые позиции и история заявок сохранятся."
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title={deletingEvent ? "Удалить событие?" : "Удалить рынок?"}
+        description={
+          deletingEvent
+            ? "Событие и все его рынки будут убраны из списка. Открытые позиции и история заявок сохранятся."
+            : "Рынок будет убран из списка. Открытые позиции и история заявок сохранятся."
+        }
       >
         <p className="delete-market-name">
-          {ru(s.markets.find((m) => m.id === deleteId)?.name ?? "")}
+          {ru(
+            deletingMarkets[0]
+              ? deletingEvent
+                ? eventTitle(deletingMarkets[0])
+                : deletingMarkets[0].name
+              : "",
+          )}
         </p>
         <div className="dialog-actions">
-          <Button onClick={() => setDeleteId(null)}>Отмена</Button>
+          <Button onClick={() => setDeleteTarget(null)}>Отмена</Button>
           <Button
             variant="danger"
             onClick={() => {
-              if (deleteId) {
+              if (deleteTarget) {
                 try {
-                  useWorkspace.getState().hideMarket(deleteId);
-                  if (market.id === deleteId) {
-                    const next = visibleMarkets.find((m) => m.id !== deleteId);
+                  if (deletingEvent)
+                    useWorkspace.getState().hideEvent(deleteTarget.id);
+                  else useWorkspace.getState().hideMarket(deleteTarget.id);
+                  const removed = new Set(deletingMarkets.map((m) => m.id));
+                  if (removed.has(market.id)) {
+                    const next = visibleMarkets.find((m) => !removed.has(m.id));
                     setMarketId(next?.id ?? "");
                     sessionStorage.setItem("pd-market", next?.id ?? "");
                   }
-                  setDeleteId(null);
+                  setDeleteTarget(null);
                 } catch (error) {
                   setError((error as Error).message);
                 }
               }
             }}
           >
-            Удалить рынок
+            {deletingEvent ? "Удалить событие" : "Удалить рынок"}
           </Button>
         </div>
       </Modal>

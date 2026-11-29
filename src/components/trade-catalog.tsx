@@ -17,12 +17,14 @@ export function TradeCatalog({
   search,
   onSelect,
   onDelete,
+  onDeleteEvent,
 }: {
   markets: Market[];
   selected: Market;
   search: string;
   onSelect: (market: Market) => void;
   onDelete: (id: string) => void;
+  onDeleteEvent: (key: string) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [sections, setSections] = useState<Record<string, string>>({});
@@ -46,36 +48,47 @@ export function TradeCatalog({
             key={group.key}
             className={`catalog-event ${active ? "current-event" : ""}`}
           >
-            <button
-              type="button"
-              className="catalog-event-toggle"
-              aria-expanded={open}
-              aria-label={`Событие ${group.title}`}
-              onClick={() =>
-                setExpanded((previous) => ({ ...previous, [group.key]: !open }))
-              }
-            >
-              <MarketMark
-                image={marketArtwork(representative.icon)}
-                symbol={representative.symbol}
-                color={representative.color}
-              />
-              <span>
-                <strong>{group.title}</strong>
-                <small>
-                  <Layers3 size={12} />
-                  {group.markets.length}{" "}
-                  {group.markets.length % 10 === 1 &&
-                  group.markets.length % 100 !== 11
-                    ? "рынок"
-                    : [2, 3, 4].includes(group.markets.length % 10) &&
-                        ![12, 13, 14].includes(group.markets.length % 100)
-                      ? "рынка"
-                      : "рынков"}
-                </small>
-              </span>
-              <ChevronDown size={15} className={open ? "expanded" : ""} />
-            </button>
+            <div className="catalog-event-head">
+              <button
+                type="button"
+                className="catalog-event-toggle"
+                aria-expanded={open}
+                aria-label={`Событие ${group.title}`}
+                onClick={() =>
+                  setExpanded((previous) => ({
+                    ...previous,
+                    [group.key]: !open,
+                  }))
+                }
+              >
+                <MarketMark
+                  image={marketArtwork(representative.icon)}
+                  symbol={representative.symbol}
+                  color={representative.color}
+                />
+                <span>
+                  <strong>{group.title}</strong>
+                  <small>
+                    <Layers3 size={12} />
+                    {group.markets.length}{" "}
+                    {group.markets.length % 10 === 1 &&
+                    group.markets.length % 100 !== 11
+                      ? "рынок"
+                      : [2, 3, 4].includes(group.markets.length % 10) &&
+                          ![12, 13, 14].includes(group.markets.length % 100)
+                        ? "рынка"
+                        : "рынков"}
+                  </small>
+                </span>
+                <ChevronDown size={15} className={open ? "expanded" : ""} />
+              </button>
+              <IconButton
+                label={`Удалить событие ${group.title}`}
+                onClick={() => onDeleteEvent(group.key)}
+              >
+                <Trash2 size={15} />
+              </IconButton>
+            </div>
             {open && (
               <div className="catalog-event-body">
                 {available.length > 1 && (

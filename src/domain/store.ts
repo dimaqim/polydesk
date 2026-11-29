@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
 import { emptyWorkspace } from "./empty";
+import { eventKey } from "./market-groups";
 import { fetchWorkspace, saveWorkspace, workspaceDocument } from "./cloud";
 import { log, now } from "./engine";
 import { migrate } from "./persistence";
@@ -40,6 +41,7 @@ interface Store {
     winner?: string,
   ) => void;
   hideMarket: (id: string) => void;
+  hideEvent: (key: string) => void;
   execute: (
     r: OrderRequest,
   ) => Promise<{ walletId: string; orderId?: string; error?: string }[]>;
@@ -327,6 +329,19 @@ export const useWorkspace = create<Store>((set, get) => {
           hiddenMarkets: [...new Set([...current.hiddenMarkets, id])],
         },
         "Рынок удалён из списка.",
+      );
+    },
+    hideEvent(key) {
+      const current = get().data;
+      const ids = current.markets
+        .filter((market) => eventKey(market) === key)
+        .map((market) => market.id);
+      commit(
+        {
+          ...current,
+          hiddenMarkets: [...new Set([...current.hiddenMarkets, ...ids])],
+        },
+        "Событие со всеми рынками удалено из списка.",
       );
     },
     addMarkets(markets, selectedId) {
