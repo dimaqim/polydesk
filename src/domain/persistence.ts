@@ -26,6 +26,7 @@ const schema = z.object({
       z.object({
         id,
         name: z.string().min(1).max(40),
+        archived: z.boolean().optional(),
         signerAddress: text,
         tradingWalletAddress: text,
         walletType: z.enum(["demo", "watch", "injected"]),

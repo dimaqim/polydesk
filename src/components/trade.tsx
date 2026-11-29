@@ -157,7 +157,7 @@ export function TradeComposer({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const ids = s.selectedWallets;
-  const selected = s.wallets.filter((w) => ids.includes(w.id));
+  const selected = s.wallets.filter((w) => !w.archived && ids.includes(w.id));
   const amountNum = Number(amount);
   const allocations = selected.map((w) => ({
     walletId: w.id,

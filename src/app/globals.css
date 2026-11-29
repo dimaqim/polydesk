@@ -4031,3 +4031,12 @@ select.input {
 }
 .queue-progress-details summary { cursor: pointer; padding: var(--space-2) 0; color: var(--accent); font-size: 14px; line-height: 1.6; }
 .queue-progress-details[open] .queue-steps { margin-top: var(--space-3); }
+.wallet-connections-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-4); padding:var(--space-5); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+.wallet-connections-head > .muted { font-size:13px; line-height:1.6; }
+.wallet-removal-list { display:grid; gap:var(--space-3); padding:0; margin:var(--space-4) 0; list-style:none; max-height:300px; overflow:auto; }
+.wallet-removal-list li { display:grid; gap:var(--space-2); padding:var(--space-3); background:var(--elevated); border-radius:var(--control-radius); }
+.wallet-removal-list code, .wallet-role-help code { overflow-wrap:anywhere; font-size:12px; }
+.wallet-role-help { display:grid; gap:var(--space-3); background:var(--accent-soft); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space-4); }
+.wallet-role-help p { margin:0; color:var(--muted); line-height:1.6; }
+.wallet-connect-content code { overflow-wrap:anywhere; }
+@media(max-width:600px) { .wallet-connections-head { align-items:stretch; padding:var(--space-4); } }

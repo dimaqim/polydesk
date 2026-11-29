@@ -31,9 +31,11 @@ export async function GET(request: Request) {
     .select("*")
     .eq("id", walletId)
     .single();
-  if (!w)
+  if (!w || w.archived_at)
     return Response.json(
-      { error: "Кошелёк не найден." },
+      {
+        error: "Подключение удалено. Восстановите его во вкладке «Удалённые».",
+      },
       { status: 404, headers },
     );
   try {
@@ -103,7 +105,7 @@ export async function POST(request: Request) {
       .select("*")
       .eq("id", b.walletId)
       .single();
-    if (!w)
+    if (!w || w.archived_at)
       return Response.json(
         { error: "Кошелёк не найден." },
         { status: 404, headers },

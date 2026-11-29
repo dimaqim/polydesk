@@ -317,6 +317,83 @@ test("MetaMask permission can be retried without trading authentication or walle
   ).toEqual(["eth_requestAccounts", "eth_requestAccounts", "eth_accounts"]);
 });
 
+test("wallet connections can be removed, retained in history, restored and separated from Main", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/wallets");
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page
+    .getByRole("radio", { name: "Main · источник USDC", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Перейти к подключению Main", exact: true }),
+  ).toHaveAttribute("href", "/funding");
+  await expect(
+    page.getByRole("button", {
+      name: "Найти мой счёт Polymarket",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.getByRole("radio", { name: "Торговый счёт", exact: true }).click();
+  await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
+  await page
+    .getByLabel("Адрес кошелька Polymarket", { exact: true })
+    .fill("0x0000000000000000000000000000000000000001");
+  await page
+    .getByRole("button", { name: "Добавить для просмотра", exact: true })
+    .click();
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  await page
+    .getByRole("button", { name: "Удалить подключение Боба", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Средства, аккаунты Polymarket и история останутся",
+  );
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    audit.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => n.target),
+    })),
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(page.locator(".wallet-cell")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Удалить все подключения", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Удалить подключения", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".wallet-cell")).toHaveCount(0);
+  const removed = await (await page.request.get("/api/workspace")).json();
+  expect(removed.wallets).toHaveLength(1);
+  expect(removed.wallets[0].archived).toBe(true);
+  expect(removed.preferences.selectedWallets).toEqual([]);
+  expect(
+    removed.activity.some((a: { type: string }) => a.type === "Wallet Removed"),
+  ).toBe(true);
+  await page.reload();
+  await expect(page.locator(".wallet-cell")).toHaveCount(0);
+  await page.getByRole("button", { name: "Удалённые", exact: true }).click();
+  await expect(page.locator(".wallet-cell")).toHaveCount(1);
+  await page.getByRole("button", { name: "Восстановить", exact: true }).click();
+  await expect(page.locator(".wallet-cell")).toHaveCount(0);
+  await page.getByRole("button", { name: "Активные", exact: true }).click();
+  await expect(page.locator(".wallet-cell")).toHaveCount(1);
+  const restored = await (await page.request.get("/api/workspace")).json();
+  expect(restored.wallets[0].archived).toBe(false);
+  expect(restored.wallets[0].enabled).toBe(false);
+});
+
 test("trade separates real events, exposes inline choices and keeps the layout readable", async ({
   page,
 }) => {

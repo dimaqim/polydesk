@@ -59,13 +59,14 @@ export function walletStats(s: State, id: string) {
   };
 }
 export function portfolio(s: State) {
-  const stats = s.wallets.map((w) => walletStats(s, w.id));
+  const wallets = s.wallets.filter((w) => !w.archived);
+  const stats = wallets.map((w) => walletStats(s, w.id));
   return {
     equity: round(stats.reduce((a, w) => a + w.equity, 0)),
     available: round(stats.reduce((a, w) => a + w.available, 0)),
     exposure: round(stats.reduce((a, w) => a + w.exposure, 0)),
     pnl: round(stats.reduce((a, w) => a + w.pnl, 0)),
-    realized: round(s.wallets.reduce((a, w) => a + w.realized, 0)),
+    realized: round(wallets.reduce((a, w) => a + w.realized, 0)),
     positions: s.positions.filter((p) => p.status === "Open").length,
     orders: s.orders.filter((o) => o.active).length,
   };

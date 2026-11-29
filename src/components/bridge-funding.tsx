@@ -45,7 +45,8 @@ import {
 } from "@/domain/bridge-wallet";
 type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
-  const wallets = useWorkspace((s) => s.data.wallets);
+  const allWallets = useWorkspace((s) => s.data.wallets);
+  const wallets = allWallets.filter((w) => !w.archived);
   const [chain, setChain] = useState(137);
   const [assets, setAssets] = useState<
     { chainId: number; minCheckoutUsd: number }[]

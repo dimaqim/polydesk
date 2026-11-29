@@ -54,6 +54,7 @@ interface Store {
   fund: (r: FundingRequest) => Promise<void>;
   addWallet: (count?: number) => void;
   updateWallet: (id: string, name: string, enabled: boolean) => void;
+  removeWallets: (ids: string[], restore?: boolean) => Promise<void>;
   saveRule: (rule: AutomationRule) => void;
   toggleRule: (id: string) => void;
   deleteRule: (id: string) => void;
@@ -197,7 +198,7 @@ export const useWorkspace = create<Store>((set, get) => {
       const epoch = session;
       balanceRefresh = (async () => {
         const { syncWallet } = await import("./live-wallet");
-        const wallets = [...get().data.wallets];
+        const wallets = get().data.wallets.filter((w) => !w.archived);
         let failed = 0;
         for (let index = 0; index < wallets.length; index += 2) {
           if (epoch !== session || document.visibilityState !== "visible")
@@ -232,6 +233,10 @@ export const useWorkspace = create<Store>((set, get) => {
         (w) => w.tradingWalletAddress.toLowerCase() === address.toLowerCase(),
       );
       if (existing) {
+        if (existing.archived)
+          throw Error(
+            "Восстановите это подключение во вкладке «Удалённые» и подключите MetaMask заново.",
+          );
         if (!signer) throw Error("Этот кошелёк уже добавлен.");
         commit(
           {
@@ -488,6 +493,8 @@ export const useWorkspace = create<Store>((set, get) => {
         throw Error("Use a name between 1 and 40 characters.");
       const s = structuredClone(get().data);
       const w = s.wallets.find((w) => w.id === id)!;
+      if (w.archived)
+        throw Error("Сначала восстановите удалённое подключение.");
       w.name = name.trim();
       w.enabled = enabled;
       log(s, {
@@ -497,6 +504,39 @@ export const useWorkspace = create<Store>((set, get) => {
         status: "Completed",
       });
       commit(s, "Wallet updated.");
+    },
+    async removeWallets(ids, restore = false) {
+      const epoch = session;
+      await flush();
+      if (get().syncStatus !== "saved")
+        throw Error("Сначала дождитесь сохранения изменений.");
+      const addresses = get()
+        .data.wallets.filter((w) => ids.includes(w.id))
+        .map((w) => w.tradingWalletAddress.toLowerCase());
+      const response = await fetch("/api/wallets/connections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          walletIds: ids,
+          action: restore ? "restore" : "remove",
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      if (epoch !== session) return;
+      const sessions = await import("./wallet-sessions");
+      for (const address of addresses) {
+        sessions.ownerClients.delete(address);
+        sessions.tradingClients.delete(address);
+        sessions.relayerOwners.delete(address);
+      }
+      sessions.notifyWalletSessions();
+      await get().refresh();
+      set({
+        toast: restore
+          ? "Подключение восстановлено. Проверьте владельца и разрешения."
+          : "Подключения удалены из активного списка. Восстановление доступно во вкладке «Удалённые».",
+      });
     },
     saveRule(rule) {
       const s = structuredClone(get().data);

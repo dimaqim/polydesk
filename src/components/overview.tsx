@@ -72,7 +72,11 @@ export function Metrics() {
 export function Overview() {
   const s = useWorkspace((x) => x.data),
     p = portfolio(s);
-  const unknownBalances = s.wallets.some((w) => w.balanceKnown === false);
+  const wallets = useMemo(
+    () => s.wallets.filter((w) => !w.archived),
+    [s.wallets],
+  );
+  const unknownBalances = wallets.some((w) => w.balanceKnown === false);
   const [chartTab, setChartTab] = useState("Equity");
   const [openedAt] = useState(() => Date.now());
   const [period, setPeriod] = useState("30D");
@@ -88,7 +92,7 @@ export function Overview() {
             ? 90
             : 10000;
   const chartData = useMemo(() => {
-    if (!s.wallets.length) return [];
+    if (!wallets.length) return [];
     if (unknownBalances)
       return s.snapshots.map((point) => ({
         time: point.time,
@@ -127,7 +131,7 @@ export function Overview() {
     p.pnl,
     openedAt,
     unknownBalances,
-    s.wallets.length,
+    wallets.length,
   ]);
   const change = (chartData.at(-1)?.value ?? 0) - (chartData[0]?.value ?? 0);
   const exposure = s.markets
@@ -139,7 +143,7 @@ export function Overview() {
     }))
     .filter((x) => x.value > 0)
     .sort((a, b) => b.value - a.value);
-  const reserved = s.wallets.reduce(
+  const reserved = wallets.reduce(
     (n, w) => n + walletStats(s, w.id).reserved,
     0,
   );
@@ -222,7 +226,7 @@ export function Overview() {
           </Link>
           <Link href="/wallets">
             <Wallet size={15} />
-            <CounterText>{s.wallets.length}</CounterText>
+            <CounterText>{wallets.length}</CounterText>
             {ru(" wallets")}
           </Link>
         </div>
@@ -273,7 +277,7 @@ export function Overview() {
       <Panel className="wallet-performance">
         <PanelHead
           title={ru("Wallet performance")}
-          subtitle={ru(`${s.wallets.length} wallets in your workspace`)}
+          subtitle={ru(`${wallets.length} wallets in your workspace`)}
           action={
             <Link
               className="button primary wallet-management-cta"
@@ -297,7 +301,7 @@ export function Overview() {
               </tr>
             </thead>
             <tbody>
-              {s.wallets.map((w) => {
+              {wallets.map((w) => {
                 const st = walletStats(s, w.id);
                 return (
                   <tr key={w.id}>

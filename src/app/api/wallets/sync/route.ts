@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       .select("*")
       .eq("id", body.walletId)
       .single();
-    if (own.error || !own.data)
+    if (own.error || !own.data || own.data.archived_at)
       return Response.json(
         { error: "Кошелёк не найден." },
         { status: 404, headers },

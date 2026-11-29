@@ -62,6 +62,14 @@ export function workspaceFromCloud(raw: unknown): {
     ...preferences,
     settings: { ...DEFAULT_SETTINGS, ...preferences.settings },
   });
+  const activeIds = new Set(
+    data.wallets.filter((w) => !w.archived).map((w) => w.id),
+  );
+  data.selectedWallets = data.selectedWallets.filter((id) => activeIds.has(id));
+  data.groups = data.groups.map((g) => ({
+    ...g,
+    wallets: g.wallets.filter((id) => activeIds.has(id)),
+  }));
   return { id: source.id, revision: source.revision, data };
 }
 export async function fetchWorkspace() {

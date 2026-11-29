@@ -23,11 +23,13 @@ export function WalletSelector({
 }) {
   const s = useWorkspace((x) => x.data);
   const [query, setQuery] = useState("");
-  const enabled = s.wallets.filter((w) => w.enabled);
-  const shown = s.wallets.filter((w) =>
-    `${w.name} ${w.tradingWalletAddress}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+  const enabled = s.wallets.filter((w) => w.enabled && !w.archived);
+  const shown = s.wallets.filter(
+    (w) =>
+      !w.archived &&
+      `${w.name} ${w.tradingWalletAddress}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   );
   const toggle = (id: string) =>
     onChange(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);

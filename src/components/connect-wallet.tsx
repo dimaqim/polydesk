@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useWorkspace } from "@/domain/store";
 import { Button, Field, Input, ErrorMessage, Modal, Select } from "./ui";
 import { Wallet } from "lucide-react";
+import Link from "next/link";
+import { TradeChoices, ChoiceField } from "./trade-choices";
 export function ConnectWallet({
   open,
   onClose,
@@ -20,20 +22,49 @@ export function ConnectWallet({
   const [ownerHint, setOwnerHint] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  function add() {
+  const [role, setRole] = useState<"trading" | "main">("trading");
+  const [notFound, setNotFound] = useState(false);
+  async function restoreExisting(value: string) {
+    const existing = useWorkspace
+      .getState()
+      .data.wallets.find(
+        (w) => w.tradingWalletAddress.toLowerCase() === value.toLowerCase(),
+      );
+    if (existing?.archived) {
+      await useWorkspace.getState().removeWallets([existing.id], true);
+      return existing.id;
+    }
+  }
+  async function add() {
     setError("");
+    setBusy(true);
     try {
-      useWorkspace.getState().attachWallet(address.trim(), undefined, name);
+      const restored = await restoreExisting(address.trim());
+      if (restored) {
+        const wallet = useWorkspace
+          .getState()
+          .data.wallets.find((w) => w.id === restored)!;
+        useWorkspace
+          .getState()
+          .updateWallet(restored, name.trim() || wallet.name, false);
+      } else
+        useWorkspace.getState().attachWallet(address.trim(), undefined, name);
       onClose();
       setAddress("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   async function connect() {
     setBusy(true);
     setError("");
     try {
+      if (!name.trim())
+        throw Error(
+          "Введите понятное название: Боба, Славик или Стас. Оно сохранится в PolyDesk.",
+        );
       const { connectInjectedWallet, metamaskProvider } =
         await import("@/domain/injected-wallet");
       if (!address.trim())
@@ -52,6 +83,7 @@ export function ConnectWallet({
         throw Error(
           "Этот адрес не является торговым счётом выбранного владельца. Скопируйте адрес из профиля Polymarket Бобы и выберите Бобу в MetaMask. Main подключается отдельно в «Переводах».",
         );
+      await restoreExisting(result.wallet);
       useWorkspace.getState().attachWallet(result.wallet, owner, name);
       onClose();
       setAddress("");
@@ -68,112 +100,176 @@ export function ConnectWallet({
       open={open}
       onClose={onClose}
       title="Добавить кошелёк"
-      description="Свяжите адрес владельца MetaMask с торговым адресом из профиля Polymarket."
+      description="Main хранит USDC для пополнений. Каждый торговый аккаунт Polymarket подключается отдельно со своим владельцем."
     >
       <div className="wallet-connect-content">
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError("");
-            setFound([]);
-            try {
-              const { chooseWalletAccount } =
-                await import("@/domain/injected-wallet");
-              const selected = await chooseWalletAccount();
-              const response = await fetch(
-                `/api/wallets/discover?owner=${encodeURIComponent(selected.account)}`,
-                { cache: "no-store" },
-              );
-              const data = await response.json();
-              if (!response.ok) throw Error(data.error);
-              setOwnerHint(selected.account);
-              setFound(data.accounts);
-              if (!data.accounts.length)
-                throw Error(
-                  "У выбранного владельца не найден развёрнутый торговый счёт. Выберите другой аккаунт MetaMask или скопируйте адрес из его профиля Polymarket.",
-                );
-              if (data.accounts.length === 1)
-                setAddress(data.accounts[0].address);
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Найти мой счёт Polymarket
-        </Button>
-        {ownerHint && (
-          <p className="muted">
-            Выбранный владелец MetaMask: <code>{ownerHint}</code>
-          </p>
-        )}
-        {found.length > 1 && (
-          <Field label="Найденные торговые счета">
-            <Select
-              aria-label="Найденные торговые счета"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
+        <ChoiceField label="Что подключаем">
+          <TradeChoices
+            label="Роль кошелька"
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: "trading", label: "Торговый счёт" },
+              { value: "main", label: "Main · источник USDC" },
+            ]}
+          />
+        </ChoiceField>
+        {role === "main" ? (
+          <div className="wallet-role-help">
+            <h3>Main подключается в «Переводах»</h3>
+            <p>
+              Ему не нужен торговый счёт Polymarket или Relayer API Key.
+              Выберите Main в MetaMask, чтобы видеть USDC и отправлять
+              пополнения на торговые счета.
+            </p>
+            <Link
+              className="button button-primary"
+              href="/funding"
+              onClick={onClose}
             >
-              <option value="">Выберите счёт</option>
-              {found.map((f) => (
-                <option key={f.address} value={f.address}>
-                  {f.type} · {f.address}
-                </option>
-              ))}
-            </Select>
-          </Field>
+              Перейти к подключению Main
+            </Link>
+          </div>
+        ) : (
+          <>
+            <Field label="Название счёта">
+              <Input
+                value={name}
+                maxLength={40}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Например, Боба"
+                autoComplete="off"
+              />
+            </Field>
+            <p className="muted">
+              Выберите в MetaMask именно Бобу, Славика или Стаса, под которым вы
+              входили в нужный аккаунт Polymarket. После поиска проверьте оба
+              адреса ниже.
+            </p>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                setFound([]);
+                setNotFound(false);
+                try {
+                  const { chooseWalletAccount } =
+                    await import("@/domain/injected-wallet");
+                  const selected = await chooseWalletAccount();
+                  const response = await fetch(
+                    `/api/wallets/discover?owner=${encodeURIComponent(selected.account)}`,
+                    { cache: "no-store" },
+                  );
+                  const data = await response.json();
+                  if (!response.ok) throw Error(data.error);
+                  setOwnerHint(selected.account);
+                  setFound(data.accounts);
+                  if (!data.accounts.length) {
+                    setNotFound(true);
+                    setAddress("");
+                  }
+                  if (data.accounts.length === 1)
+                    setAddress(data.accounts[0].address);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Найти мой счёт Polymarket
+            </Button>
+            {ownerHint && (
+              <p className="muted">
+                Выбранный владелец MetaMask: <code>{ownerHint}</code>
+              </p>
+            )}
+            {notFound && (
+              <div className="wallet-role-help" role="status">
+                <strong>
+                  У этого адреса пока нет активированного торгового счёта
+                </strong>
+                <p>
+                  Если выбран Main — подключите его как источник USDC в
+                  «Переводах». Если это Боба, Славик или Стас, выберите тот
+                  адрес MetaMask, которым входили в Polymarket. Для нового
+                  аккаунта сначала завершите активацию торгового счёта на
+                  Polymarket.
+                </p>
+                <Button onClick={() => setRole("main")}>Это мой Main</Button>
+                <a
+                  className="text-link"
+                  href="https://polymarket.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Открыть Polymarket
+                </a>
+              </div>
+            )}
+            {found.length > 1 && (
+              <Field label="Найденные торговые счета">
+                <Select
+                  aria-label="Найденные торговые счета"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                >
+                  <option value="">Выберите счёт</option>
+                  {found.map((f) => (
+                    <option key={f.address} value={f.address}>
+                      {f.type} · {f.address}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <Field label="Адрес кошелька Polymarket">
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="0x… — адрес из профиля Polymarket"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <p className="muted">
+              Укажите торговый адрес из меню профиля Polymarket. Затем выберите
+              его владельца в MetaMask. Адрес пополнения через мост сюда
+              вставлять не нужно. Название задаётся один раз и сохраняется в
+              PolyDesk.
+            </p>
+            <ErrorMessage>{error}</ErrorMessage>
+            <Button variant="primary" onClick={connect} disabled={busy}>
+              <Wallet size={17} />
+              {busy ? "Подтвердите в MetaMask…" : "Подключить MetaMask"}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError("");
+                try {
+                  const { chooseWalletAccount } =
+                    await import("@/domain/injected-wallet");
+                  await chooseWalletAccount();
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Выбрать другой аккаунт MetaMask
+            </Button>
+            <Button
+              onClick={() => void add()}
+              disabled={busy || !address.trim()}
+            >
+              Добавить для просмотра
+            </Button>
+          </>
         )}
-        <Field label="Название счёта">
-          <Input
-            value={name}
-            maxLength={40}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Например, Боба"
-            autoComplete="off"
-          />
-        </Field>
-        <Field label="Адрес кошелька Polymarket">
-          <Input
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="0x… — адрес из профиля Polymarket"
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </Field>
-        <p className="muted">
-          Укажите торговый адрес из меню профиля Polymarket. Затем выберите его
-          владельца в MetaMask. Адрес пополнения через мост сюда вставлять не
-          нужно. Название задаётся один раз и сохраняется в PolyDesk.
-        </p>
-        <ErrorMessage>{error}</ErrorMessage>
-        <Button variant="primary" onClick={connect} disabled={busy}>
-          <Wallet size={17} />
-          {busy ? "Подтвердите в MetaMask…" : "Подключить MetaMask"}
-        </Button>
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError("");
-            try {
-              const { chooseWalletAccount } =
-                await import("@/domain/injected-wallet");
-              await chooseWalletAccount();
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Выбрать другой аккаунт MetaMask
-        </Button>
-        <Button onClick={add} disabled={busy || !address.trim()}>
-          Добавить для просмотра
-        </Button>
       </div>
     </Modal>
   );

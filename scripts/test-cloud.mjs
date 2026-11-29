@@ -59,6 +59,19 @@ try {
  const audit=await a.from('trade_queue_events').select('revision').eq('queue_id',queueId).order('revision');assert.ifError(audit.error);assert.deepEqual(audit.data.map(r=>r.revision),[0,1]);
  assert.equal((await b.from('trade_queue_events').select('id')).data.length,0);
  assert.ok((await a.from('trade_queue_events').insert({queue_id:queueId})).error);
- console.log('PASS: Auth, empty state, reads/writes, account isolation, denied financial writes, optimistic concurrency, protected ownership/bridge journals, private queue plans/audit and atomic single-winner claims.');
+ const blockedRemove=await a.rpc('archive_wallets',{p_wallets:[walletId]});assert.equal(blockedRemove.error?.code,'P0002');
+ assert.ifError((await admin.from('trade_queues').update({status:'Stopped'}).eq('id',queueId)).error);
+ assert.ok((await b.rpc('archive_wallets',{p_wallets:[walletId]})).error);
+ assert.ok((await anon.rpc('archive_wallets',{p_wallets:[walletId]})).error);
+ const removed=await a.rpc('archive_wallets',{p_wallets:[walletId]});assert.ifError(removed.error);assert.equal(removed.data,1);
+ assert.equal((await a.rpc('archive_wallets',{p_wallets:[walletId]})).data,0);
+ let archived=await a.rpc('get_workspace');assert.ifError(archived.error);assert.equal(archived.data.wallets[0].archived,true);assert.equal(archived.data.wallets[0].enabled,false);assert.deepEqual(archived.data.preferences.selectedWallets,[]);
+ assert.equal((await a.from('bridge_transfers').select('id')).data.length,1,'History must survive removal');
+ const omitted=await a.rpc('save_workspace',{p_document:{...document,wallets:[]},p_expected_revision:archived.data.revision});assert.ifError(omitted.error);
+ archived=await a.rpc('get_workspace');assert.equal(archived.data.wallets.length,1,'Old clients must not cascade-delete wallet history');assert.equal(archived.data.wallets[0].archived,true);
+ assert.ok((await a.rpc('get_workspace_before_archive')).error,'Private RPC base must not bypass archive fields');
+ const restored=await a.rpc('archive_wallets',{p_wallets:[walletId],p_restore:true});assert.ifError(restored.error);assert.equal(restored.data,1);
+ const active=await a.rpc('get_workspace');assert.equal(active.data.wallets[0].archived,false);assert.equal(active.data.wallets[0].enabled,false);
+ console.log('PASS: Auth/RLS, protected financial/ownership/bridge records, atomic queue claims, recoverable wallet removal/restoration, active-operation block, and history protection against old clients.');
 } catch(error) { console.error('Cloud verification failed:',error.code??error.name,error.message?.replace(/sb_[A-Za-z0-9_-]+/g,'[REDACTED]'));process.exitCode=1; }
 finally { for(const id of ids){ const {error}=await admin.auth.admin.deleteUser(id);if(error){console.error('Temporary account cleanup failed');process.exitCode=1;} } console.log('Temporary verification accounts and workspace rows removed.'); }

@@ -4,6 +4,7 @@ export type TIF = "GTC" | "GTD" | "FOK" | "FAK";
 export type OrderStatus =
   "Filled" | "Partial" | "Open" | "Rejected" | "Cancelled" | "Expired";
 export interface Wallet {
+  archived?: boolean;
   id: string;
   name: string;
   signerAddress: string;

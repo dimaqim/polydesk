@@ -67,6 +67,8 @@ describe("production cloud boundary", () => {
     const doc = workspaceDocument(s);
     expect(doc.wallets[0]).not.toHaveProperty("cash");
     expect(doc.wallets[0]).not.toHaveProperty("realized");
+    s.wallets[0].archived = true;
+    expect(workspaceDocument(s).wallets[0]).not.toHaveProperty("archived");
     expect(doc).not.toHaveProperty("orders");
     expect(doc).not.toHaveProperty("positions");
     expect(doc).not.toHaveProperty("treasury");

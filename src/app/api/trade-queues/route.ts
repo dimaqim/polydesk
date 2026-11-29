@@ -179,7 +179,12 @@ export async function POST(request: Request) {
           wallets.data?.find((w) => w.id === a.walletId),
           "Кошелёк не найден.",
         );
-        if (!w.enabled || w.kind !== "injected" || !w.signer_address)
+        if (
+          w.archived_at ||
+          !w.enabled ||
+          w.kind !== "injected" ||
+          !w.signer_address
+        )
           throw new QueueError(`Подключите торговый счёт «${w.name}».`);
         if (!Number.isFinite(Number(a.amount)) || Number(a.amount) > max)
           throw new QueueError(
