@@ -83,3 +83,53 @@ describe("MetaMask connection boundary", () => {
     expect(request.mock.calls[2][0].params[0].chainId).toBe("0x89");
   });
 });
+
+describe("Explicit owner account choice", () => {
+  it("opens the MetaMask account picker, then verifies the actual selected address without signing", async () => {
+    const request = vi.fn(async ({ method }) =>
+      method === "eth_requestAccounts" ? [signer] : [],
+    );
+    const surface = Object.assign(new EventTarget(), {
+      ethereum: { isMetaMask: true, request },
+    });
+    surface.addEventListener("eip6963:requestProvider", () =>
+      surface.dispatchEvent(
+        new CustomEvent("eip6963:announceProvider", {
+          detail: { info: { rdns: "io.metamask" }, provider: { request } },
+        }),
+      ),
+    );
+    vi.stubGlobal("window", surface);
+    const { chooseWalletAccount, requireWalletAccount } =
+      await import("../src/domain/injected-wallet");
+    expect((await chooseWalletAccount()).account).toBe(signer);
+    await expect(
+      requireWalletAccount("0x2222222222222222222222222222222222222222"),
+    ).rejects.toThrow("Сейчас выбран");
+    expect(request.mock.calls.map(([r]) => r.method)).toEqual([
+      "wallet_requestPermissions",
+      "eth_requestAccounts",
+      "eth_requestAccounts",
+    ]);
+  });
+});
+
+it("uses the explicitly authorized owner even when it is not the first MetaMask account", async () => {
+  const second = "0x2222222222222222222222222222222222222222";
+  const request = vi.fn().mockResolvedValue([signer, second]);
+  const surface = Object.assign(new EventTarget(), {
+    ethereum: { isMetaMask: true, request },
+  });
+  surface.addEventListener("eip6963:requestProvider", () =>
+    surface.dispatchEvent(
+      new CustomEvent("eip6963:announceProvider", {
+        detail: { info: { rdns: "io.metamask" }, provider: { request } },
+      }),
+    ),
+  );
+  vi.stubGlobal("window", surface);
+  const { requireWalletAccount } =
+    await import("../src/domain/injected-wallet");
+  expect((await requireWalletAccount(second)).account).toBe(second);
+  expect(request).toHaveBeenCalledTimes(1);
+});

@@ -33,6 +33,32 @@ export function marketSection(market: Market): MarketSection {
     ? "Матч"
     : "Другие";
 }
+/** Only a match winner and individual map/game winners belong in this esports workspace. */
+export function isRequestedMarket(market: Market) {
+  if (market.category !== "Киберспорт") return true;
+  const type = (market.sportsMarketType ?? "").toLowerCase();
+  const slug = market.slug.toLowerCase();
+  if (
+    /handicap|spread|total|round|exact.score|correct.score|scoreline|both.teams|first.blood|kill|frag|race.to/.test(
+      type,
+    )
+  )
+    return false;
+  if (
+    /(?:^|-)(?:handicap|spread|total|round|rounds|exact-score|correct-score|kills?|frags?)(?:-|$)/.test(
+      slug,
+    )
+  )
+    return false;
+  if (/moneyline|match.winner|map.winner|game.winner/.test(type)) return true;
+  if (market.slug === eventKey(market)) return true;
+  if (
+    /-(?:map|game)[-_]?\d+(?:-winner)?$/i.test(slug) ||
+    /\b(?:map|game)\s*\d+\s*winner|карт[аы] \d+.*побед/i.test(market.name)
+  )
+    return true;
+  return false;
+}
 export function marketLabel(market: Market) {
   const section = marketSection(market);
   const map = `${market.slug} ${market.name}`.match(
@@ -63,7 +89,7 @@ export function groupMarkets(markets: Market[], search = "") {
     string,
     { key: string; title: string; markets: Market[] }
   >();
-  for (const market of markets) {
+  for (const market of markets.filter(isRequestedMarket)) {
     const key = eventKey(market),
       title = eventTitle(market);
     if (

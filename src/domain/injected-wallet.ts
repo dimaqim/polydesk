@@ -70,12 +70,56 @@ export function walletError(error: unknown): string {
       return "В MetaMask уже открыт запрос. Откройте расширение и подтвердите или отмените его.";
     if (item.code === 4100)
       return "Разрешите этому сайту доступ к выбранному аккаунту в MetaMask.";
+    if (item.code === 4900 || item.code === 4901)
+      return "MetaMask отключён от сети. Откройте расширение, проверьте соединение и повторите попытку.";
     current = item.cause;
   }
-  return error instanceof Error &&
-    /MetaMask|адрес|аккаунт|кошелёк|Polygon/.test(error.message)
+  return error instanceof Error && /[А-Яа-яЁё]/.test(error.message)
     ? error.message
     : "Не удалось подключить MetaMask. Проверьте расширение и повторите попытку.";
+}
+export async function chooseWalletAccount() {
+  const provider = await metamaskProvider();
+  try {
+    await provider.request({
+      method: "wallet_requestPermissions",
+      params: [{ eth_accounts: {} }],
+    });
+    return await requireWalletAccount();
+  } catch (e) {
+    throw Error(walletError(e));
+  }
+}
+/** An existing account grant does not select a different owner in MetaMask. */
+export async function requireWalletAccount(
+  expected?: string,
+  chooseIfMissing = false,
+) {
+  const provider = await metamaskProvider();
+  let accounts = await provider.request({ method: "eth_requestAccounts" });
+  if (!accounts[0])
+    throw Error("Разблокируйте MetaMask и выберите нужный аккаунт.");
+  if (
+    expected &&
+    chooseIfMissing &&
+    !accounts.some((a) => a.toLowerCase() === expected.toLowerCase())
+  ) {
+    await chooseWalletAccount();
+    accounts = await provider.request({ method: "eth_accounts" });
+  }
+  if (
+    expected &&
+    !accounts.some((a) => a.toLowerCase() === expected.toLowerCase())
+  )
+    throw Error(
+      `Выберите в MetaMask владельца ${expected.slice(0, 6)}…${expected.slice(-4)} и повторите действие. Сейчас выбран ${accounts[0].slice(0, 6)}…${accounts[0].slice(-4)}.`,
+    );
+  return {
+    provider,
+    account: expected
+      ? accounts.find((a) => a.toLowerCase() === expected.toLowerCase())!
+      : accounts[0],
+  };
 }
 
 /** Connecting is only an account permission request: no API keys, signatures or wallet deployment. */

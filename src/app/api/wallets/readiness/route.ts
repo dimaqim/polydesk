@@ -7,6 +7,7 @@ import { polygonClient } from "@/lib/polygon";
 import { createPublicClient } from "@polymarket/client";
 import { z } from "zod";
 import type { Address, Hex } from "viem";
+export const maxDuration = 45;
 const headers = { "Cache-Control": "private, no-store" };
 const schema = z.object({
   walletId: z.string().min(1).max(100),
@@ -143,16 +144,14 @@ export async function POST(request: Request) {
         },
         { status: 422, headers },
       );
-    const { error } = await adminSupabase()
-      .from("wallet_connections")
-      .upsert({
-        workspace_id: w.workspace_id,
-        wallet_id: w.id,
-        address: w.address,
-        signer_address: w.signer_address,
-        wallet_type: type,
-        verified_at: new Date().toISOString(),
-      });
+    const { error } = await adminSupabase().from("wallet_connections").upsert({
+      workspace_id: w.workspace_id,
+      wallet_id: w.id,
+      address: w.address,
+      signer_address: w.signer_address,
+      wallet_type: type,
+      verified_at: new Date().toISOString(),
+    });
     if (error) throw error;
     return Response.json({ ok: true }, { headers });
   } catch {

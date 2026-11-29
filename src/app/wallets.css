@@ -160,3 +160,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.bridge-distribution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.bridge-recovery {
+  display: grid;
+  gap: 10px;
+  padding-block: 12px;
+}
+.wallet-setup > .address-box {
+  min-width: 0;
+}
+.wallet-setup > .address-box code {
+  overflow-wrap: anywhere;
+}
+.wallet-setup:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+@media (max-width: 480px) {
+  .bridge-distribution {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

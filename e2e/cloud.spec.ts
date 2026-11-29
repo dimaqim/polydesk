@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { createClient, type User } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
+import { ownerWallets } from "../src/domain/wallet-identity";
 import { workspaceFromCloud, workspaceDocument } from "../src/domain/cloud";
 process.loadEnvFile(".env.local");
 const admin = createClient(
@@ -258,7 +259,7 @@ test("MetaMask permission can be retried without trading authentication or walle
       request: async ({ method }: { method: string }) => {
         calls.push(method);
         if (calls.length === 1) throw { code: 4001 };
-        if (method === "eth_requestAccounts")
+        if (method === "eth_requestAccounts" || method === "eth_accounts")
           return ["0x1111111111111111111111111111111111111111"];
         throw Error("Unexpected wallet operation: " + method);
       },
@@ -279,7 +280,9 @@ test("MetaMask permission can be retried without trading authentication or walle
   await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
   await page
     .getByLabel("Адрес кошелька Polymarket", { exact: true })
-    .fill("0x2222222222222222222222222222222222222222");
+    .fill(
+      ownerWallets("0x1111111111111111111111111111111111111111")[0].address,
+    );
   await page
     .getByRole("button", { name: "Подключить MetaMask", exact: true })
     .click();
@@ -309,7 +312,7 @@ test("MetaMask permission can be retried without trading authentication or walle
         (window as unknown as { walletPermissionCalls: string[] })
           .walletPermissionCalls,
     ),
-  ).toEqual(["eth_requestAccounts", "eth_requestAccounts"]);
+  ).toEqual(["eth_requestAccounts", "eth_requestAccounts", "eth_accounts"]);
 });
 
 test("trade separates real events, exposes inline choices and keeps the layout readable", async ({
@@ -340,6 +343,17 @@ test("trade separates real events, exposes inline choices and keeps the layout r
     "aria-expanded",
     "true",
   );
+  await expect(
+    current.getByRole("button", { name: "Форы", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    current.getByRole("button", { name: "Тоталы", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    (
+      await current.locator(".catalog-market-text strong").allTextContents()
+    ).every((name) => /^Победитель матча|^Карта \d+ · Победитель/.test(name)),
+  ).toBe(true);
   await current.getByRole("button", { name: "Карты", exact: true }).click();
   const mapNames = await current
     .locator(".catalog-market-text strong")

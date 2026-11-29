@@ -1,0 +1,108 @@
+import { describe, it, expect } from "vitest";
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  erc20Abi,
+  type Address,
+  type Hex,
+} from "viem";
+import {
+  transferredAmount,
+  settlementReport,
+} from "../src/domain/bridge-settlement";
+import { POLYMARKET_COLLATERAL } from "../src/domain/contracts";
+import type { BridgePlan } from "../src/domain/bridge";
+const from = "0x1111111111111111111111111111111111111111",
+  to = "0x2222222222222222222222222222222222222222";
+function transfer(
+  token: Address,
+  source: Address = from,
+  destination: Address = to,
+  amount = 50000000n,
+) {
+  return {
+    address: token,
+    topics: encodeEventTopics({
+      abi: erc20Abi,
+      eventName: "Transfer",
+      args: { from: source, to: destination },
+    }).filter((topic): topic is Hex => typeof topic === "string"),
+    data: encodeAbiParameters([{ type: "uint256" }], [amount]),
+  };
+}
+const plan = {
+  chain_id: 1,
+  token_address: from,
+  amount_base_units: "50000000",
+  transaction_hash: `0x${"a".repeat(64)}`,
+  created_at: new Date().toISOString(),
+  destination_chain_id: 137,
+  destination_token_address: POLYMARKET_COLLATERAL,
+} as BridgePlan;
+const report = {
+  fromChainId: "1",
+  fromTokenAddress: from,
+  fromAmountBaseUnit: "50000000",
+  toChainId: "137",
+  toTokenAddress: POLYMARKET_COLLATERAL,
+  status: "COMPLETED",
+  txHash: plan.transaction_hash!,
+};
+describe("Independent bridge settlement proof", () => {
+  it("counts only Transfer logs of the exact token, sender and recipient", () => {
+    const valid = transfer(POLYMARKET_COLLATERAL);
+    expect(transferredAmount([valid], POLYMARKET_COLLATERAL, to, from)).toBe(
+      50000000n,
+    );
+    expect(transferredAmount([valid], from, to, from)).toBe(0n);
+    expect(
+      transferredAmount(
+        [transfer(POLYMARKET_COLLATERAL, to, from)],
+        POLYMARKET_COLLATERAL,
+        to,
+        from,
+      ),
+    ).toBe(0n);
+    expect(transferredAmount([valid], POLYMARKET_COLLATERAL, from, from)).toBe(
+      0n,
+    );
+    expect(
+      transferredAmount(
+        [{ ...valid, data: "0x" }],
+        POLYMARKET_COLLATERAL,
+        to,
+        from,
+      ),
+    ).toBe(0n);
+  });
+  it("recognizes a completed bridge's source hash without pretending it is a destination receipt", () => {
+    expect(settlementReport(plan, report)).toBe("source-reported");
+    for (const change of [
+      { fromChainId: "137" },
+      { fromTokenAddress: to },
+      { fromAmountBaseUnit: "1" },
+      { toChainId: "1" },
+      { toTokenAddress: to },
+      { status: "PROCESSING" },
+      { txHash: undefined },
+    ])
+      expect(settlementReport(plan, { ...report, ...change })).toBeNull();
+  });
+  it("requires a fresh matching destination candidate before reading its chain receipt", () => {
+    const destination = {
+      ...report,
+      txHash: `0x${"b".repeat(64)}`,
+      createdTimeMs: Date.now(),
+    };
+    expect(settlementReport(plan, destination)).toBe("destination-candidate");
+    expect(
+      settlementReport(plan, {
+        ...destination,
+        createdTimeMs: Date.now() - 600000,
+      }),
+    ).toBeNull();
+    expect(
+      settlementReport(plan, { ...destination, txHash: "solana-hash" }),
+    ).toBeNull();
+  });
+});

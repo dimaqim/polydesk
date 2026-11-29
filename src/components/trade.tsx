@@ -2,7 +2,12 @@
 import { TradeChoices, ChoiceField } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
 import { marketArtwork } from "@/domain/market-artwork";
-import { eventTitle, marketHref, marketLabel } from "@/domain/market-groups";
+import {
+  eventTitle,
+  marketHref,
+  marketLabel,
+  isRequestedMarket,
+} from "@/domain/market-groups";
 import { CounterText } from "./counter-text";
 import { round, uid } from "@/domain/utils";
 import {
@@ -75,12 +80,15 @@ async function requestPublicMarket(
   const result = await response.json();
   if (!response.ok)
     throw Error(result.error ?? "Не удалось загрузить рынок Polymarket.");
-  const selected = (result.markets as Market[]).find(
-    (m) => m.id === result.selectedId,
-  );
-  if (!selected) throw Error("В ответе Polymarket нет выбранного рынка.");
+  const markets = (result.markets as Market[]).filter(isRequestedMarket);
+  const selected =
+    markets.find((m) => m.id === result.selectedId) ?? markets[0];
+  if (!selected)
+    throw Error(
+      "В событии пока нет рынков победителя матча или карт. Другие типы рынков скрыты.",
+    );
   return {
-    markets: result.markets as Market[],
+    markets,
     selectedId: selected.id,
     selected,
     truncated: result.truncated,
@@ -729,7 +737,11 @@ export function TradeComposer({
 }
 export function TradeWorkspace() {
   const markets = useWorkspace((state) => state.data.markets);
-  return markets.length ? <LoadedTradeWorkspace /> : <EmptyTradeWorkspace />;
+  return markets.some(isRequestedMarket) ? (
+    <LoadedTradeWorkspace />
+  ) : (
+    <EmptyTradeWorkspace />
+  );
 }
 function EmptyTradeWorkspace() {
   const [url, setUrl] = useState("");
@@ -792,12 +804,12 @@ function LoadedTradeWorkspace() {
       : "btc",
   );
   const visibleMarkets = s.markets.filter(
-    (m) => !s.hiddenMarkets.includes(m.id),
+    (m) => !s.hiddenMarkets.includes(m.id) && isRequestedMarket(m),
   );
   const market =
     visibleMarkets.find((m) => m.id === marketId) ??
     visibleMarkets[0] ??
-    s.markets[0];
+    s.markets.find(isRequestedMarket)!;
   const [marketSearch, setMarketSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [catalogWidth, setCatalogWidth] = useState(() =>

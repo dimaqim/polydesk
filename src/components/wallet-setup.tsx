@@ -14,6 +14,7 @@ import {
   tradingClients,
   subscribeWalletSessions,
   walletSessionsVersion,
+  relayerOwners,
 } from "@/domain/wallet-sessions";
 import {
   Badge,
@@ -24,6 +25,11 @@ import {
   Input,
   shortAddress,
 } from "./ui";
+import {
+  walletError,
+  chooseWalletAccount,
+  requireWalletAccount,
+} from "@/domain/injected-wallet";
 import { ConnectWallet } from "./connect-wallet";
 type Readiness = {
   verified: boolean;
@@ -42,6 +48,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
   const [sessions, setSessions] = useState<SessionKey[] | null>(null);
   const [add, setAdd] = useState(false);
   const owner = ownerClients.get(wallet.tradingWalletAddress.toLowerCase());
+  const gasless = relayerOwners.has(wallet.tradingWalletAddress.toLowerCase());
   const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
   async function refresh(signal?: AbortSignal) {
     const r = await fetch(
@@ -62,6 +69,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
   async function action(
     label: string,
     run: (api: typeof import("@/domain/live-wallet")) => Promise<unknown>,
+    clearKey = false,
   ) {
     setBusy(label);
     setError("");
@@ -72,11 +80,11 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       setError(
         e instanceof Error && /[А-Яа-яЁё]/.test(e.message)
           ? e.message
-          : "Polymarket не подтвердил операцию. Проверьте выбранный аккаунт MetaMask, Relayer API Key и повторите попытку.",
+          : walletError(e),
       );
     } finally {
       setBusy("");
-      setKey("");
+      if (clearKey) setKey("");
     }
   }
   return (
@@ -99,12 +107,41 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       <DetailRow label="Тип счёта">
         {ready?.walletTypeName ?? "Проверяем…"}
       </DetailRow>
+      <Button
+        disabled={!!busy}
+        onClick={() =>
+          action("Выберите владельца в MetaMask…", async () => {
+            await chooseWalletAccount();
+            await requireWalletAccount(wallet.signerAddress);
+          })
+        }
+      >
+        Выбрать владельца в MetaMask
+      </Button>
       <DetailRow label="Владелец подтверждён">
         {ready?.verified ? <Check size={18} aria-label="Да" /> : "Нет"}
       </DetailRow>
       <DetailRow label="Торговые разрешения">
         {ready?.approved ? "Выданы" : "Не подтверждены"}
       </DetailRow>
+      <div className="address-box">
+        <span>Торговый адрес Polymarket</span>
+        <code>{wallet.tradingWalletAddress}</code>
+        <span>Владелец MetaMask</span>
+        <code>{wallet.signerAddress || "Не подключён"}</code>
+      </div>
+      <Field label="Relayer API Key владельца">
+        <Input
+          disabled={!!busy || !ready || !!ready.reason}
+          type="password"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          maxLength={300}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Только для текущей вкладки"
+        />
+      </Field>
       {ready?.reason ? (
         <>
           <p className="muted">
@@ -117,6 +154,20 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
         </>
       ) : (
         <>
+          <Button
+            disabled={!!busy || !ready?.deployed || ready.verified}
+            onClick={() =>
+              action("Подтвердите владельца в MetaMask…", (api) =>
+                api.confirmWalletOwner(wallet),
+              )
+            }
+          >
+            Подтвердить владельца для пополнения
+          </Button>
+          <p className="muted">
+            Для пополнения достаточно подтверждения владельца. Relayer API Key
+            нужен для торговли и вывода через терминал; Main API-ключ не нужен.
+          </p>
           <p className="muted">
             Выберите в MetaMask владельца этого счёта. На Polymarket откройте
             «Настройки → API Keys → Relayer API Keys». Signer Address ключа
@@ -130,28 +181,23 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
           >
             Открыть настройки Polymarket <ExternalLink size={14} />
           </a>
-          <Field label="Relayer API Key владельца">
-            <Input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              maxLength={300}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Только для текущей вкладки"
-            />
-          </Field>
           <Button
             variant="primary"
             disabled={!!busy || !key.trim()}
             onClick={() =>
-              action("Подключение…", (api) => api.setupAccount(wallet, key))
+              action(
+                "Подключение…",
+                (api) => api.setupAccount(wallet, key),
+                true,
+              )
             }
           >
             <KeyRound size={16} />
             {owner
               ? "Переподключить владельца"
-              : "Подтвердить владельца и подключить"}
+              : ready?.deployed
+                ? "Подтвердить владельца и подключить"
+                : "Активировать счёт и подключить"}
           </Button>
           <p className="muted">
             Ключ не сохраняется на сервере или в хранилище браузера. CLOB-доступ
@@ -159,7 +205,9 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
             переподключение.
           </p>
           <Button
-            disabled={!!busy || !owner || !ready?.verified || ready.approved}
+            disabled={
+              !!busy || !owner || !gasless || !ready?.verified || ready.approved
+            }
             onClick={() =>
               action("Разрешения…", (api) => api.approveAccount(wallet))
             }
@@ -184,6 +232,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                 disabled={
                   !!busy ||
                   !owner ||
+                  !gasless ||
                   !ready.verified ||
                   !ready.approved ||
                   !!session

@@ -1,4 +1,5 @@
 "use client";
+import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
 import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
@@ -7,13 +8,14 @@ import {
   RefreshCw,
   Wallet as WalletIcon,
 } from "lucide-react";
-import { formatUnits } from "viem";
+import { formatUnits, zeroAddress } from "viem";
 import { useWorkspace } from "@/domain/store";
 import {
   fundingNetworks,
   fundingNetwork,
   bridgeStatusLabel,
   type BridgePlan,
+  splitFundingAmount,
 } from "@/domain/bridge";
 import {
   Button,
@@ -33,8 +35,12 @@ import { CounterText } from "./counter-text";
 import {
   bridgeAction,
   connectFundingSource,
+  readFundingSource,
   pendingBridgeHashes,
   sendBridgeDeposit,
+  sendDepositBatch,
+  sendBridgeWithdrawal,
+  pendingRelayerIds,
 } from "@/domain/bridge-wallet";
 type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
@@ -46,6 +52,8 @@ export function FundingPage() {
   const [source, setSource] = useState<Source | null>(null);
   const [direction, setDirection] = useState("Пополнение");
   const [selected, setSelected] = useState<string[]>([]);
+  const [budget, setBudget] = useState("");
+  const [recovery, setRecovery] = useState<Record<string, string>>({});
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<BridgePlan[]>([]);
   const [history, setHistory] = useState<BridgePlan[]>([]);
@@ -57,6 +65,9 @@ export function FundingPage() {
     const b = await r.json();
     if (!r.ok) throw Error(b.error);
     setHistory(b.transfers);
+    setPlans((old) =>
+      old.map((p) => b.transfers.find((t: BridgePlan) => t.id === p.id) ?? p),
+    );
   }
   useEffect(() => {
     const c = new AbortController();
@@ -98,14 +109,36 @@ export function FundingPage() {
         old.map((p) => updates.find((u) => u.id === p.id) ?? p);
       setHistory(merge);
       setPlans(merge);
-      if (updates.some((p) => p.status === "Completed"))
+      if (
+        updates.some((p) => ["Completed", "BridgeCompleted"].includes(p.status))
+      ) {
         void useWorkspace.getState().refreshBalances();
+        if (source)
+          void readFundingSource(source.address, source.chainId)
+            .then((fresh) =>
+              setSource((current) =>
+                current?.address === fresh.address &&
+                current.chainId === fresh.chainId
+                  ? fresh
+                  : current,
+              ),
+            )
+            .catch(() => {});
+      }
     }, 5000);
     return () => {
       stopped = true;
       clearInterval(timer);
     };
-  }, [history]);
+  }, [history, source]);
+  const withdrawal = direction === "Вывод";
+  const eligible = wallets.filter(
+    (w) =>
+      w.enabled &&
+      w.walletType === "injected" &&
+      w.signerAddress &&
+      w.signerAddress.toLowerCase() !== w.tradingWalletAddress.toLowerCase(),
+  );
   const network = fundingNetwork(chain);
   const total = selected.reduce((n, id) => n + Number(amounts[id] || 0), 0);
   async function run(label: string, fn: () => Promise<void>) {
@@ -118,7 +151,7 @@ export function FundingPage() {
       setError(
         e instanceof Error && /[А-Яа-яЁё]/.test(e.message)
           ? e.message
-          : "Операция не подтверждена. Проверьте MetaMask и подключение. Перед повторной отправкой обновите журнал.",
+          : walletError(e),
       );
     } finally {
       setBusy("");
@@ -126,20 +159,33 @@ export function FundingPage() {
   }
   async function refreshPlan(p: BridgePlan) {
     const hash = p.transaction_hash ?? pendingBridgeHashes()[p.id];
+    const relay = p.relayer_id ?? pendingRelayerIds()[p.id];
     const result = await bridgeAction({
-      action: hash ? "submitted" : "refresh",
+      action: hash || relay ? "submitted" : "refresh",
       id: p.id,
       ...(hash ? { hash } : {}),
+      ...(relay ? { relayerId: relay } : {}),
     });
     setPlans((old) =>
       old.map((item) => (item.id === p.id ? result.plan : item)),
     );
     await load();
-    if (result.plan.status === "SourceConfirmed") {
+    if (
+      ["SourceConfirmed", "BridgeCompleted", "Completed"].includes(
+        result.plan.status,
+      )
+    ) {
       setNotice(
         "Перевод подтверждён в исходной сети. Доставка мостом занимает время. Баланс Polymarket обновляется только по фактическому зачислению.",
       );
       await useWorkspace.getState().refreshBalances();
+      if (source) {
+        const fresh = await readFundingSource(
+          source.address,
+          source.chainId,
+        ).catch(() => null);
+        if (fresh) setSource(fresh);
+      }
     }
   }
   return (
@@ -162,7 +208,7 @@ export function FundingPage() {
             detail: "Только подтверждённые балансы",
           },
           {
-            label: "Счета к пополнению",
+            label: withdrawal ? "Счета к выводу" : "Счета к пополнению",
             value: String(selected.length),
             badge: "Выбрано",
             detail: "Отдельный маршрут для каждого счёта",
@@ -170,7 +216,7 @@ export function FundingPage() {
           {
             label: "Сумма переводов",
             value: Number.isFinite(total) ? money(total) : "—",
-            badge: "USDC",
+            badge: withdrawal ? "pUSD" : "USDC",
             detail: "Комиссии моста — в расчёте ниже",
           },
         ]}
@@ -213,187 +259,236 @@ export function FundingPage() {
               </button>
             ))}
           </div>
-          {direction === "Пополнение" ? (
-            <>
+          <>
+            <p className="muted">
+              {withdrawal
+                ? "pUSD выводится с торгового счёта через официальный мост в USDC на Main. Подписывает владелец счёта; торговая сессия не может выводить деньги. Выберите Main получателем, затем нужного владельца в MetaMask для подписи."
+                : "Main отправляет USDC напрямую на мост каждого торгового счёта. На Polymarket поступает pUSD в Polygon. Отправлять деньги сначала на MetaMask Бобы, Стаса или Славика не требуется."}
+            </p>
+            <Field
+              label={
+                withdrawal ? "Сеть получения USDC на Main" : "Сеть USDC на Main"
+              }
+            >
+              <Select
+                value={String(chain)}
+                disabled={!!busy}
+                onChange={(e) => {
+                  setChain(Number(e.target.value));
+                  setSource(null);
+                  setPlans([]);
+                }}
+              >
+                {fundingNetworks.map((n) => (
+                  <option key={n.chain.id} value={n.chain.id}>
+                    USDC · {n.chain.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button
+              variant="primary"
+              disabled={!!busy}
+              onClick={() =>
+                run("Подключаем Main…", async () => {
+                  if (source)
+                    setSource(await readFundingSource(source.address, chain));
+                  else {
+                    await chooseWalletAccount();
+                    setSource(await connectFundingSource(chain));
+                  }
+                  setPlans([]);
+                })
+              }
+            >
+              <WalletIcon size={17} />
+              {source ? "Обновить Main" : "Подключить Main в MetaMask"}
+            </Button>
+            {source && (
+              <>
+                <DetailRow label="Адрес Main">
+                  <code>{shortAddress(source.address)}</code>
+                </DetailRow>
+                <DetailRow label="Доступно USDC">
+                  <CounterText>{money(source.balance)}</CounterText>
+                </DetailRow>
+                <DetailRow label={`Комиссия сети · ${source.nativeSymbol}`}>
+                  {Number(source.nativeBalance).toLocaleString("ru-RU", {
+                    maximumFractionDigits: 6,
+                  })}
+                </DetailRow>
+              </>
+            )}
+            {assets.find((a) => a.chainId === chain) && (
               <p className="muted">
-                Main отправляет USDC напрямую на адрес моста каждого торгового
-                счёта. На Polymarket поступает pUSD в Polygon. Переводить деньги
-                через MetaMask Бобы, Стаса или Славика не требуется.
+                Минимум на каждый счёт в этой сети:{" "}
+                {money(assets.find((a) => a.chainId === chain)!.minCheckoutUsd)}
+                . Поддержка и минимум проверяются ещё раз при расчёте.
               </p>
-              <Field label="Сеть USDC на Main">
-                <Select
-                  value={String(chain)}
+            )}
+            <h3>Торговые счета и суммы</h3>
+            <Button
+              disabled={!!busy || !eligible.length}
+              onClick={() => {
+                setSelected(eligible.map((w) => w.id));
+                setPlans([]);
+              }}
+            >
+              Выбрать все торговые счета
+            </Button>
+            <div className="bridge-distribution">
+              <Field
+                label={
+                  withdrawal
+                    ? "Общая сумма вывода pUSD"
+                    : "Общая сумма пополнения USDC"
+                }
+              >
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
                   disabled={!!busy}
-                  onChange={(e) => {
-                    setChain(Number(e.target.value));
-                    setSource(null);
-                    setPlans([]);
-                  }}
-                >
-                  {fundingNetworks.map((n) => (
-                    <option key={n.chain.id} value={n.chain.id}>
-                      USDC · {n.chain.name}
-                    </option>
-                  ))}
-                </Select>
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                  placeholder="150"
+                />
               </Field>
               <Button
-                variant="primary"
-                disabled={!!busy}
-                onClick={() =>
-                  run("Подключаем Main…", async () => {
-                    setSource(await connectFundingSource(chain));
+                disabled={!!busy || !selected.length || !budget}
+                onClick={() => {
+                  try {
+                    const amounts = splitFundingAmount(budget, selected.length);
+                    setAmounts((old) => ({
+                      ...old,
+                      ...Object.fromEntries(
+                        selected.map((id, i) => [id, amounts[i]]),
+                      ),
+                    }));
                     setPlans([]);
-                  })
-                }
+                    setError("");
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
               >
-                <WalletIcon size={17} />
-                {source ? "Обновить Main" : "Подключить Main в MetaMask"}
+                Распределить поровну
               </Button>
-              {source && (
-                <>
-                  <DetailRow label="Адрес Main">
-                    <code>{shortAddress(source.address)}</code>
-                  </DetailRow>
-                  <DetailRow label="Доступно USDC">
-                    <CounterText>{money(source.balance)}</CounterText>
-                  </DetailRow>
-                  <DetailRow label={`Комиссия сети · ${source.nativeSymbol}`}>
-                    {Number(source.nativeBalance).toLocaleString("ru-RU", {
-                      maximumFractionDigits: 6,
-                    })}
-                  </DetailRow>
-                </>
-              )}
-              {assets.find((a) => a.chainId === chain) && (
-                <p className="muted">
-                  Минимум на каждый счёт в этой сети:{" "}
-                  {money(
-                    assets.find((a) => a.chainId === chain)!.minCheckoutUsd,
-                  )}
-                  . Поддержка и минимум проверяются ещё раз при расчёте.
-                </p>
-              )}
-              <h3>Торговые счета и суммы</h3>
-              {wallets.length ? (
-                <div className="bridge-account-list">
-                  {wallets
-                    .filter((w) => w.enabled)
-                    .map((w) => (
-                      <div className="bridge-account-row" key={w.id}>
-                        <CheckBox
-                          checked={selected.includes(w.id)}
-                          disabled={!!busy}
-                          label={`Пополнить ${w.name}`}
-                          onChange={() => {
-                            setSelected((ids) =>
-                              ids.includes(w.id)
-                                ? ids.filter((id) => id !== w.id)
-                                : [...ids, w.id],
-                            );
-                            setPlans([]);
-                          }}
-                        />
-                        <span>
-                          <strong>{w.name}</strong>
-                          <small>{shortAddress(w.tradingWalletAddress)}</small>
-                        </span>
-                        <Field label="Сумма USDC">
-                          <Input
-                            disabled={!!busy}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            inputMode="decimal"
-                            aria-label={`Сумма для ${w.name}`}
-                            value={amounts[w.id] ?? ""}
-                            onChange={(e) => {
-                              setAmounts((a) => ({
-                                ...a,
-                                [w.id]: e.target.value,
-                              }));
-                              setPlans([]);
-                            }}
-                            placeholder="50"
-                          />
-                        </Field>
-                      </div>
-                    ))}
-                </div>
-              ) : (
-                <Empty
-                  title="Добавьте торговые счета"
-                  description="На странице «Кошельки» укажите торговый адрес Polymarket и подтвердите владельца."
-                />
-              )}
-              <Button
-                disabled={!!busy || !source || !selected.length}
-                onClick={() =>
-                  run("Проверяем маршруты и комиссии…", async () => {
-                    if (
-                      !source ||
-                      source.chainId !== chain ||
-                      !selected.length ||
-                      !Number.isFinite(total) ||
-                      total > source.balance
+            </div>
+            {eligible.length ? (
+              <div className="bridge-account-list">
+                {eligible.map((w) => (
+                  <div className="bridge-account-row" key={w.id}>
+                    <CheckBox
+                      checked={selected.includes(w.id)}
+                      disabled={!!busy}
+                      label={
+                        withdrawal ? `Вывести ${w.name}` : `Пополнить ${w.name}`
+                      }
+                      onChange={() => {
+                        setSelected((ids) =>
+                          ids.includes(w.id)
+                            ? ids.filter((id) => id !== w.id)
+                            : [...ids, w.id],
+                        );
+                        setPlans([]);
+                      }}
+                    />
+                    <span>
+                      <strong>{w.name}</strong>
+                      <small>{shortAddress(w.tradingWalletAddress)}</small>
+                    </span>
+                    <Field label={withdrawal ? "Сумма pUSD" : "Сумма USDC"}>
+                      <Input
+                        disabled={!!busy}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        aria-label={`Сумма для ${w.name}`}
+                        value={amounts[w.id] ?? ""}
+                        onChange={(e) => {
+                          setAmounts((a) => ({
+                            ...a,
+                            [w.id]: e.target.value,
+                          }));
+                          setPlans([]);
+                        }}
+                        placeholder="50"
+                      />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Empty
+                title="Добавьте торговые счета"
+                description="На странице «Кошельки» укажите торговый адрес Polymarket и подтвердите владельца."
+              />
+            )}
+            <Button
+              disabled={!!busy || !source || !selected.length}
+              onClick={() =>
+                run("Проверяем маршруты и комиссии…", async () => {
+                  if (
+                    !source ||
+                    source.chainId !== chain ||
+                    !selected.length ||
+                    !Number.isFinite(total) ||
+                    (!withdrawal && total > source.balance)
+                  )
+                    throw Error(
+                      "Проверьте подключение Main и доступный баланс USDC.",
+                    );
+                  if (
+                    selected.some(
+                      (id) =>
+                        !/^\d{1,9}(\.\d{1,6})?$/.test(amounts[id] ?? "") ||
+                        Number(amounts[id]) <= 0,
                     )
-                      throw Error(
-                        "Проверьте подключение Main и доступный баланс USDC.",
-                      );
-                    if (
-                      selected.some(
-                        (id) =>
-                          !/^\d{1,9}(\.\d{1,6})?$/.test(amounts[id] ?? "") ||
-                          Number(amounts[id]) <= 0,
-                      )
-                    )
-                      throw Error(
-                        "Введите положительную сумму для каждого выбранного счёта.",
-                      );
-                    const next: BridgePlan[] = [];
-                    // Keep successful plans if a later recipient fails, and never send during preparation.
-                    setPlans([]);
-                    for (const id of selected) {
-                      const { plan } = await bridgeAction({
-                        action: "prepare",
-                        id: crypto.randomUUID(),
-                        walletId: id,
-                        source: source.address,
-                        chainId: chain,
-                        amount: amounts[id],
-                      });
-                      next.push(plan);
-                      setPlans([...next]);
-                    }
-                    await load();
-                  })
-                }
-              >
-                Рассчитать переводы
-              </Button>
-            </>
-          ) : (
-            <>
-              <p>
-                Вывод выполняется владельцем счёта на Polymarket. Так
-                сохраняются ограничения списка разрешённых адресов и
-                подтверждения безопасности аккаунта.
-              </p>
-              <p className="muted">
-                Откройте нужный аккаунт, нажмите «Вывести», выберите сеть и
-                адрес Main. Если включён Withdrawal Allowlist, сначала добавьте
-                Main в разрешённые получатели. PolyDesk не обходит этот список.
-              </p>
+                  )
+                    throw Error(
+                      "Введите положительную сумму для каждого выбранного счёта.",
+                    );
+                  const next: BridgePlan[] = [];
+                  // Keep successful plans if a later recipient fails, and never send during preparation.
+                  setPlans([]);
+                  for (const id of selected) {
+                    const { plan } = await bridgeAction({
+                      action: "prepare",
+                      direction: withdrawal ? "Withdrawal" : "Deposit",
+                      id: crypto.randomUUID(),
+                      walletId: id,
+                      source: source.address,
+                      chainId: chain,
+                      amount: amounts[id],
+                    });
+                    next.push(plan);
+                    setPlans([...next]);
+                  }
+                  await load();
+                })
+              }
+            >
+              Рассчитать переводы
+            </Button>
+          </>
+          {withdrawal && (
+            <p className="muted">
+              Ограничения Relayer и Polymarket не обходятся. Если вывод
+              ограничен настройками аккаунта, используйте{" "}
               <a
-                className="button primary"
+                className="text-link"
                 href="https://polymarket.com/portfolio"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ArrowUpRight size={17} />
-                Открыть вывод на Polymarket
+                официальный вывод Polymarket
               </a>
-            </>
+              . Список разрешённых получателей проверяется и изменяется на
+              Polymarket.
+            </p>
           )}
           {busy && <p role="status">{busy}</p>}
           <ErrorMessage>{error}</ErrorMessage>
@@ -401,104 +496,146 @@ export function FundingPage() {
         </Panel>
         <Panel className="bridge-review">
           <h2>Маршрут и подтверждение</h2>
-          {direction === "Пополнение" ? (
-            <>
-              <DetailRow label="Источник">
-                Main · {network.chain.name}
-              </DetailRow>
-              <DetailRow label="Сумма списания USDC">
-                <CounterText>{money(total)}</CounterText>
-              </DetailRow>
-              <p className="muted">
-                Каждый перевод подтверждается отдельно в MetaMask. Комиссия сети
-                оплачивается в {network.chain.nativeCurrency.symbol}. Сумма
-                зачисления зависит от расчёта моста.
-              </p>
-              {plans.length ? (
-                plans.map((p) => (
-                  <div className="bridge-plan" key={p.id}>
-                    <h3>
-                      {wallets.find((w) => w.id === p.wallet_id)?.name ??
-                        "Торговый счёт"}
-                    </h3>
-                    <DetailRow label="Отправляете USDC">
-                      {formatUnits(BigInt(p.amount_base_units), 6)}
-                    </DetailRow>
-                    <DetailRow label="Ожидается pUSD">
-                      {money(p.quote.estOutputUsd)}
-                    </DetailRow>
-                    <DetailRow label="Минимум по расчёту">
-                      {money(p.quote.estFeeBreakdown.minReceived)}
-                    </DetailRow>
-                    <DetailRow label="Расходы моста ≈">
-                      {money(p.quote.estFeeBreakdown.totalImpactUsd)}
-                    </DetailRow>
-                    <DetailRow label="Время ≈">
-                      {Math.ceil(p.quote.estCheckoutTimeMs / 1000)} с
-                    </DetailRow>
-                    <span className="muted">
-                      Адрес моста · {fundingNetwork(p.chain_id).chain.name}
-                    </span>
-                    <code>{p.bridge_address}</code>
-                    <span className="muted">
-                      Конечный торговый счёт · Polygon
-                    </span>
-                    <code>{p.trading_address}</code>
-                    <p>{bridgeStatusLabel(p.status)}</p>
-                    {p.status === "Prepared" && !pendingBridgeHashes()[p.id] ? (
-                      <Button
-                        variant="primary"
-                        disabled={!!busy}
-                        onClick={() =>
-                          run("Подтвердите перевод в MetaMask…", async () => {
-                            const r = await sendBridgeDeposit(p);
-                            setPlans((old) =>
-                              old.map((i) => (i.id === p.id ? r.plan : i)),
-                            );
-                            await load();
-                          })
-                        }
-                      >
-                        <ArrowDownLeft size={16} />
-                        Отправить {formatUnits(
-                          BigInt(p.amount_base_units),
-                          6,
-                        )}{" "}
-                        USDC
-                      </Button>
-                    ) : (
-                      <Button
-                        disabled={!!busy}
-                        onClick={() =>
-                          run("Проверяем транзакцию…", () => refreshPlan(p))
-                        }
-                      >
-                        Обновить статус
-                      </Button>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="muted">
-                  Выберите счета и рассчитайте переводы. Адреса и комиссии
-                  появятся здесь до отправки средств.
-                </p>
+          <>
+            <DetailRow label="Источник">
+              {withdrawal
+                ? "Торговый счёт · Polygon"
+                : `Main · ${network.chain.name}`}
+            </DetailRow>
+            <DetailRow
+              label={withdrawal ? "К выводу pUSD" : "Сумма списания USDC"}
+            >
+              <CounterText>{money(total)}</CounterText>
+            </DetailRow>
+            <p className="muted">
+              {withdrawal
+                ? "Вывод каждого счёта подтверждается его владельцем в MetaMask и отправляется через Relayer. Сумма получения USDC и сроки указаны в расчёте."
+                : `Переводы можно отправить одной кнопкой; MetaMask подтвердит каждую транзакцию. Комиссия сети оплачивается в ${network.chain.nativeCurrency.symbol}. Зачисление зависит от работы моста.`}
+            </p>
+            {!withdrawal &&
+              plans.filter((p) => p.status === "Prepared").length > 1 && (
+                <Button
+                  variant="primary"
+                  disabled={!!busy}
+                  onClick={() =>
+                    run("Подтверждайте переводы Main в MetaMask…", async () => {
+                      try {
+                        const count = await sendDepositBatch(plans, (p) =>
+                          setPlans((old) =>
+                            old.map((i) => (i.id === p.id ? p : i)),
+                          ),
+                        );
+                        setNotice(
+                          `Отправлено переводов: ${count}. Зачисления подтверждаются отдельно.`,
+                        );
+                      } finally {
+                        await load();
+                      }
+                    })
+                  }
+                >
+                  Отправить все подготовленные переводы
+                </Button>
               )}
-            </>
-          ) : (
-            <>
-              <h3>Polymarket → Main</h3>
+            {plans.length ? (
+              plans.map((p) => (
+                <div className="bridge-plan" key={p.id}>
+                  <h3>
+                    {wallets.find((w) => w.id === p.wallet_id)?.name ??
+                      "Торговый счёт"}
+                  </h3>
+                  <DetailRow
+                    label={
+                      p.direction === "Withdrawal"
+                        ? "Списывается pUSD"
+                        : "Отправляете USDC"
+                    }
+                  >
+                    {formatUnits(BigInt(p.amount_base_units), 6)}
+                  </DetailRow>
+                  <DetailRow
+                    label={
+                      p.direction === "Withdrawal"
+                        ? "Ожидается USDC на Main"
+                        : "Ожидается pUSD"
+                    }
+                  >
+                    {money(p.quote.estOutputUsd)}
+                  </DetailRow>
+                  <DetailRow label="Минимум по расчёту">
+                    {money(p.quote.estFeeBreakdown.minReceived)}
+                  </DetailRow>
+                  <DetailRow label="Расходы моста ≈">
+                    {money(p.quote.estFeeBreakdown.totalImpactUsd)}
+                  </DetailRow>
+                  <DetailRow label="Время ≈">
+                    {Math.ceil(p.quote.estCheckoutTimeMs / 1000)} с
+                  </DetailRow>
+                  <span className="muted">
+                    Адрес моста · {fundingNetwork(p.chain_id).chain.name}
+                  </span>
+                  <code>
+                    {p.bridge_address === zeroAddress
+                      ? "Создаётся при подтверждении вывода"
+                      : p.bridge_address}
+                  </code>
+                  <span className="muted">
+                    {p.direction === "Withdrawal"
+                      ? `Main · ${fundingNetwork(p.destination_chain_id ?? 137).chain.name}`
+                      : "Конечный торговый счёт · Polygon"}
+                  </span>
+                  <code>{p.recipient_address ?? p.trading_address}</code>
+                  <p>{bridgeStatusLabel(p.status)}</p>
+                  {p.status === "Prepared" && !pendingBridgeHashes()[p.id] ? (
+                    <Button
+                      variant="primary"
+                      disabled={!!busy}
+                      onClick={() =>
+                        run("Подтвердите перевод в MetaMask…", async () => {
+                          const w = wallets.find((w) => w.id === p.wallet_id);
+                          if (!w) throw Error("Торговый счёт не найден.");
+                          const r =
+                            p.direction === "Withdrawal"
+                              ? await sendBridgeWithdrawal(p, w)
+                              : await sendBridgeDeposit(p);
+                          setPlans((old) =>
+                            old.map((i) => (i.id === p.id ? r.plan : i)),
+                          );
+                          await load();
+                        })
+                      }
+                    >
+                      <ArrowDownLeft size={16} />
+                      Отправить {formatUnits(
+                        BigInt(p.amount_base_units),
+                        6,
+                      )}{" "}
+                      {p.direction === "Withdrawal" ? "pUSD" : "USDC"}
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={!!busy}
+                      onClick={() =>
+                        run("Проверяем транзакцию…", () => refreshPlan(p))
+                      }
+                    >
+                      Обновить статус
+                    </Button>
+                  )}
+                </div>
+              ))
+            ) : (
               <p className="muted">
-                Сверяйте токен и сеть получателя. Балансы торговых счетов в
-                терминале обновляются по фактическим данным блокчейна.
+                Выберите счета и рассчитайте переводы. Адреса и комиссии
+                появятся здесь до отправки средств.
               </p>
-            </>
-          )}
+            )}
+          </>
         </Panel>
       </div>
       <Panel className="bridge-history">
         <div className="wallet-setup-heading">
-          <h2>Журнал пополнений</h2>
+          <h2>Журнал переводов</h2>
           <Button
             disabled={!!busy}
             onClick={() =>
@@ -508,6 +645,10 @@ export function FundingPage() {
                   pendingBridgeHashes(),
                 ).filter(([id]) => history.some((p) => p.id === id)))
                   await bridgeAction({ action: "submitted", id, hash });
+                for (const [id, relayerId] of Object.entries(
+                  pendingRelayerIds(),
+                ).filter(([id]) => history.some((p) => p.id === id)))
+                  await bridgeAction({ action: "submitted", id, relayerId });
                 await load();
               })
             }
@@ -522,12 +663,62 @@ export function FundingPage() {
               <div>
                 <strong>
                   {wallets.find((w) => w.id === p.wallet_id)?.name ?? "Счёт"} ·{" "}
-                  {formatUnits(BigInt(p.amount_base_units), 6)} USDC
+                  {formatUnits(BigInt(p.amount_base_units), 6)}{" "}
+                  {p.direction === "Withdrawal"
+                    ? "pUSD → Main"
+                    : "USDC → Polymarket"}
                 </strong>
                 <small>
-                  {fundingNetwork(p.chain_id).chain.name} ·{" "}
+                  {fundingNetwork(p.chain_id).chain.name} →{" "}
+                  {fundingNetwork(p.destination_chain_id ?? 137).chain.name} ·{" "}
                   {bridgeStatusLabel(p.status)}
                 </small>
+                {p.relayer_id && (
+                  <small>
+                    Relayer: <code>{p.relayer_id}</code>
+                  </small>
+                )}
+                {p.status === "Authorizing" &&
+                  !p.transaction_hash &&
+                  !p.relayer_id && (
+                    <div className="bridge-recovery">
+                      <Field label="Хеш уже отправленной транзакции">
+                        <Input
+                          value={recovery[p.id] ?? ""}
+                          onChange={(e) =>
+                            setRecovery((r) => ({
+                              ...r,
+                              [p.id]: e.target.value,
+                            }))
+                          }
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="0x… из истории MetaMask"
+                        />
+                      </Field>
+                      <Button
+                        disabled={
+                          !!busy ||
+                          !/^0x[0-9a-fA-F]{64}$/.test(recovery[p.id] ?? "")
+                        }
+                        onClick={() =>
+                          run(
+                            "Проверяем хеш без повторной отправки…",
+                            async () => {
+                              await bridgeAction({
+                                action: "submitted",
+                                id: p.id,
+                                hash: recovery[p.id],
+                              });
+                              await load();
+                            },
+                          )
+                        }
+                      >
+                        Восстановить статус по хешу
+                      </Button>
+                    </div>
+                  )}
                 {p.transaction_hash && (
                   <a
                     className="text-link"
@@ -549,7 +740,7 @@ export function FundingPage() {
           ))
         ) : (
           <Empty
-            title="Пополнений пока нет"
+            title="Переводов пока нет"
             description="Расчёт маршрута не отправляет средства."
           />
         )}

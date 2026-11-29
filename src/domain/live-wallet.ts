@@ -16,13 +16,14 @@ import {
   tradingClients,
   notifyWalletSessions,
   walletSessionEpoch,
+  relayerOwners,
 } from "./wallet-sessions";
 export { clearWalletSessions } from "./wallet-sessions";
 import type { OrderRequest, State, Wallet } from "./types";
 import {
   connectInjectedWallet,
   ensurePolygon,
-  metamaskProvider,
+  requireWalletAccount,
 } from "./injected-wallet";
 async function authenticate(
   wallet?: string,
@@ -30,17 +31,10 @@ async function authenticate(
   relayerKey?: string,
 ) {
   const epoch = walletSessionEpoch();
-  const injected = await metamaskProvider();
-  const walletClient = createWalletClient({
-    chain: polygon,
-    transport: custom(injected),
-  });
-  const [account] = await walletClient.requestAddresses();
-  if (!account) throw Error("Кошелёк не предоставил доступ к аккаунту.");
-  if (expectedSigner && account.toLowerCase() !== expectedSigner.toLowerCase())
-    throw Error(
-      "Выберите в расширении аккаунт, который управляет этим кошельком.",
-    );
+  const { provider: injected, account } = await requireWalletAccount(
+    expectedSigner,
+    true,
+  );
   await ensurePolygon(injected);
   const signerClient = createWalletClient({
     account,
@@ -65,17 +59,43 @@ async function authenticate(
   if (epoch !== walletSessionEpoch())
     throw Error("Сессия PolyDesk завершена. Войдите снова.");
   clients.set(client.account.wallet.toLowerCase(), client);
+  if (relayerKey) relayerOwners.add(client.account.wallet.toLowerCase());
   notifyWalletSessions();
   return client;
 }
 export async function setupAccount(wallet: Wallet, relayerKey: string) {
   if (!relayerKey.trim() || relayerKey.length > 300)
     throw Error("Введите Relayer API Key этого подписанта.");
-  const client = await authenticate(
+  const response = await fetch(
+    `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
+    { cache: "no-store" },
+  );
+  const ready = await response.json();
+  if (!response.ok)
+    throw Error(ready.error ?? "Не удалось проверить торговый счёт.");
+  if (ready.walletType === null)
+    throw Error(ready.reason ?? "Проверьте торговый адрес и владельца.");
+  if (!ready.deployed) {
+    // The SDK's owner-only gasless setup may deploy a new Deposit Wallet.
+    const client = await authenticate(
+      wallet.tradingWalletAddress,
+      wallet.signerAddress,
+      relayerKey.trim(),
+    );
+    await confirmWalletOwner(wallet);
+    return client;
+  }
+  if (!ready.verified) await confirmWalletOwner(wallet);
+  return authenticate(
     wallet.tradingWalletAddress,
     wallet.signerAddress,
     relayerKey.trim(),
   );
+}
+export async function confirmWalletOwner(wallet: Wallet) {
+  if (!wallet.signerAddress)
+    throw Error("Сначала подключите владельца через MetaMask.");
+  const { provider } = await requireWalletAccount(wallet.signerAddress, true);
   const proof = await fetch("/api/wallets/readiness", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -85,7 +105,7 @@ export async function setupAccount(wallet: Wallet, relayerKey: string) {
   if (!proof.ok) throw Error(challenge.error);
   const walletClient = createWalletClient({
     chain: polygon,
-    transport: custom(await metamaskProvider()),
+    transport: custom(provider),
   });
   const signature = await walletClient.signMessage({
     account: wallet.signerAddress as `0x${string}`,
@@ -103,14 +123,20 @@ export async function setupAccount(wallet: Wallet, relayerKey: string) {
   });
   const verified = await result.json();
   if (!result.ok) throw Error(verified.error);
-  return client;
+}
+export async function withdrawalOwner(wallet: Wallet) {
+  if (!relayerOwners.has(wallet.tradingWalletAddress.toLowerCase()))
+    throw Error(
+      `Откройте «Кошельки → ${wallet.name} → Настроить API» и подключите Relayer API Key владельца. Торговая сессия не разрешает вывод.`,
+    );
+  return ownerClient(wallet);
 }
 export async function approveAccount(wallet: Wallet) {
-  await (await ownerClient(wallet)).setupTradingApprovals();
+  await (await withdrawalOwner(wallet)).setupTradingApprovals();
 }
 export async function authorizeTradingSession(wallet: Wallet) {
   const epoch = walletSessionEpoch();
-  const owner = await ownerClient(wallet);
+  const owner = await withdrawalOwner(wallet);
   if (owner.account.walletType !== WalletType.DEPOSIT_WALLET)
     throw Error(
       "Доступ без переключения MetaMask поддерживается только для Deposit Wallet. Для Safe/Proxy выбирайте подписанта перед каждой операцией.",
@@ -164,12 +190,10 @@ async function ownerClient(wallet: Wallet) {
     throw Error(
       `Подключите «${wallet.name}» через расширение для подписи операций.`,
     );
-  const injected = await metamaskProvider();
-  const accounts = await injected.request({ method: "eth_accounts" });
-  if (accounts[0]?.toLowerCase() !== wallet.signerAddress.toLowerCase())
-    throw Error(
-      "Выберите в MetaMask аккаунт, который управляет этим кошельком.",
-    );
+  const { provider: injected } = await requireWalletAccount(
+    wallet.signerAddress,
+    true,
+  );
   await ensurePolygon(injected);
   return (
     clients.get(wallet.tradingWalletAddress.toLowerCase()) ??

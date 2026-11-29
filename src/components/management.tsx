@@ -342,6 +342,12 @@ export function WalletsPage() {
                         />
                       </td>
                       <td className="row-menu">
+                        <Button
+                          onClick={() => open(w.id)}
+                          aria-label={`Настроить API ${w.name}`}
+                        >
+                          Настроить API
+                        </Button>
                         <Menu
                           items={[
                             {
@@ -407,6 +413,7 @@ export function WalletsPage() {
         <CounterText>
           {w && stats && (
             <>
+              <WalletSetup key={w.id} wallet={w} />
               <div className="wallet-detail-hero">
                 <WalletMark name={w.name} color={w.color} />
                 <div>
@@ -457,7 +464,6 @@ export function WalletsPage() {
                   ? "Адрес владельца указан"
                   : "Владелец не указан"}
               </DetailRow>
-              <WalletSetup wallet={w} />
               <DetailRow label={ru("Available")}>
                 {ru(money(stats.available))}
               </DetailRow>

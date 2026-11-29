@@ -4,6 +4,7 @@ import {
   marketLabel,
   marketSection,
   marketHref,
+  isRequestedMarket,
 } from "../src/domain/market-groups";
 import { seed } from "./fixtures/workspace";
 import type { Market } from "../src/domain/types";
@@ -29,7 +30,7 @@ describe("event market organization", () => {
   it("keeps matches separate and puts their markets into a deterministic numeric order", () => {
     const groups = groupMarkets([
       market("cs2-alpha-beta-game10"),
-      market("other", { eventSlug: "other-match", eventTitle: "Other" }),
+      market("other", { eventSlug: "other", eventTitle: "Other" }),
       market("cs2-alpha-beta-game2"),
       market("cs2-alpha-beta"),
     ]);
@@ -90,5 +91,36 @@ describe("event market organization", () => {
     };
     expect(marketLabel(first)).toBe("Фора по картам · Alpha -1.5");
     expect(marketLabel(second)).toBe("Фора по картам · Beta -1.5");
+  });
+});
+
+describe("Esports winner-only scope", () => {
+  it("shows only a match and individual map winners", () => {
+    const rows = [
+      market("cs2-alpha-beta"),
+      market("cs2-alpha-beta-game1"),
+      market("cs2-alpha-beta-map2-winner"),
+      market("cs2-alpha-beta-map3", { sportsMarketType: "child_moneyline" }),
+      market("cs2-alpha-beta-handicap", { sportsMarketType: "moneyline" }),
+      market("cs2-alpha-beta-total-games"),
+      market("cs2-alpha-beta-map1-round-winner"),
+      market("cs2-alpha-beta-exact-score"),
+      market("cs2-alpha-beta-special"),
+    ];
+    expect(rows.filter(isRequestedMarket).map((m) => m.slug)).toEqual(
+      rows.slice(0, 4).map((m) => m.slug),
+    );
+    expect(groupMarkets(rows)[0].markets).toHaveLength(4);
+  });
+  it("retains other categories and separates matches", () => {
+    expect(
+      isRequestedMarket(market("btc-special", { category: "Криптовалюты" })),
+    ).toBe(true);
+    expect(
+      groupMarkets([
+        market("cs2-alpha-beta"),
+        market("cs2-other", { eventSlug: "cs2-other" }),
+      ]),
+    ).toHaveLength(2);
   });
 });

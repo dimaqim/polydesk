@@ -4,6 +4,7 @@ import {
   bridgeQuoteSchema,
   fundingNetwork,
   type BridgePlan,
+  splitFundingAmount,
 } from "../src/domain/bridge";
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -12,9 +13,12 @@ const mocks = vi.hoisted(() => ({
   gas: vi.fn(),
   native: vi.fn(),
   price: vi.fn(),
+  owner: vi.fn(),
+  transfer: vi.fn(),
 }));
 vi.mock("../src/domain/injected-wallet", () => ({
   metamaskProvider: async () => ({ request: mocks.request }),
+  walletError: (e: unknown) => (e as Error).message,
 }));
 vi.mock("viem", async (importOriginal) => ({
   ...(await importOriginal<typeof import("viem")>()),
@@ -26,7 +30,12 @@ vi.mock("viem", async (importOriginal) => ({
     getGasPrice: mocks.price,
   }),
 }));
-import { sendBridgeDeposit } from "../src/domain/bridge-wallet";
+vi.mock("../src/domain/live-wallet", () => ({ withdrawalOwner: mocks.owner }));
+import {
+  sendBridgeDeposit,
+  sendBridgeWithdrawal,
+  sendDepositBatch,
+} from "../src/domain/bridge-wallet";
 const sender = "0x1111111111111111111111111111111111111111";
 const hash = `0x${"a".repeat(64)}`;
 let planId = "";
@@ -68,6 +77,11 @@ beforeEach(() => {
   mocks.gas.mockResolvedValue(70000n);
   mocks.price.mockResolvedValue(1000000000n);
   mocks.write.mockResolvedValue(hash);
+  mocks.owner.mockResolvedValue({ transferErc20: mocks.transfer });
+  mocks.transfer.mockResolvedValue({
+    transactionId: "operation-" + planId,
+    transactionHash: null,
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(async () =>
@@ -126,14 +140,103 @@ describe("Real deposit safety", () => {
     );
     await sendBridgeDeposit(p);
     expect(mocks.write).toHaveBeenCalledTimes(1);
-    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(mocks.request).toHaveBeenCalledTimes(3);
   });
   it("keeps the sent hash when journal submission fails; retry never sends funds again", async () => {
-    vi.mocked(fetch).mockRejectedValueOnce(Error("offline"));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        Response.json({ plan: { ...plan(), status: "Authorizing" } }),
+      )
+      .mockRejectedValueOnce(Error("offline"));
     await expect(sendBridgeDeposit(plan())).rejects.toThrow(
       "Не отправляйте повторно",
     );
     await sendBridgeDeposit(plan());
     expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Distribution and owner withdrawals", () => {
+  it("distributes exactly without creating or losing decimal base units", () => {
+    expect(splitFundingAmount("150", 3)).toEqual(["50", "50", "50"]);
+    expect(splitFundingAmount("0.01", 3)).toEqual([
+      "0.003334",
+      "0.003333",
+      "0.003333",
+    ]);
+    expect(() => splitFundingAmount("1e3", 3)).toThrow();
+    expect(() => splitFundingAmount("0.000001", 3)).toThrow();
+  });
+  it("checks aggregate USDC and native gas before sending any batch", async () => {
+    const p = plan(),
+      other = { ...p, id: crypto.randomUUID(), amount_base_units: "190000000" };
+    await expect(sendDepositBatch([p, other], () => {})).rejects.toThrow(
+      "Ничего не отправлено",
+    );
+    expect(mocks.write).not.toHaveBeenCalled();
+    mocks.balance.mockResolvedValue(500000000n);
+    mocks.native.mockResolvedValue(0n);
+    await expect(sendDepositBatch([p, other], () => {})).rejects.toThrow(
+      "комиссии всех",
+    );
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+  it("fails before transfer if the server does not acquire the sending lock", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(Error("lock unavailable"));
+    await expect(sendBridgeDeposit(plan())).rejects.toThrow("lock unavailable");
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+  it("sends withdrawal only through the owner and recovers its Relayer ID without another transfer", async () => {
+    const p: BridgePlan = {
+      ...plan(),
+      direction: "Withdrawal",
+      chain_id: 137,
+      source_address: plan().trading_address,
+      recipient_address: sender,
+      destination_chain_id: 1,
+      token_address: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB",
+    };
+    const wallet = {
+      id: p.wallet_id,
+      tradingWalletAddress: p.trading_address,
+    } as import("../src/domain/types").Wallet;
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const b = JSON.parse(String(init?.body));
+      return Response.json({
+        plan: {
+          ...p,
+          status: b.action === "authorize" ? "Authorizing" : "Submitted",
+          relayer_id: b.relayerId ?? null,
+        },
+      });
+    });
+    await sendBridgeWithdrawal(p, wallet);
+    await sendBridgeWithdrawal(p, wallet);
+    expect(mocks.owner).toHaveBeenCalledTimes(1);
+    expect(mocks.transfer).toHaveBeenCalledTimes(1);
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenAddress: p.token_address,
+        recipientAddress: p.bridge_address,
+        amount: 50000000n,
+      }),
+    );
+  });
+  it("does not submit withdrawal using a trading-only session or unknown owner", async () => {
+    mocks.owner.mockRejectedValueOnce(Error("Relayer API Key required"));
+    const p: BridgePlan = {
+      ...plan(),
+      direction: "Withdrawal",
+      recipient_address: sender,
+    };
+    await expect(
+      sendBridgeWithdrawal(p, {
+        id: p.wallet_id,
+        tradingWalletAddress: p.trading_address,
+      } as import("../src/domain/types").Wallet),
+    ).rejects.toThrow("Relayer API");
+    expect(mocks.transfer).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

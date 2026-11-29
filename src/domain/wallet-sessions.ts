@@ -1,6 +1,7 @@
 import type { SecureClient, SessionKey } from "@polymarket/client";
 // Tab memory only. Never serialize clients, API credentials or session secrets.
 export const ownerClients = new Map<string, SecureClient>();
+export const relayerOwners = new Set<string>();
 export const tradingClients = new Map<
   string,
   { client: SecureClient; session: SessionKey }
@@ -23,6 +24,7 @@ export function notifyWalletSessions() {
 export function clearWalletSessions() {
   epoch++;
   ownerClients.clear();
+  relayerOwners.clear();
   tradingClients.clear();
   notifyWalletSessions();
 }

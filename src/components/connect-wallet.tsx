@@ -30,14 +30,25 @@ export function ConnectWallet({
     setBusy(true);
     setError("");
     try {
-      const { connectInjectedWallet } =
+      const { connectInjectedWallet, metamaskProvider } =
         await import("@/domain/injected-wallet");
       if (!address.trim())
         throw Error(
           "Скопируйте торговый адрес из профиля Polymarket. Для пополнения с Main используйте страницу «Переводы».",
         );
       const result = await connectInjectedWallet(address.trim());
-      useWorkspace.getState().attachWallet(result.wallet, result.signer, name);
+      const { ownerWalletType } = await import("@/domain/wallet-identity");
+      const accounts = await (
+        await metamaskProvider()
+      ).request({ method: "eth_accounts" });
+      const owner = accounts.find(
+        (a) => ownerWalletType(a, result.wallet) !== undefined,
+      );
+      if (!owner)
+        throw Error(
+          "Этот адрес не является торговым счётом выбранного владельца. Скопируйте адрес из профиля Polymarket Бобы и выберите Бобу в MetaMask. Main подключается отдельно в «Переводах».",
+        );
+      useWorkspace.getState().attachWallet(result.wallet, owner, name);
       onClose();
       setAddress("");
     } catch (e) {
@@ -53,7 +64,7 @@ export function ConnectWallet({
       open={open}
       onClose={onClose}
       title="Добавить кошелёк"
-      description="Подключите MetaMask или добавьте публичный адрес для просмотра."
+      description="Свяжите адрес владельца MetaMask с торговым адресом из профиля Polymarket."
     >
       <div className="wallet-connect-content">
         <Field label="Название счёта">
@@ -83,6 +94,24 @@ export function ConnectWallet({
         <Button variant="primary" onClick={connect} disabled={busy}>
           <Wallet size={17} />
           {busy ? "Подтвердите в MetaMask…" : "Подключить MetaMask"}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const { chooseWalletAccount } =
+                await import("@/domain/injected-wallet");
+              await chooseWalletAccount();
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Выбрать другой аккаунт MetaMask
         </Button>
         <Button onClick={add} disabled={busy || !address.trim()}>
           Добавить для просмотра
