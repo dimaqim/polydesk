@@ -71,7 +71,17 @@ export async function GET(request: Request) {
         walletTypeName:
           type === undefined ? "Не привязан" : walletTypeName(type),
         approved: approvals?.isFullyApproved ?? false,
-        missing: approvals?.missing ?? null,
+        missing: approvals
+          ? {
+              erc20: approvals.missing.erc20.map((approval) => ({
+                ...approval,
+                // The official SDK returns bigint allowances. Preserve their
+                // precision as decimal strings at the HTTP JSON boundary.
+                amount: approval.amount.toString(),
+              })),
+              erc1155: approvals.missing.erc1155,
+            }
+          : null,
         reason:
           type === undefined
             ? "Укажите торговый адрес из профиля Polymarket, принадлежащий этому подписанту. Адрес MetaMask и адрес моста не подходят."
