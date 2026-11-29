@@ -611,6 +611,8 @@
   "Choose a supported demo market and outcome.": "Выберите доступный рынок и исход.",
   "Demo limit is 100 wallets.": "Лимит локальный режима — 100 кошельков.",
   "Wallet Added": "Кошелёк добавлен",
+  "Wallet Removed": "Подключение удалено",
+  "Wallet Restored": "Подключение восстановлено",
   "Enter a valid https://polymarket.com/event/… URL.": "Введите корректную ссылку https://polymarket.com/event/…",
   "Use a Polymarket event URL.": "Используйте ссылку на событие Polymarket.",
   "This market is not in the demo catalog. Choose a demo market below.": "Рынок не найден в локальном каталоге.",

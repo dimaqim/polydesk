@@ -6,6 +6,16 @@ export const tradingClients = new Map<
   string,
   { client: SecureClient; session: SessionKey }
 >();
+// Exact signed orders authorize one frozen queue only. RAM only, never persisted.
+export const preparedQueueOrders = new Map<
+  string,
+  {
+    wallet: string;
+    fingerprint: string;
+    client: SecureClient;
+    order: Awaited<ReturnType<SecureClient["createLimitOrder"]>>;
+  }
+>();
 let version = 0;
 let epoch = 0;
 export const walletSessionEpoch = () => epoch;
@@ -26,5 +36,6 @@ export function clearWalletSessions() {
   ownerClients.clear();
   relayerOwners.clear();
   tradingClients.clear();
+  preparedQueueOrders.clear();
   notifyWalletSessions();
 }

@@ -53,6 +53,7 @@ const schema = z.object({
   signer: address.optional(),
   orderId: z.string().min(1).max(200).optional(),
   attempt: z.string().uuid().optional(),
+  preparedWalletIds: z.array(z.string().min(1).max(100)).max(100).optional(),
   credentials: z
     .object({
       key: z.string().min(1).max(200),
@@ -205,7 +206,8 @@ export async function POST(request: Request) {
         id: crypto.randomUUID(),
         user: auth.userId,
         workspace: workspace.id,
-        expires: Date.now() + 120000,
+        expires: Date.now() + 600000,
+        issuedAt: new Date().toISOString(),
         marketId: market.id,
         marketName: market.name,
         outcomeId: outcome.id,
@@ -261,7 +263,10 @@ export async function POST(request: Request) {
           id: plan.id,
           workspace_id: workspace.id,
           plan,
-          steps: plan.steps,
+          steps: plan.steps.map((s) => ({
+            ...s,
+            preSigned: b.preparedWalletIds?.includes(s.walletId) ?? false,
+          })),
           status: "Running",
         })
         .select()
@@ -448,6 +453,10 @@ export async function POST(request: Request) {
                 status: "Submitting",
                 attempt,
                 signer: signerAddress,
+                preSigned:
+                  s.preSigned ||
+                  b.preparedWalletIds?.includes(s.walletId) ||
+                  false,
                 claimedAt: new Date().toISOString(),
               }
             : s,

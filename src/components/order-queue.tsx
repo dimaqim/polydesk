@@ -18,6 +18,9 @@ import {
   checkTradingRegion,
   startOrderQueueRunner,
   useOrderQueues,
+  prepareQueueOrders,
+  preparedWalletIds,
+  discardQueuePreparation,
 } from "@/domain/order-queue-client";
 import {
   queueStatusLabel,
@@ -64,6 +67,8 @@ export function QueueLaunch({
   } | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
+  const [startAttempted, setStartAttempted] = useState(false);
   async function review() {
     setBusy(true);
     setError("");
@@ -81,6 +86,7 @@ export function QueueLaunch({
         })),
       });
       setPreview(result);
+      setStartAttempted(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -92,15 +98,27 @@ export function QueueLaunch({
     setBusy(true);
     setError("");
     try {
-      requireQueueSessions(preview.plan);
       await checkTradingRegion();
-      await queueApi({ action: "start", token: preview.token });
+      await prepareQueueOrders(
+        preview.plan,
+        0,
+        preview.plan.steps,
+        setProgress,
+      );
+      requireQueueSessions(preview.plan);
+      setStartAttempted(true);
+      await queueApi({
+        action: "start",
+        token: preview.token,
+        preparedWalletIds: preparedWalletIds(preview.plan),
+      });
       window.dispatchEvent(new Event("pd-queue-change"));
       setPreview(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setProgress("");
     }
   }
   return (
@@ -118,7 +136,11 @@ export function QueueLaunch({
       <Modal
         open={!!preview}
         onClose={() => {
-          if (!busy) setPreview(null);
+          if (!busy) {
+            if (preview && !startAttempted)
+              discardQueuePreparation(preview.plan.id);
+            setPreview(null);
+          }
         }}
         title="Очередь лимитных заявок"
         description={
@@ -163,13 +185,22 @@ export function QueueLaunch({
               остановятся, выставленная останется в Polymarket.
             </p>
             <p className="muted">
-              На каждом счёте заранее подключите CLOB-сессию: «Кошельки →
-              Настроить API → Разрешить торговлю в этой вкладке». Разрешение не
-              даёт доступ к выводу средств.
+              Deposit Wallet может использовать CLOB-сессию. Для Safe/Proxy или
+              счёта без сессии вы заранее подпишете каждую точную заявку в
+              MetaMask; после этого отправка по очереди не требует переключения
+              аккаунтов. Подписи находятся только в памяти вкладки и не
+              сохраняются на сервере.
             </p>
+            {progress && <p role="status">{progress}</p>}
             <ErrorMessage>{error}</ErrorMessage>
             <div className="dialog-actions">
-              <Button onClick={() => setPreview(null)} disabled={busy}>
+              <Button
+                onClick={() => {
+                  if (!startAttempted) discardQueuePreparation(preview.plan.id);
+                  setPreview(null);
+                }}
+                disabled={busy}
+              >
                 Отмена
               </Button>
               <Button
@@ -178,7 +209,9 @@ export function QueueLaunch({
                 disabled={busy}
               >
                 <Play size={16} />
-                {busy ? "Подключение…" : "Запустить очередь"}
+                {busy
+                  ? "Подготовка подписей…"
+                  : "Подписать и запустить очередь"}
               </Button>
             </div>
           </div>
@@ -195,6 +228,7 @@ export function OrderQueuePanel() {
   const [busy, setBusy] = useState(false),
     [localError, setLocalError] = useState(""),
     [recovery, setRecovery] = useState("");
+  const [progress, setProgress] = useState("");
   if (!q) return null;
   const step = q.steps[q.cursor],
     finished = ["Completed", "Stopped"].includes(q.status);
@@ -274,6 +308,35 @@ export function OrderQueuePanel() {
           </ol>
         </details>
         <div className="queue-actions">
+          {!finished && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void action(async () => {
+                  const paused =
+                    q.status === "Running"
+                      ? (await queueControl(q, "pause")).queue
+                      : q;
+                  try {
+                    await prepareQueueOrders(
+                      paused.plan,
+                      paused.cursor,
+                      paused.status === "Stopping"
+                        ? paused.steps.slice(0, paused.cursor + 1)
+                        : paused.steps,
+                      setProgress,
+                    );
+                    if (paused.status === "Paused")
+                      await queueControl(paused, "resume");
+                  } finally {
+                    setProgress("");
+                  }
+                })
+              }
+            >
+              Подписать заявки и продолжить
+            </Button>
+          )}
           {q.status === "Running" && (
             <Button
               disabled={busy}
@@ -336,6 +399,7 @@ export function OrderQueuePanel() {
           </div>
         )}
         <ErrorMessage>{localError || (!finished ? error : "")}</ErrorMessage>
+        {progress && <p role="status">{progress}</p>}
         {!finished && (
           <Link className="text-link" href="/wallets">
             Настроить торговые сессии <ArrowDown size={14} />

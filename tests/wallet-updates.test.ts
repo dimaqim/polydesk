@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({
+  epoch: 0,
+  clients: new Map(),
+  listeners: new Set<() => void>(),
+  stateListeners: new Set<() => void>(),
+  sync: vi.fn(),
+  refresh: vi.fn(),
+  state: {
+    workspaceId: "workspace",
+    data: {
+      wallets: [{ id: "boba", tradingWalletAddress: "0xabc", archived: false }],
+    },
+  },
+}));
+vi.mock("../src/domain/wallet-sessions", () => ({
+  ownerClients: mocks.clients,
+  tradingClients: new Map(),
+  walletSessionEpoch: () => mocks.epoch,
+  subscribeWalletSessions: (fn: () => void) => {
+    mocks.listeners.add(fn);
+    return () => mocks.listeners.delete(fn);
+  },
+}));
+vi.mock("../src/domain/store", () => ({
+  useWorkspace: {
+    getState: () => ({ ...mocks.state, refresh: mocks.refresh }),
+    subscribe: (fn: () => void) => {
+      mocks.stateListeners.add(fn);
+      return () => mocks.stateListeners.delete(fn);
+    },
+  },
+}));
+vi.mock("../src/domain/live-wallet", () => ({ syncWallet: mocks.sync }));
+import { startWalletUpdates } from "../src/domain/wallet-updates";
+let stop: (() => void) | undefined;
+let emit: (type: string) => void;
+let closed: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  mocks.epoch = 0;
+  mocks.clients.clear();
+  mocks.state.data.wallets[0].archived = false;
+  mocks.sync.mockResolvedValue(undefined);
+  mocks.refresh.mockResolvedValue(undefined);
+  const messages: { type: string }[] = [];
+  let resolve: ((r: IteratorResult<{ type: string }>) => void) | undefined;
+  closed = vi.fn(async () => {
+    resolve?.({ done: true, value: undefined });
+  });
+  const stream = {
+    close: closed,
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    next() {
+      return messages.length
+        ? Promise.resolve({ done: false, value: messages.shift()! })
+        : new Promise<IteratorResult<{ type: string }>>((r) => {
+            resolve = r;
+          });
+    },
+  };
+  emit = (type) => {
+    if (resolve) {
+      const next = resolve;
+      resolve = undefined;
+      next({ done: false, value: { type } });
+    } else messages.push({ type });
+  };
+  mocks.clients.set("0xabc", { subscribe: vi.fn(async () => stream) });
+});
+afterEach(() => {
+  stop?.();
+  stop = undefined;
+  vi.useRealTimers();
+});
+it("coalesces user events into verified reads, keeps one subscription across metadata refreshes", async () => {
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(mocks.sync).toHaveBeenCalledTimes(1);
+  emit("order");
+  emit("trade");
+  emit("order");
+  await vi.advanceTimersByTimeAsync(1700);
+  expect(mocks.sync).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(mocks.sync).toHaveBeenCalledTimes(2);
+  expect(mocks.refresh).toHaveBeenCalledTimes(2);
+  for (const fn of mocks.listeners) fn();
+  expect(mocks.clients.get("0xabc").subscribe).toHaveBeenCalledTimes(1);
+});
+it("closes and discards pending events after archive or logout", async () => {
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(300);
+  emit("order");
+  mocks.state.data.wallets[0].archived = true;
+  for (const fn of mocks.listeners) fn();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(closed).toHaveBeenCalled();
+  expect(mocks.sync).toHaveBeenCalledTimes(1);
+  mocks.epoch++;
+  for (const fn of mocks.listeners) fn();
+  expect(mocks.clients.get("0xabc").subscribe).toHaveBeenCalledTimes(1);
+});
+it("never opens a wallet prompt or read without an authenticated in-memory client", async () => {
+  mocks.clients.clear();
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(mocks.sync).not.toHaveBeenCalled();
+});

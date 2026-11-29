@@ -600,7 +600,7 @@ export function FundingPage() {
               plans.map((p) => (
                 <div className="bridge-plan" key={p.id}>
                   <h3>
-                    {wallets.find((w) => w.id === p.wallet_id)?.name ??
+                    {allWallets.find((w) => w.id === p.wallet_id)?.name ??
                       "Торговый счёт"}
                   </h3>
                   <DetailRow
@@ -721,8 +721,8 @@ export function FundingPage() {
             <div className="bridge-history-item" key={p.id}>
               <div>
                 <strong>
-                  {wallets.find((w) => w.id === p.wallet_id)?.name ?? "Счёт"} ·{" "}
-                  {formatUnits(BigInt(p.amount_base_units), 6)}{" "}
+                  {allWallets.find((w) => w.id === p.wallet_id)?.name ?? "Счёт"}{" "}
+                  · {formatUnits(BigInt(p.amount_base_units), 6)}{" "}
                   {p.direction === "Withdrawal"
                     ? "pUSD → Main"
                     : "USDC → Polymarket"}

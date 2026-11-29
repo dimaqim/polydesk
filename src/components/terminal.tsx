@@ -73,6 +73,18 @@ export function Terminal() {
   const [more, setMore] = useState(false);
   const [addWalletOpen, setAddWalletOpen] = useState(false);
   useEffect(() => {
+    if (!store.workspaceId) return;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    void import("@/domain/wallet-updates").then(({ startWalletUpdates }) => {
+      if (!disposed) stop = startWalletUpdates(store.workspaceId);
+    });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, [store.workspaceId]);
+  useEffect(() => {
     if (![...nav.map((n) => n.id), "settings"].includes(current)) return;
     if (!useWorkspace.getState().ready)
       void useWorkspace.getState().initialize();

@@ -394,6 +394,77 @@ test("wallet connections can be removed, retained in history, restored and separ
   expect(restored.wallets[0].enabled).toBe(false);
 });
 
+test("multi-account discovery does not assume that the first permitted MetaMask account owns the trading wallet", async ({
+  page,
+}) => {
+  const main = "0x1111111111111111111111111111111111111111",
+    boba = "0x2222222222222222222222222222222222222222";
+  const trading = ownerWallets(boba)[0].address;
+  await page.addInitScript(
+    ({ main, boba }) => {
+      const provider = {
+        request: async ({ method }: { method: string }) =>
+          method === "wallet_requestPermissions" ? [] : [main, boba],
+      };
+      window.addEventListener("eip6963:requestProvider", () =>
+        window.dispatchEvent(
+          new CustomEvent("eip6963:announceProvider", {
+            detail: { info: { rdns: "io.metamask" }, provider },
+          }),
+        ),
+      );
+    },
+    { main, boba },
+  );
+  const discovered: string[] = [];
+  await page.route("**/api/wallets/discover?**", (route) => {
+    const owner = new URL(route.request().url()).searchParams.get("owner")!;
+    discovered.push(owner);
+    return route.fulfill({
+      json: {
+        owner,
+        accounts:
+          owner === boba ? [{ address: trading, type: "Deposit Wallet" }] : [],
+      },
+    });
+  });
+  await login(page);
+  await page.goto("/wallets");
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
+  await page
+    .getByRole("button", { name: "Найти мой счёт Polymarket", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Владелец MetaMask", exact: true }),
+  ).toBeVisible();
+  expect(discovered).toEqual([]);
+  await page
+    .getByRole("combobox", { name: "Владелец MetaMask", exact: true })
+    .click();
+  await page.getByRole("option", { name: boba, exact: true }).click();
+  await expect(
+    page.getByLabel("Адрес кошелька Polymarket", { exact: true }),
+  ).toHaveValue(trading);
+  expect(discovered).toEqual([boba]);
+  await page
+    .getByRole("button", { name: "Подключить MetaMask", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const raw = await (await page.request.get("/api/workspace")).json();
+  expect(raw.wallets[0]).toMatchObject({
+    name: "Боба",
+    signerAddress: boba,
+    tradingWalletAddress: trading,
+  });
+});
+
 test("trade separates real events, exposes inline choices and keeps the layout readable", async ({
   page,
 }) => {

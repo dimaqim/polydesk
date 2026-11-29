@@ -529,6 +529,8 @@ export const useWorkspace = create<Store>((set, get) => {
         sessions.ownerClients.delete(address);
         sessions.tradingClients.delete(address);
         sessions.relayerOwners.delete(address);
+        for (const [key, item] of sessions.preparedQueueOrders)
+          if (item.wallet === address) sessions.preparedQueueOrders.delete(key);
       }
       sessions.notifyWalletSessions();
       await get().refresh();

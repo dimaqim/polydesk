@@ -218,14 +218,22 @@ async function requireReady(wallet: Wallet) {
         `Завершите настройку и разрешения счёта «${wallet.name}» на странице «Кошельки».`,
     );
 }
+export async function connectQueueOwner(wallet: Wallet) {
+  await requireReady(wallet);
+  return ownerClient(wallet);
+}
 export async function syncWallet(
   wallet: Wallet,
   authenticated = false,
   orderIds: string[] = [],
   operationId?: string,
 ) {
+  const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
   const client =
     clients.get(wallet.tradingWalletAddress.toLowerCase()) ??
+    (session && session.session.validUntil * 1000 > Date.now() + 30000
+      ? session.client
+      : undefined) ??
     (authenticated ? await forWallet(wallet) : undefined);
   const response = await fetch("/api/wallets/sync", {
     method: "POST",

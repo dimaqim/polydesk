@@ -6,31 +6,57 @@ const mocks = vi.hoisted(() => ({
   epoch: 0,
   workspace: "workspace",
   clients: new Map(),
+  prepared: new Map(),
+  owners: new Map(),
+  connectOwner: vi.fn(),
+  wallets: [] as {
+    id: string;
+    tradingWalletAddress: string;
+    signerAddress: string;
+  }[],
 }));
 vi.mock("../src/domain/store", () => ({
   useWorkspace: {
-    getState: () => ({ workspaceId: mocks.workspace, refresh: mocks.refresh }),
+    getState: () => ({
+      workspaceId: mocks.workspace,
+      refresh: mocks.refresh,
+      data: { wallets: mocks.wallets },
+    }),
   },
 }));
 vi.mock("../src/domain/wallet-sessions", () => ({
   tradingClients: mocks.clients,
-  ownerClients: new Map(),
+  ownerClients: mocks.owners,
+  preparedQueueOrders: mocks.prepared,
   walletSessionEpoch: () => mocks.epoch,
 }));
-vi.mock("@polymarket/client", () => ({ OrderSide: { BUY: "BUY" } }));
+vi.mock("@polymarket/client", () => ({
+  OrderSide: { BUY: "BUY" },
+  OrderType: { GTC: "GTC" },
+}));
+vi.mock("../src/domain/live-wallet", () => ({
+  connectQueueOwner: mocks.connectOwner,
+}));
 import {
   startOrderQueueRunner,
   useOrderQueues,
+  prepareQueueOrders,
+  requireQueueSessions,
+  queueControl,
 } from "../src/domain/order-queue-client";
 let q: OrderQueue,
   filled = false;
 let cleanups: (() => void)[] = [];
 const place = vi.fn();
+const post = vi.fn();
+const sign = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.refresh.mockResolvedValue(undefined);
   mocks.clients.clear();
+  mocks.prepared.clear();
+  mocks.owners.clear();
   mocks.epoch = 0;
   filled = false;
   vi.stubGlobal("window", new EventTarget());
@@ -74,6 +100,14 @@ beforeEach(() => {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
+  q.plan.id = q.id;
+  q.plan.steps = structuredClone(steps);
+  q.plan.issuedAt = new Date().toISOString();
+  mocks.wallets = steps.map((s) => ({
+    id: s.walletId,
+    tradingWalletAddress: s.address,
+    signerAddress: s.owner,
+  }));
   for (const step of steps)
     mocks.clients.set(step.address.toLowerCase(), {
       session: { validUntil: Date.now() / 1000 + 3600, scopes: ["CLOB"] },
@@ -88,6 +122,30 @@ beforeEach(() => {
     ok: true,
     orderId: `id-${q.cursor}`,
   }));
+  post.mockImplementation(async () => ({
+    ok: true,
+    orderId: `id-${q.cursor}`,
+  }));
+  sign.mockImplementation(async (wallet) => ({
+    maker: wallet.tradingWalletAddress,
+    tokenId: "123",
+    side: "BUY",
+    orderType: "GTC",
+    makerAmount: "49995000",
+    takerAmount: "90900000",
+  }));
+  mocks.connectOwner.mockImplementation(async (wallet) => {
+    const client = {
+      account: { signer: wallet.signerAddress },
+      credentials: { key: "test" },
+      createLimitOrder: () => sign(wallet),
+      postOrder: post,
+      placeLimitOrder: place,
+      subscribe: vi.fn().mockRejectedValue(Error("offline")),
+    };
+    mocks.owners.set(wallet.tradingWalletAddress.toLowerCase(), client);
+    return client;
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -103,6 +161,7 @@ beforeEach(() => {
           status: "Submitting",
           attempt: crypto.randomUUID(),
           claimedAt: new Date().toISOString(),
+          preSigned: b.preparedWalletIds?.includes(step.walletId) ?? false,
         };
         q.revision++;
         return Response.json({ queue: structuredClone(q), claimed: true });
@@ -127,6 +186,10 @@ beforeEach(() => {
         q.steps[q.cursor].status = "Uncertain";
         return Response.json({ queue: structuredClone(q) });
       }
+      if (b.action === "stop") {
+        q.status = "Stopped";
+        return Response.json({ queue: structuredClone(q) });
+      }
       throw Error("Unexpected action");
     }),
   );
@@ -139,6 +202,53 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("Sequential runner", () => {
+  it("discards unused signed authorizations when a queue is stopped", async () => {
+    mocks.clients.clear();
+    await prepareQueueOrders(q.plan);
+    expect(mocks.prepared.size).toBe(2);
+    await queueControl(q, "stop");
+    expect(mocks.prepared.size).toBe(0);
+    expect(post).not.toHaveBeenCalled();
+  });
+  it("pre-signs legacy owner orders without posting, then submits them after full fills without another signature", async () => {
+    mocks.clients.clear();
+    await prepareQueueOrders(q.plan);
+    expect(sign).toHaveBeenCalledTimes(2);
+    expect(post).not.toHaveBeenCalled();
+    expect(place).not.toHaveBeenCalled();
+    cleanups.push(startOrderQueueRunner(mocks.workspace));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(post).toHaveBeenCalledTimes(1);
+    filled = true;
+    window.dispatchEvent(new Event("pd-queue-change"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(sign).toHaveBeenCalledTimes(2);
+    expect(place).not.toHaveBeenCalled();
+  });
+  it("does not post any order if a later pre-signature is rejected", async () => {
+    mocks.clients.clear();
+    sign
+      .mockImplementationOnce(async (wallet) => ({
+        maker: wallet.tradingWalletAddress,
+        tokenId: "123",
+        side: "BUY",
+        orderType: "GTC",
+        makerAmount: "49995000",
+        takerAmount: "90900000",
+      }))
+      .mockRejectedValueOnce({ code: 4001 });
+    await expect(prepareQueueOrders(q.plan)).rejects.toThrow("отменено");
+    expect(post).not.toHaveBeenCalled();
+    expect(place).not.toHaveBeenCalled();
+  });
+  it("rejects a prepared signature after the frozen plan changes", async () => {
+    mocks.clients.clear();
+    await prepareQueueOrders(q.plan);
+    q.plan.price = "0.54";
+    expect(() => requireQueueSessions(q.plan)).toThrow("точную подпись");
+    expect(post).not.toHaveBeenCalled();
+  });
   it("posts wallet two only after a verified full fill, preserving size and price", async () => {
     cleanups.push(startOrderQueueRunner(mocks.workspace));
     await vi.advanceTimersByTimeAsync(2000);

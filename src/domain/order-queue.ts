@@ -23,12 +23,14 @@ export type QueueStep = {
   signer?: string;
   orderId?: string;
   filled?: string;
+  preSigned?: boolean;
 };
 export type QueuePlan = {
   id: string;
   user: string;
   workspace: string;
   expires: number;
+  issuedAt?: string;
   marketId: string;
   marketName: string;
   outcomeId: string;
@@ -86,7 +88,11 @@ export function observeQueueOrder(q: OrderQueue, order: OpenOrder) {
     parseUnits(order.price, 8) !== parseUnits(q.plan.price, 8) ||
     parseUnits(order.originalSize, 8) !== parseUnits(step.size, 8) ||
     !Number.isFinite(Date.parse(order.createdAt)) ||
-    Date.parse(order.createdAt) < Date.parse(step.claimedAt) - 2000 ||
+    Date.parse(order.createdAt) <
+      Date.parse(
+        step.preSigned ? (q.plan.issuedAt ?? q.created_at) : step.claimedAt,
+      ) -
+        2000 ||
     (step.orderId && step.orderId !== order.id)
   )
     throw Error("Заявка Polymarket не совпадает с текущим шагом очереди.");

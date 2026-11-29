@@ -156,4 +156,22 @@ describe("Frozen sequential limits", () => {
     );
     expect(JSON.stringify(q.plan)).toBe(plan);
   });
+  it("binds pre-signed legacy orders to the plan issue time instead of a later claim time", () => {
+    const q = queue();
+    q.steps[0].preSigned = true;
+    q.plan.issuedAt = "2026-11-29T09:59:00.000Z";
+    expect(
+      observeQueueOrder(
+        q,
+        order({
+          createdAt: "2026-11-29T09:59:30.000Z",
+          status: "MATCHED",
+          sizeMatched: "90.9",
+        }),
+      ).cursor,
+    ).toBe(1);
+    expect(() =>
+      observeQueueOrder(q, order({ createdAt: "2026-11-29T09:58:00.000Z" })),
+    ).toThrow("не совпадает");
+  });
 });

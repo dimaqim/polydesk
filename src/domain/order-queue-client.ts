@@ -1,11 +1,14 @@
 "use client";
 import { create } from "zustand";
 import type { SecureClient } from "@polymarket/client";
+import { parseUnits } from "viem";
 import {
   tradingClients,
   ownerClients,
   walletSessionEpoch,
+  preparedQueueOrders,
 } from "./wallet-sessions";
+import { walletError } from "./injected-wallet";
 import { useWorkspace } from "./store";
 import type { OrderQueue, QueuePlan, QueueStep } from "./order-queue";
 
@@ -37,7 +40,11 @@ export async function queueApi(body?: Record<string, unknown>) {
     throw Object.assign(Error(result.error ?? "Не удалось обновить очередь."), {
       conflict: response.status === 409,
     });
-  if (result.queue) rememberQueue(result.queue);
+  if (result.queue) {
+    rememberQueue(result.queue);
+    if (["Stopped", "Completed"].includes(result.queue.status))
+      discardQueuePreparation(result.queue.id);
+  }
   if (result.queues) {
     const previous = useOrderQueues.getState();
     const merged = new Map(previous.queues.map((q) => [q.id, q]));
@@ -70,26 +77,140 @@ function rememberQueue(q: OrderQueue) {
     ),
   }));
 }
-export function queueSession(step: QueueStep) {
+const preparedKey = (planId: string, step: QueueStep) =>
+  `${planId}:${step.walletId}`;
+function fingerprint(plan: QueuePlan, step: QueueStep) {
+  return JSON.stringify([
+    plan.assetId,
+    plan.price,
+    step.size,
+    step.address.toLowerCase(),
+    step.owner.toLowerCase(),
+  ]);
+}
+function preparedOrder(plan: QueuePlan, step: QueueStep) {
+  const prepared = preparedQueueOrders.get(preparedKey(plan.id, step));
+  if (prepared && prepared.fingerprint === fingerprint(plan, step))
+    return prepared;
+}
+export function discardQueuePreparation(planId: string) {
+  for (const key of preparedQueueOrders.keys())
+    if (key.startsWith(planId + ":")) preparedQueueOrders.delete(key);
+}
+function activeSession(step: QueueStep) {
   const local = tradingClients.get(step.address.toLowerCase());
-  if (
-    !local ||
-    local.session.validUntil * 1000 <= Date.now() + 30000 ||
-    !local.session.scopes.includes("CLOB")
-  )
+  return local &&
+    local.session.validUntil * 1000 > Date.now() + 30000 &&
+    local.session.scopes.includes("CLOB")
+    ? local
+    : undefined;
+}
+export function queueSession(step: QueueStep, planId?: string) {
+  const local = activeSession(step);
+  if (!local) {
+    const prepared = planId
+      ? preparedQueueOrders.get(preparedKey(planId, step))
+      : undefined;
+    if (prepared) return prepared.client;
     throw Error(
-      `Откройте «Кошельки → ${step.name} → Настроить API» и разрешите торговлю в этой вкладке. Для очереди нужен Deposit Wallet с CLOB-сессией.`,
+      `Подготовьте подписи очереди для «${step.name}» или подключите CLOB-сессию Deposit Wallet в настройках API.`,
     );
+  }
   return local.client;
 }
-export function queueAuth(step: QueueStep, posting = false) {
+export function queueAuth(step: QueueStep, posting = false, planId?: string) {
   const client = posting
-    ? queueSession(step)
-    : (ownerClients.get(step.address.toLowerCase()) ?? queueSession(step));
+    ? queueSession(step, planId)
+    : (ownerClients.get(step.address.toLowerCase()) ??
+      queueSession(step, planId));
   return { credentials: client.credentials, signer: client.account.signer };
 }
-export function requireQueueSessions(plan: QueuePlan, cursor = 0) {
-  for (const step of plan.steps.slice(cursor)) queueSession(step);
+export function requireQueueSessions(
+  plan: QueuePlan,
+  cursor = 0,
+  steps = plan.steps,
+) {
+  for (const step of steps.slice(cursor)) {
+    if (step.status !== "Ready") continue;
+    const client = queueSession(step, plan.id);
+    if (!activeSession(step) && !preparedOrder(plan, step))
+      throw Error(`Подготовьте точную подпись заявки «${step.name}» заново.`);
+    void client;
+  }
+}
+export async function prepareQueueOrders(
+  plan: QueuePlan,
+  cursor = 0,
+  steps = plan.steps,
+  onProgress?: (message: string) => void,
+) {
+  const epoch = walletSessionEpoch();
+  const { OrderSide, OrderType } = await import("@polymarket/client");
+  for (let i = cursor; i < steps.length; i++) {
+    const step = steps[i];
+    if (epoch !== walletSessionEpoch())
+      throw Error("Сессия завершена. Подключитесь заново.");
+    if (step.status === "Ready" && activeSession(step)) continue;
+    if (step.status === "Ready" && preparedOrder(plan, step)) continue;
+    if (
+      step.status !== "Ready" &&
+      (activeSession(step) ||
+        ownerClients.has(step.address.toLowerCase()) ||
+        preparedOrder(plan, step))
+    )
+      continue;
+    const wallet = useWorkspace
+      .getState()
+      .data.wallets.find((w) => w.id === step.walletId && !w.archived);
+    if (
+      !wallet ||
+      wallet.tradingWalletAddress.toLowerCase() !==
+        step.address.toLowerCase() ||
+      wallet.signerAddress.toLowerCase() !== step.owner.toLowerCase()
+    )
+      throw Error(`Счёт «${step.name}» изменён или удалён.`);
+    onProgress?.(
+      `Подтвердите «${step.name}» в MetaMask · ${i + 1} из ${steps.length}`,
+    );
+    try {
+      const { connectQueueOwner } = await import("./live-wallet");
+      const client = await connectQueueOwner(wallet);
+      if (epoch !== walletSessionEpoch()) throw Error("Сессия завершена.");
+      if (step.status !== "Ready") continue;
+      // createLimitOrder signs only; postOrder happens later after the atomic claim.
+      const order = await client.createLimitOrder({
+        assetId: plan.assetId,
+        side: OrderSide.BUY,
+        price: plan.price,
+        size: step.size,
+      });
+      if (epoch !== walletSessionEpoch()) throw Error("Сессия завершена.");
+      if (
+        order.maker.toLowerCase() !== step.address.toLowerCase() ||
+        order.tokenId !== plan.assetId ||
+        order.side !== OrderSide.BUY ||
+        order.orderType !== OrderType.GTC ||
+        BigInt(order.takerAmount) !== parseUnits(step.size, 6) ||
+        (BigInt(order.makerAmount) * 100000000n) / BigInt(order.takerAmount) !==
+          parseUnits(plan.price, 8)
+      )
+        throw Error("Подписанная заявка отличается от проверенного расчёта.");
+      preparedQueueOrders.set(preparedKey(plan.id, step), {
+        wallet: step.address.toLowerCase(),
+        fingerprint: fingerprint(plan, step),
+        client,
+        order,
+      });
+    } catch (e) {
+      throw Error(walletError(e));
+    }
+  }
+  requireQueueSessions(plan, cursor, steps);
+}
+export function preparedWalletIds(plan: QueuePlan) {
+  return plan.steps
+    .filter((step) => preparedOrder(plan, step))
+    .map((step) => step.walletId);
 }
 export async function checkTradingRegion() {
   try {
@@ -142,7 +263,7 @@ export async function recoverQueueOrder(q: OrderQueue, id: string) {
     action: "observe",
     id: q.id,
     orderId: id.trim(),
-    ...queueAuth(step),
+    ...queueAuth(step, false, q.id),
   });
   saveReceipt(q, step, id.trim());
   return result;
@@ -151,7 +272,7 @@ export async function queueControl(
   q: OrderQueue,
   action: "pause" | "resume" | "stop",
 ) {
-  if (action === "resume") requireQueueSessions(q.plan, q.cursor);
+  if (action === "resume") requireQueueSessions(q.plan, q.cursor, q.steps);
   const result = await queueApi({ action, id: q.id });
   if (action === "stop" && result.queue.status === "Stopping")
     await cancelQueueOrder(result.queue, true);
@@ -186,7 +307,7 @@ async function cancelQueueOrder(q: OrderQueue, allowOwner = false) {
     action: "observe",
     id: q.id,
     orderId: id,
-    ...queueAuth(step),
+    ...queueAuth(step, false, q.id),
   });
   if (Object.keys(response.notCanceled).length)
     throw Error(
@@ -262,6 +383,9 @@ export function startOrderQueueRunner(workspaceId: string) {
     try {
       const { queues } = await queueApi();
       if (!valid()) return;
+      for (const done of queues as OrderQueue[])
+        if (["Stopped", "Completed"].includes(done.status))
+          discardQueuePreparation(done.id);
       const q = (queues as OrderQueue[]).find(
         (q) => !["Stopped", "Completed"].includes(q.status),
       );
@@ -279,30 +403,34 @@ export function startOrderQueueRunner(workspaceId: string) {
         return;
       }
       if (q.status === "Running" && step.status === "Ready") {
-        requireQueueSessions(q.plan, q.cursor);
+        requireQueueSessions(q.plan, q.cursor, q.steps);
         await checkTradingRegion();
         if (!valid()) return;
         const claim = await queueApi({
           action: "claim",
           id: q.id,
-          ...queueAuth(step, true),
+          ...queueAuth(step, true, q.id),
+          preparedWalletIds: preparedOrder(q.plan, step) ? [step.walletId] : [],
         });
         if (!claim.claimed) return;
         const claimed = claim.queue as OrderQueue,
           current = claimed.steps[claimed.cursor];
         // Only this successful claim response permits ONE SDK post. Other tabs never repeat it.
         if (!valid()) return;
-        const client = queueSession(current);
+        const client = queueSession(current, q.id);
         let orderId: string | undefined;
         try {
           const { OrderSide } = await import("@polymarket/client");
           if (!valid()) return;
-          const response = await client.placeLimitOrder({
-            assetId: q.plan.assetId,
-            side: OrderSide.BUY,
-            price: Number(q.plan.price),
-            size: Number(current.size),
-          });
+          const signed = preparedOrder(q.plan, current);
+          const response = signed
+            ? await signed.client.postOrder(signed.order)
+            : await client.placeLimitOrder({
+                assetId: q.plan.assetId,
+                side: OrderSide.BUY,
+                price: Number(q.plan.price),
+                size: Number(current.size),
+              });
           if (!response.ok)
             throw Error(
               "Polymarket отклонил заявку. Проверьте счёт и разрешения; автоматического повтора нет.",
@@ -314,7 +442,7 @@ export function startOrderQueueRunner(workspaceId: string) {
             action: "observe",
             id: q.id,
             orderId,
-            ...queueAuth(current),
+            ...queueAuth(current, false, q.id),
           });
           again = true;
         } catch {
@@ -343,13 +471,14 @@ export function startOrderQueueRunner(workspaceId: string) {
           return;
         }
         const client =
-          ownerClients.get(step.address.toLowerCase()) ?? queueSession(step);
+          ownerClients.get(step.address.toLowerCase()) ??
+          queueSession(step, q.id);
         void subscribe(client, q, { ...step, orderId: id });
         const observed = await queueApi({
           action: "observe",
           id: q.id,
           orderId: id,
-          ...queueAuth(step),
+          ...queueAuth(step, false, q.id),
         });
         if (observed.queue.cursor !== q.cursor) {
           void useWorkspace

@@ -20,6 +20,7 @@ export function ConnectWallet({
   const [address, setAddress] = useState(initialAddress);
   const [found, setFound] = useState<{ address: string; type: string }[]>([]);
   const [ownerHint, setOwnerHint] = useState("");
+  const [owners, setOwners] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState<"trading" | "main">("trading");
@@ -77,7 +78,9 @@ export function ConnectWallet({
         await metamaskProvider()
       ).request({ method: "eth_accounts" });
       const owner = accounts.find(
-        (a) => ownerWalletType(a, result.wallet) !== undefined,
+        (a) =>
+          (!ownerHint || a.toLowerCase() === ownerHint.toLowerCase()) &&
+          ownerWalletType(a, result.wallet) !== undefined,
       );
       if (!owner)
         throw Error(
@@ -94,6 +97,18 @@ export function ConnectWallet({
     } finally {
       setBusy(false);
     }
+  }
+  async function findAccount(owner: string) {
+    const response = await fetch(
+      `/api/wallets/discover?owner=${encodeURIComponent(owner)}`,
+      { cache: "no-store" },
+    );
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error);
+    setOwnerHint(owner);
+    setFound(data.accounts);
+    setNotFound(!data.accounts.length);
+    setAddress(data.accounts.length === 1 ? data.accounts[0].address : "");
   }
   return (
     <Modal
@@ -157,20 +172,14 @@ export function ConnectWallet({
                   const { chooseWalletAccount } =
                     await import("@/domain/injected-wallet");
                   const selected = await chooseWalletAccount();
-                  const response = await fetch(
-                    `/api/wallets/discover?owner=${encodeURIComponent(selected.account)}`,
-                    { cache: "no-store" },
-                  );
-                  const data = await response.json();
-                  if (!response.ok) throw Error(data.error);
-                  setOwnerHint(selected.account);
-                  setFound(data.accounts);
-                  if (!data.accounts.length) {
-                    setNotFound(true);
-                    setAddress("");
-                  }
-                  if (data.accounts.length === 1)
-                    setAddress(data.accounts[0].address);
+                  const allowed = await selected.provider.request({
+                    method: "eth_accounts",
+                  });
+                  setOwners(allowed);
+                  setAddress("");
+                  setOwnerHint("");
+                  // Do not mistake the first permitted account (often Main) for the intended owner.
+                  if (allowed.length === 1) await findAccount(allowed[0]);
                 } catch (e) {
                   setError((e as Error).message);
                 } finally {
@@ -180,6 +189,33 @@ export function ConnectWallet({
             >
               Найти мой счёт Polymarket
             </Button>
+            {owners.length > 1 && (
+              <Field label="Владелец MetaMask">
+                <Select
+                  aria-label="Владелец MetaMask"
+                  value={ownerHint}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const owner = event.target.value;
+                    if (!owner) return;
+                    setBusy(true);
+                    setError("");
+                    setFound([]);
+                    setNotFound(false);
+                    void findAccount(owner)
+                      .catch((e) => setError((e as Error).message))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  <option value="">Выберите владельца торгового счёта</option>
+                  {owners.map((owner) => (
+                    <option key={owner} value={owner}>
+                      {owner}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {ownerHint && (
               <p className="muted">
                 Выбранный владелец MetaMask: <code>{ownerHint}</code>
