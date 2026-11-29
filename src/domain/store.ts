@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
 import { emptyWorkspace } from "./empty";
 import { fetchWorkspace, saveWorkspace, workspaceDocument } from "./cloud";
@@ -28,7 +29,7 @@ interface Store {
   syncStatus: "loading" | "saved" | "saving" | "error";
   refresh: () => Promise<void>;
   refreshBalances: () => Promise<void>;
-  attachWallet: (address: string, signer?: string) => void;
+  attachWallet: (address: string, signer?: string, name?: string) => void;
   sync: (raw: unknown) => void;
   clearToast: () => void;
   select: (ids: string[]) => void;
@@ -117,6 +118,7 @@ export const useWorkspace = create<Store>((set, get) => {
   };
   return {
     resetSession() {
+      clearWalletSessions();
       session++;
       mutation++;
       pending = undefined;
@@ -217,7 +219,7 @@ export const useWorkspace = create<Store>((set, get) => {
       });
       return balanceRefresh;
     },
-    attachWallet(address, signer) {
+    attachWallet(address, signer, name) {
       if (
         !/^0x[0-9a-fA-F]{40}$/.test(address) ||
         (signer && !/^0x[0-9a-fA-F]{40}$/.test(signer))
@@ -238,6 +240,7 @@ export const useWorkspace = create<Store>((set, get) => {
               w.id === existing.id
                 ? {
                     ...w,
+                    name: name?.trim().slice(0, 40) || w.name,
                     signerAddress: signer,
                     walletType: "injected",
                     connectionStatus: "Connected",
@@ -259,7 +262,9 @@ export const useWorkspace = create<Store>((set, get) => {
             ...current.wallets,
             {
               id,
-              name: `Кошелёк ${current.wallets.length + 1}`,
+              name:
+                name?.trim().slice(0, 40) ||
+                `Кошелёк ${current.wallets.length + 1}`,
               tradingWalletAddress: address,
               signerAddress: signer ?? "",
               walletType: signer ? "injected" : "watch",
@@ -462,12 +467,15 @@ export const useWorkspace = create<Store>((set, get) => {
     },
     async cancel(ids) {
       const { cancelLiveOrders } = await import("./live-wallet");
-      await cancelLiveOrders(get().data, ids);
-      await get().refresh();
+      try {
+        await cancelLiveOrders(get().data, ids);
+      } finally {
+        await get().refresh();
+      }
     },
-    async fund(request) {
+    async fund() {
       const { transferLive } = await import("./live-wallet");
-      await transferLive(get().data, request);
+      await transferLive();
       await get().refresh();
     },
     addWallet() {

@@ -1,0 +1,28 @@
+import type { SecureClient, SessionKey } from "@polymarket/client";
+// Tab memory only. Never serialize clients, API credentials or session secrets.
+export const ownerClients = new Map<string, SecureClient>();
+export const tradingClients = new Map<
+  string,
+  { client: SecureClient; session: SessionKey }
+>();
+let version = 0;
+let epoch = 0;
+export const walletSessionEpoch = () => epoch;
+const listeners = new Set<() => void>();
+export const subscribeWalletSessions = (fn: () => void) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+export const walletSessionsVersion = () => version;
+export function notifyWalletSessions() {
+  version++;
+  for (const fn of listeners) fn();
+}
+export function clearWalletSessions() {
+  epoch++;
+  ownerClients.clear();
+  tradingClients.clear();
+  notifyWalletSessions();
+}

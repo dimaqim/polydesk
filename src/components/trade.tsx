@@ -392,7 +392,7 @@ export function TradeComposer({
                   allocation === "% available"
                     ? "%"
                     : side === "Buy"
-                      ? "USDC"
+                      ? "pUSD"
                       : "shares",
                 )}
               </span>
@@ -402,7 +402,7 @@ export function TradeComposer({
             ids={ids}
             onChange={act.select}
             allocation={{
-              unit: side === "Buy" ? "USDC" : "доли",
+              unit: side === "Buy" ? "pUSD" : "доли",
               values: Object.fromEntries(
                 s.wallets.map((w) => [
                   w.id,

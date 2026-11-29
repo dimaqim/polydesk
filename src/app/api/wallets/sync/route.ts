@@ -6,6 +6,8 @@ import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
 import { loadPublicEvent } from "@/domain/public-market";
 import {
   createPublicClient,
+  type OpenOrder,
+  type WalletOpenOrder,
   createSecureClient,
   type Signer,
   type ApiKeyCreds,
@@ -140,14 +142,6 @@ export async function POST(request: Request) {
     }
     const orders: Order[] = [];
     if (body.credentials && body.signer) {
-      if (
-        body.signer.toLowerCase() !==
-        String(wallet.signer_address).toLowerCase()
-      )
-        return Response.json(
-          { error: "Подписант не соответствует кошельку." },
-          { status: 403, headers },
-        );
       const refuse = async () => {
         throw Error("Сервер не подписывает операции кошелька.");
       };
@@ -163,7 +157,42 @@ export async function POST(request: Request) {
         signer,
         credentials: body.credentials as ApiKeyCreds,
       });
-      const open = await secure.listOpenOrders({}).firstPage();
+      if (
+        body.signer.toLowerCase() !==
+        String(wallet.signer_address).toLowerCase()
+      ) {
+        const { data: proof } = await auth.client
+          .from("wallet_connections")
+          .select("signer_address,address")
+          .eq("workspace_id", wallet.workspace_id)
+          .eq("wallet_id", wallet.id)
+          .maybeSingle();
+        const sessions = await secure.fetchSessionKeys();
+        if (
+          !proof ||
+          proof.address.toLowerCase() !== wallet.address.toLowerCase() ||
+          proof.signer_address.toLowerCase() !==
+            String(wallet.signer_address).toLowerCase() ||
+          !sessions.some(
+            (s) =>
+              s.address.toLowerCase() === body.signer!.toLowerCase() &&
+              s.validUntil * 1000 > Date.now() &&
+              (s.scopes.includes("CLOB") || s.scopes.includes("ALL")),
+          )
+        )
+          return Response.json(
+            { error: "Торговая сессия не разрешена владельцем." },
+            { status: 403, headers },
+          );
+      }
+      const open: {
+        items: (OpenOrder | WalletOpenOrder)[];
+        nextCursor?: string;
+      } = await (
+        secure.account.walletType === 3 && secure.account.signerType === "OWNER"
+          ? secure.listWalletOpenOrders({})
+          : secure.listOpenOrders({})
+      ).firstPage();
       if (open.nextCursor)
         throw Error("Требуется постраничная синхронизация заявок.");
       const previous = await admin

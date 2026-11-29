@@ -1,5 +1,6 @@
 "use client";
 import { CounterText } from "./counter-text";
+import { WalletSetup } from "./wallet-setup";
 import {
   getOutcome,
   portfolio,
@@ -399,8 +400,8 @@ export function WalletsPage() {
       <Modal
         open={!!w}
         onClose={() => setDetail(null)}
-        title={ru(w ? `${w.name} details` : "Wallet details")}
-        description={ru("Virtual trading wallet · no real account connected.")}
+        title={w ? `Счёт «${w.name}»` : "Сведения о счёте"}
+        description="Подключение владельца и разрешения Polymarket."
         drawer
       >
         <CounterText>
@@ -410,7 +411,9 @@ export function WalletsPage() {
                 <WalletMark name={w.name} color={w.color} />
                 <div>
                   <span>{ru("Wallet equity")}</span>
-                  <strong>{ru(money(stats.equity))}</strong>
+                  <strong>
+                    {w.balanceKnown ? ru(money(stats.equity)) : "—"}
+                  </strong>
                 </div>
                 <Status status="Enabled" />
               </div>
@@ -422,7 +425,7 @@ export function WalletsPage() {
                 />
               </Field>
               <label className="toggle-row">
-                <span>{ru("Allow trading operations")}</span>
+                <span>Использовать счёт в терминале</span>
                 <input
                   type="checkbox"
                   role="switch"
@@ -447,11 +450,14 @@ export function WalletsPage() {
                 {ru(shortAddress(w.signerAddress))}
               </DetailRow>
               <DetailRow label={ru("Wallet type")}>
-                {ru("Virtual / demo")}
+                {w.walletType === "injected" ? "MetaMask" : "Просмотр"}
               </DetailRow>
               <DetailRow label={ru("Authorization")}>
-                {ru("Simulated · no credentials")}
+                {w.signerAddress
+                  ? "Адрес владельца указан"
+                  : "Владелец не указан"}
               </DetailRow>
+              <WalletSetup wallet={w} />
               <DetailRow label={ru("Available")}>
                 {ru(money(stats.available))}
               </DetailRow>

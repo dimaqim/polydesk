@@ -87,6 +87,12 @@ test("private routes require a real verified session", async ({
 }) => {
   await page.goto("/wallets");
   await expect(page).toHaveURL(/\/login/);
+  for (const route of [
+    "/api/bridge",
+    "/api/bridge/assets",
+    "/api/wallets/readiness?walletId=missing",
+  ])
+    expect((await request.get(route)).status()).toBe(401);
   const response = await request.get("/api/workspace");
   expect(response.status()).toBe(401);
   expect(
@@ -270,6 +276,10 @@ test("MetaMask permission can be retried without trading authentication or walle
   await page
     .getByRole("button", { name: "Добавить кошелёк", exact: true })
     .click();
+  await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
+  await page
+    .getByLabel("Адрес кошелька Polymarket", { exact: true })
+    .fill("0x2222222222222222222222222222222222222222");
   await page
     .getByRole("button", { name: "Подключить MetaMask", exact: true })
     .click();

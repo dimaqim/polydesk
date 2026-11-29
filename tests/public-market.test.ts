@@ -287,3 +287,30 @@ describe("Polymarket URL and public data boundary", () => {
     expect(result.markets[0].outcomes[0].history).toEqual([]);
   });
 });
+
+describe("Protocol V2 assets", () => {
+  it("uses position IDs when supplied by Gamma", async () => {
+    const raw = { ...market(), positionIds: '["789","987"]' };
+    mockPublicData(event([raw]));
+    const result = await loadPublicEvent(
+      "https://polymarket.com/event/btc-updown-5m-1795883400",
+      false,
+    );
+    expect(result.markets[0].outcomes.map((o) => o.tokenId)).toEqual([
+      "789",
+      "987",
+    ]);
+  });
+  it("keeps V1 token IDs when the V2 array is empty", async () => {
+    const raw = { ...market(), positionIds: "[]" };
+    mockPublicData(event([raw]));
+    const result = await loadPublicEvent(
+      "https://polymarket.com/event/btc-updown-5m-1795883400",
+      false,
+    );
+    expect(result.markets[0].outcomes.map((o) => o.tokenId)).toEqual([
+      "123",
+      "456",
+    ]);
+  });
+});

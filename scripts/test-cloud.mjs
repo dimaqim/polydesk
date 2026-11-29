@@ -28,6 +28,20 @@ try {
  const anon=createClient(url,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,opts);
  const anonymous=await anon.rpc('get_workspace');assert.ok(anonymous.error);
  const anonymousTable=await anon.from('wallets').select('id');assert.ok(anonymousTable.error);
- console.log('PASS: Auth login, empty account, database read/write, account isolation, denied financial writes, optimistic concurrency, anonymous RPC/table denial.');
+ // Account proofs and bridge journals cannot be forged, read cross-account, or accessed anonymously.
+ const proof={workspace_id:first.data.id,wallet_id:walletId,address:document.wallets[0].tradingWalletAddress,signer_address:'0x0000000000000000000000000000000000000002',wallet_type:3};
+ assert.ok((await a.from('wallet_connections').insert(proof)).error);
+ assert.ifError((await admin.from('wallet_connections').insert(proof)).error);
+ assert.equal((await a.from('wallet_connections').select('*')).data.length,1);
+ assert.equal((await b.from('wallet_connections').select('*')).data.length,0);
+ assert.ok((await anon.from('wallet_connections').select('*')).error);
+ const bridge={id:crypto.randomUUID(),workspace_id:first.data.id,wallet_id:walletId,source_address:proof.signer_address,trading_address:proof.address,bridge_address:'0x0000000000000000000000000000000000000003',chain_id:1,token_address:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',amount_base_units:'50000000',quote:{}};
+ assert.ok((await a.from('bridge_transfers').insert(bridge)).error);
+ assert.ifError((await admin.from('bridge_transfers').insert(bridge)).error);
+ assert.equal((await a.from('bridge_transfers').select('*')).data.length,1);
+ assert.equal((await b.from('bridge_transfers').select('*')).data.length,0);
+ assert.ok((await a.from('bridge_transfers').update({status:'Completed'}).eq('id',bridge.id)).error);
+ assert.ok((await anon.from('bridge_transfers').select('*')).error);
+ console.log('PASS: Auth login, empty account, database read/write, account isolation, denied financial writes, optimistic concurrency, anonymous RPC/table denial, protected ownership proofs and bridge journals.');
 } catch(error) { console.error('Cloud verification failed:',error.code??error.name,error.message?.replace(/sb_[A-Za-z0-9_-]+/g,'[REDACTED]'));process.exitCode=1; }
 finally { for(const id of ids){ const {error}=await admin.auth.admin.deleteUser(id);if(error){console.error('Temporary account cleanup failed');process.exitCode=1;} } console.log('Temporary verification accounts and workspace rows removed.'); }

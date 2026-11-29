@@ -14,7 +14,8 @@ const publicMarketSchema = z.object({
     z.string(),
     z.array(z.union([z.string(), z.number()])),
   ]),
-  clobTokenIds: z.union([z.string(), z.array(z.string())]).optional(),
+  clobTokenIds: z.union([z.string(), z.array(z.string())]).nullish(),
+  positionIds: z.union([z.string(), z.array(z.string())]).nullish(),
   endDate: z.string().optional(),
   startDate: z.string().optional(),
   gameStartTime: z.string().nullish(),
@@ -165,7 +166,10 @@ export async function loadPublicEvent(input: string, details = true) {
     candidates.map(async (item) => {
       const names = list(item.outcomes).map(String),
         prices = list(item.outcomePrices).map(Number),
-        tokens = list(item.clobTokenIds).map(String);
+        positions = list(item.positionIds ?? undefined),
+        tokens = (
+          positions.length ? positions : list(item.clobTokenIds ?? undefined)
+        ).map(String);
       if (
         names.length < 2 ||
         names.length > 50 ||

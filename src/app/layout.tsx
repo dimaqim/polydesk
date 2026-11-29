@@ -7,6 +7,7 @@ import "@radix-ui/colors/violet-dark.css";
 import "./globals.css";
 import "./redesign.css";
 import "./trade.css";
+import "./wallets.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
 const montserrat = localFont({

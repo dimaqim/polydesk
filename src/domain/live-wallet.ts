@@ -1,22 +1,35 @@
 "use client";
-import { createWalletClient, custom, erc20Abi } from "viem";
+import { createWalletClient, custom } from "viem";
 import { polygon } from "viem/chains";
-import { POLYMARKET_COLLATERAL } from "./contracts";
 import {
   createSecureClient,
   OrderSide,
   OrderType,
-  type SecureClient,
+  relayerApiKey,
+  WalletType,
+  SessionKeyKnownScope,
 } from "@polymarket/client";
-import { signerFrom } from "@polymarket/client/viem";
-import type { FundingRequest, OrderRequest, State, Wallet } from "./types";
+import { signerFrom, privateKey } from "@polymarket/client/viem";
+import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
+import {
+  ownerClients as clients,
+  tradingClients,
+  notifyWalletSessions,
+  walletSessionEpoch,
+} from "./wallet-sessions";
+export { clearWalletSessions } from "./wallet-sessions";
+import type { OrderRequest, State, Wallet } from "./types";
 import {
   connectInjectedWallet,
   ensurePolygon,
   metamaskProvider,
 } from "./injected-wallet";
-const clients = new Map<string, SecureClient>();
-async function authenticate(wallet?: string, expectedSigner?: string) {
+async function authenticate(
+  wallet?: string,
+  expectedSigner?: string,
+  relayerKey?: string,
+) {
+  const epoch = walletSessionEpoch();
   const injected = await metamaskProvider();
   const walletClient = createWalletClient({
     chain: polygon,
@@ -38,14 +51,115 @@ async function authenticate(wallet?: string, expectedSigner?: string) {
     signer: signerFrom(signerClient),
     // An omitted wallet must not trigger SDK deposit-wallet deployment.
     wallet: wallet ?? account,
+    ...(relayerKey
+      ? { apiKey: relayerApiKey({ key: relayerKey, address: account }) }
+      : {}),
   });
+  if (
+    client.account.walletType === WalletType.EOA ||
+    client.account.signerType !== "OWNER"
+  )
+    throw Error(
+      "Укажите торговый адрес из профиля Polymarket, которым управляет выбранный аккаунт MetaMask.",
+    );
+  if (epoch !== walletSessionEpoch())
+    throw Error("Сессия PolyDesk завершена. Войдите снова.");
   clients.set(client.account.wallet.toLowerCase(), client);
+  notifyWalletSessions();
   return client;
+}
+export async function setupAccount(wallet: Wallet, relayerKey: string) {
+  if (!relayerKey.trim() || relayerKey.length > 300)
+    throw Error("Введите Relayer API Key этого подписанта.");
+  const client = await authenticate(
+    wallet.tradingWalletAddress,
+    wallet.signerAddress,
+    relayerKey.trim(),
+  );
+  const proof = await fetch("/api/wallets/readiness", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "challenge", walletId: wallet.id }),
+  });
+  const challenge = await proof.json();
+  if (!proof.ok) throw Error(challenge.error);
+  const walletClient = createWalletClient({
+    chain: polygon,
+    transport: custom(await metamaskProvider()),
+  });
+  const signature = await walletClient.signMessage({
+    account: wallet.signerAddress as `0x${string}`,
+    message: challenge.message,
+  });
+  const result = await fetch("/api/wallets/readiness", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "verify",
+      walletId: wallet.id,
+      token: challenge.token,
+      signature,
+    }),
+  });
+  const verified = await result.json();
+  if (!result.ok) throw Error(verified.error);
+  return client;
+}
+export async function approveAccount(wallet: Wallet) {
+  await (await ownerClient(wallet)).setupTradingApprovals();
+}
+export async function authorizeTradingSession(wallet: Wallet) {
+  const epoch = walletSessionEpoch();
+  const owner = await ownerClient(wallet);
+  if (owner.account.walletType !== WalletType.DEPOSIT_WALLET)
+    throw Error(
+      "Доступ без переключения MetaMask поддерживается только для Deposit Wallet. Для Safe/Proxy выбирайте подписанта перед каждой операцией.",
+    );
+  const key = generatePrivateKey();
+  const { sessionKey } = await owner.authorizeSessionKey({
+    address: privateKeyToAddress(key),
+    scopes: [SessionKeyKnownScope.CLOB],
+    idempotencyKey: crypto.randomUUID(),
+  });
+  try {
+    const client = await createSecureClient({
+      wallet: wallet.tradingWalletAddress,
+      signer: privateKey(key),
+    });
+    if (epoch !== walletSessionEpoch())
+      throw Error(
+        "Сессия PolyDesk завершена. Отзовите созданное разрешение в Polymarket.",
+      );
+    tradingClients.set(wallet.tradingWalletAddress.toLowerCase(), {
+      client,
+      session: sessionKey,
+    });
+    notifyWalletSessions();
+  } catch {
+    throw Error(
+      `Разрешение создано, но подключение не завершено. Отзовите ключ ${sessionKey.address} в списке разрешений и повторите попытку.`,
+    );
+  }
+}
+export async function listTradingSessions(wallet: Wallet) {
+  return (await ownerClient(wallet)).fetchSessionKeys();
+}
+export async function revokeTradingSession(wallet: Wallet, address: string) {
+  await (
+    await ownerClient(wallet)
+  ).revokeSessionKey({ address, idempotencyKey: crypto.randomUUID() });
+  const key = wallet.tradingWalletAddress.toLowerCase();
+  if (
+    tradingClients.get(key)?.session.address.toLowerCase() ===
+    address.toLowerCase()
+  )
+    tradingClients.delete(key);
+  notifyWalletSessions();
 }
 export async function connectAccount(wallet?: string) {
   return connectInjectedWallet(wallet);
 }
-async function forWallet(wallet: Wallet) {
+async function ownerClient(wallet: Wallet) {
   if (wallet.walletType !== "injected" || !wallet.signerAddress)
     throw Error(
       `Подключите «${wallet.name}» через расширение для подписи операций.`,
@@ -62,15 +176,33 @@ async function forWallet(wallet: Wallet) {
     authenticate(wallet.tradingWalletAddress, wallet.signerAddress)
   );
 }
+async function forWallet(wallet: Wallet) {
+  const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
+  if (session && session.session.validUntil * 1000 > Date.now())
+    return session.client;
+  return ownerClient(wallet);
+}
+async function requireReady(wallet: Wallet) {
+  const response = await fetch(
+    `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
+    { cache: "no-store" },
+  );
+  const ready = await response.json();
+  if (!response.ok || !ready.verified || !ready.deployed || !ready.approved)
+    throw Error(
+      ready.error ??
+        `Завершите настройку и разрешения счёта «${wallet.name}» на странице «Кошельки».`,
+    );
+}
 export async function syncWallet(
   wallet: Wallet,
   authenticated = false,
   orderIds: string[] = [],
   operationId?: string,
 ) {
-  const client = authenticated
-    ? await forWallet(wallet)
-    : clients.get(wallet.tradingWalletAddress.toLowerCase());
+  const client =
+    clients.get(wallet.tradingWalletAddress.toLowerCase()) ??
+    (authenticated ? await forWallet(wallet) : undefined);
   const response = await fetch("/api/wallets/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -93,6 +225,23 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
     throw Error("Откройте действующий рынок Polymarket.");
   if (!request.allocations.length)
     throw Error("Выберите хотя бы один кошелёк.");
+  let geo: { blocked?: boolean };
+  try {
+    const geoResponse = await fetch("https://polymarket.com/api/geoblock", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!geoResponse.ok) throw Error();
+    geo = await geoResponse.json();
+  } catch {
+    throw Error(
+      "Не удалось проверить доступность торговли в вашем регионе. Повторите позже.",
+    );
+  }
+  if (typeof geo.blocked !== "boolean" || geo.blocked)
+    throw Error(
+      "Polymarket ограничивает торговлю для текущего местоположения. Заявки не отправлены.",
+    );
   const results: { walletId: string; orderId?: string; error?: string }[] = [];
   for (const allocation of request.allocations) {
     const wallet = state.wallets.find((w) => w.id === allocation.walletId);
@@ -102,7 +251,12 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
     if (allocation.amount > state.settings.maxOrder)
       throw Error("Сумма превышает лимит одной заявки.");
     try {
+      await requireReady(wallet);
       const client = await forWallet(wallet);
+      if (request.side === "Buy" && (await client.fetchClosedOnlyMode()))
+        throw Error(
+          "Polymarket разрешает этому счёту только закрытие позиций.",
+        );
       const orderType = request.tif === "FOK" ? OrderType.FOK : OrderType.FAK;
       const response =
         request.type === "Limit"
@@ -167,83 +321,26 @@ export async function cancelLiveOrders(state: State, ids: string[]) {
       .map((o) => o.id);
     if (!orderIds.length) continue;
     const client = await forWallet(wallet);
-    await client.cancelOrders({ orderIds });
-    await syncWallet(wallet, true);
-  }
-}
-export async function fundingSource() {
-  const walletClient = createWalletClient({
-    chain: polygon,
-    transport: custom(await metamaskProvider()),
-  });
-  const [address] = await walletClient.requestAddresses();
-  if (!address) throw Error("Не удалось получить адрес отправителя.");
-  const response = await fetch(
-    `/api/wallets/source?address=${encodeURIComponent(address)}`,
-    { cache: "no-store" },
-  );
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error ?? "Не удалось получить баланс.");
-  return { address, balance: result.balance as number };
-}
-export async function transferLive(state: State, request: FundingRequest) {
-  const walletClient = createWalletClient({
-    chain: polygon,
-    transport: custom(await metamaskProvider()),
-  });
-  const [account] = await walletClient.requestAddresses();
-  if (!account) throw Error("Подключите кошелёк отправителя.");
-  if (!request.allocations.length)
-    throw Error("Выберите хотя бы один кошелёк.");
-  for (const allocation of request.allocations) {
-    const wallet = state.wallets.find((w) => w.id === allocation.walletId);
+    let result = await client.cancelOrders({ orderIds });
     if (
-      !wallet ||
-      !Number.isFinite(allocation.amount) ||
-      allocation.amount <= 0
-    )
-      throw Error("Проверьте кошельки и суммы перевода.");
-    let transactionHash: string;
-    if (request.direction === "Deposit") {
-      if (account.toLowerCase() === wallet.tradingWalletAddress.toLowerCase())
-        throw Error("Кошельки отправителя и получателя совпадают.");
-      await walletClient.switchChain({ id: 137 });
-      transactionHash = await walletClient.writeContract({
-        account,
-        address: POLYMARKET_COLLATERAL,
-        abi: erc20Abi,
-        functionName: "transfer",
-        args: [
-          wallet.tradingWalletAddress as `0x${string}`,
-          BigInt(Math.round(allocation.amount * 1e6)),
-        ],
+      Object.keys(result.notCanceled).length &&
+      client.account.walletType === WalletType.DEPOSIT_WALLET
+    ) {
+      // Revoking another signer's order is an owner operation, never delegated implicitly.
+      const owner = await ownerClient(wallet);
+      result = await owner.cancelWalletOrders({
+        orderIds: Object.keys(result.notCanceled),
       });
-    } else {
-      const source = await forWallet(wallet);
-      const handle = await source.transferErc20({
-        amount: BigInt(Math.round(allocation.amount * 1e6)),
-        recipientAddress: account,
-        tokenAddress: POLYMARKET_COLLATERAL,
-      });
-      transactionHash = (await handle.wait()).transactionHash;
     }
-    const response = await fetch("/api/wallets/transfer", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        walletId: wallet.id,
-        transactionHash,
-        direction: request.direction,
-        batchId: request.id,
-      }),
-    });
-    if (!response.ok)
+    await syncWallet(wallet, true);
+    if (Object.keys(result.notCanceled).length)
       throw Error(
-        "Транзакция отправлена. Дождитесь подтверждения и обновите кошелёк перед повторной отправкой.",
+        `Часть заявок «${wallet.name}» не отменена Polymarket. Обновите статус и проверьте их перед повторной отправкой.`,
       );
-    await syncWallet(wallet);
   }
 }
-export function clearWalletSessions() {
-  clients.clear();
+export async function transferLive() {
+  throw Error(
+    "Для пополнения используйте расчёт официального моста на странице «Переводы». Вывод подтверждается на Polymarket.",
+  );
 }

@@ -1,7 +1,6 @@
 import { authenticatedSupabase } from "@/lib/supabase/server";
-import { polygonClient } from "@/lib/polygon";
-import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
-import { erc20Abi, formatUnits } from "viem";
+import { fundingNetwork } from "@/domain/bridge";
+import { createPublicClient, http, erc20Abi, formatUnits } from "viem";
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   if (!(await authenticatedSupabase()))
@@ -16,19 +15,37 @@ export async function GET(request: Request) {
       { status: 400, headers },
     );
   try {
-    const balance = await polygonClient().readContract({
-      address: POLYMARKET_COLLATERAL,
-      abi: erc20Abi,
-      functionName: "balanceOf",
-      args: [address as `0x${string}`],
+    const network = fundingNetwork(
+      Number(new URL(request.url).searchParams.get("chainId") ?? 137),
+    );
+    const client = createPublicClient({
+      chain: network.chain,
+      transport: http(undefined, { timeout: 10000, retryCount: 1 }),
     });
+    const [balance, nativeBalance] = await Promise.all([
+      client.readContract({
+        address: network.token,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [address as `0x${string}`],
+      }),
+      client.getBalance({ address: address as `0x${string}` }),
+    ]);
     return Response.json(
-      { address, balance: Number(formatUnits(balance, 6)) },
+      {
+        address,
+        balance: Number(formatUnits(balance, 6)),
+        nativeBalance: formatUnits(nativeBalance, 18),
+        nativeSymbol: network.chain.nativeCurrency.symbol,
+        chainId: network.chain.id,
+      },
       { headers },
     );
   } catch {
     return Response.json(
-      { error: "Не удалось получить баланс Polygon. Повторите попытку." },
+      {
+        error: "Не удалось получить баланс выбранной сети. Повторите попытку.",
+      },
       { status: 502, headers },
     );
   }
