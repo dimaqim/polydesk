@@ -56,14 +56,23 @@ export async function metamaskProvider(): Promise<InjectedProvider> {
   return discovery;
 }
 
-export function walletError(error: unknown): string {
+export function walletError(
+  error: unknown,
+  service: "MetaMask" | "Polymarket" = "MetaMask",
+): string {
   let current = error;
+  let protocolError: string | undefined;
   for (
     let depth = 0;
     depth < 5 && current && typeof current === "object";
     depth++
   ) {
-    const item = current as { code?: number; cause?: unknown };
+    const item = current as {
+      code?: number;
+      cause?: unknown;
+      name?: string;
+      status?: number;
+    };
     if (item.code === 4001)
       return "Подключение отменено в MetaMask. Вы можете попробовать ещё раз.";
     if (item.code === -32002)
@@ -72,11 +81,53 @@ export function walletError(error: unknown): string {
       return "Разрешите этому сайту доступ к выбранному аккаунту в MetaMask.";
     if (item.code === 4900 || item.code === 4901)
       return "MetaMask отключён от сети. Откройте расширение, проверьте соединение и повторите попытку.";
+    if (
+      item.name === "CancelledSigningError" ||
+      item.name === "UserRejectedRequestError"
+    )
+      return "Подпись отменена в кошельке. Действие не завершено. [PM-SIGN-CANCELLED]";
+    if (item.status === 401 || item.status === 403)
+      protocolError = `Polymarket отклонил доступ (HTTP ${item.status}). Проверьте Relayer API Key и его Signer Address; возможны также ограничения сервиса. [PM-ACCESS-${item.status}]`;
+    else if (item.status === 429 || item.name === "RateLimitError")
+      protocolError =
+        "Polymarket ограничил частоту запросов. Подождите немного и повторно проверьте готовность. [PM-RATE-LIMIT]";
+    else if (
+      typeof item.status === "number" &&
+      item.status >= 400 &&
+      item.status <= 599
+    )
+      protocolError = `Запрос к Polymarket отклонён (HTTP ${item.status}). Операция не подтверждена; проверьте готовность перед повтором. [PM-HTTP-${item.status}]`;
+    else if (
+      !protocolError &&
+      [
+        "TransportError",
+        "HttpRequestError",
+        "RequestAbortedError",
+        "TimeoutError",
+      ].includes(item.name ?? "")
+    )
+      protocolError =
+        "Не получен ответ Polymarket или RPC. Если подпись уже подтверждена, сначала проверьте готовность: операция могла отправиться. [PM-NETWORK]";
+    else if (!protocolError && item.name === "SigningError")
+      protocolError =
+        "Не удалось подписать операцию. Проверьте запрос и выбранного владельца в MetaMask. [PM-SIGN]";
+    else if (!protocolError && item.name === "TransactionFailedError")
+      protocolError =
+        "Polymarket сообщил об ошибке транзакции. Проверьте готовность счёта перед повтором. [PM-TRANSACTION-FAILED]";
+    else if (!protocolError && item.name === "UserInputError")
+      protocolError =
+        "SDK Polymarket отклонил параметры операции. Проверьте торговый счёт, владельца и настройку Relayer. [PM-INPUT]";
+    else if (!protocolError && item.name === "UnexpectedResponseError")
+      protocolError =
+        "Polymarket вернул неожиданный ответ. Операция не подтверждена; проверьте готовность счёта. [PM-RESPONSE]";
     current = item.cause;
   }
+  if (protocolError) return protocolError;
   return error instanceof Error && /[А-Яа-яЁё]/.test(error.message)
     ? error.message
-    : "Не удалось подключить MetaMask. Проверьте расширение и повторите попытку.";
+    : service === "Polymarket"
+      ? "Не удалось завершить операцию Polymarket. Проверьте готовность счёта; доступ MetaMask сам по себе не подтверждает торговые разрешения. [PM-UNKNOWN]"
+      : "Не удалось подключить MetaMask. Проверьте расширение и повторите попытку.";
 }
 export async function chooseWalletAccount() {
   const provider = await metamaskProvider();

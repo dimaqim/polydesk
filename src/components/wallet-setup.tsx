@@ -77,11 +77,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       await run(await import("@/domain/live-wallet"));
       await refresh();
     } catch (e) {
-      setError(
-        e instanceof Error && /[А-Яа-яЁё]/.test(e.message)
-          ? e.message
-          : walletError(e),
-      );
+      setError(`${label.replace(/…$/, "")}: ${walletError(e, "Polymarket")}`);
     } finally {
       setBusy("");
       if (clearKey) setKey("");

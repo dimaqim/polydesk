@@ -66,6 +66,36 @@ describe("MetaMask connection boundary", () => {
     );
     expect(walletError({ code: 4100 })).toContain("Разрешите");
   });
+  it("distinguishes SDK access and transport failures without exposing response secrets", async () => {
+    const { walletError } = await import("../src/domain/injected-wallet");
+    const access = Object.assign(
+      Error("private key-like response content must not be shown"),
+      { name: "RequestRejectedError", status: 403 },
+    );
+    expect(walletError(access, "Polymarket")).toContain("PM-ACCESS-403");
+    expect(walletError(access, "Polymarket")).not.toContain("private key-like");
+    expect(
+      walletError({ name: "TransportError", cause: access }, "Polymarket"),
+    ).toContain("PM-ACCESS-403");
+    expect(walletError({ name: "TransportError" }, "Polymarket")).toContain(
+      "PM-NETWORK",
+    );
+    expect(
+      walletError(
+        { name: "SigningError", cause: { code: 4001 } },
+        "Polymarket",
+      ),
+    ).toContain("отменено");
+    expect(walletError({ name: "TimeoutError" }, "Polymarket")).toContain(
+      "могла отправиться",
+    );
+    expect(
+      walletError({ name: "RequestRejectedError", status: 429 }, "Polymarket"),
+    ).toContain("PM-RATE-LIMIT");
+    expect(walletError(Error("unclassified"), "Polymarket")).toContain(
+      "PM-UNKNOWN",
+    );
+  });
   it("switches to Polygon only for signing, and adds the chain if missing", async () => {
     const { ensurePolygon } = await import("../src/domain/injected-wallet");
     const request = vi
