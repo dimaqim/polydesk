@@ -30,11 +30,15 @@ vi.mock("viem", async (importOriginal) => ({
     getGasPrice: mocks.price,
   }),
 }));
-vi.mock("../src/domain/live-wallet", () => ({ withdrawalOwner: mocks.owner }));
+vi.mock("../src/domain/live-wallet", () => ({
+  withdrawalOwner: mocks.owner,
+  syncWallet: vi.fn().mockResolvedValue(undefined),
+}));
 import {
   sendBridgeDeposit,
   sendBridgeWithdrawal,
   sendDepositBatch,
+  sendWithdrawalBatch,
 } from "../src/domain/bridge-wallet";
 const sender = "0x1111111111111111111111111111111111111111";
 const hash = `0x${"a".repeat(64)}`;
@@ -157,6 +161,49 @@ describe("Real deposit safety", () => {
 });
 
 describe("Distribution and owner withdrawals", () => {
+  it("stops a withdrawal batch at the first missing owner without sending later accounts", async () => {
+    const p: BridgePlan = {
+      ...plan(),
+      direction: "Withdrawal",
+      recipient_address: sender,
+      destination_chain_id: 137,
+    };
+    const later = { ...p, id: crypto.randomUUID(), wallet_id: "later" };
+    mocks.owner.mockRejectedValueOnce(Error("Relayer API Key required"));
+    const wallet = {
+      id: p.wallet_id,
+      tradingWalletAddress: p.trading_address,
+    } as import("../src/domain/types").Wallet;
+    await expect(
+      sendWithdrawalBatch([p, later], [wallet], () => {}),
+    ).rejects.toThrow("0 из 2");
+    expect(mocks.transfer).not.toHaveBeenCalled();
+    expect(mocks.owner).toHaveBeenCalledTimes(1);
+  });
+  it("rejects mixed withdrawal recipients before asking any owner to sign", async () => {
+    const p: BridgePlan = {
+      ...plan(),
+      direction: "Withdrawal",
+      recipient_address: sender,
+      destination_chain_id: 137,
+    };
+    await expect(
+      sendWithdrawalBatch(
+        [
+          p,
+          {
+            ...p,
+            id: crypto.randomUUID(),
+            recipient_address: p.trading_address,
+          },
+        ],
+        [],
+        () => {},
+      ),
+    ).rejects.toThrow("один Main");
+    expect(mocks.owner).not.toHaveBeenCalled();
+    expect(mocks.transfer).not.toHaveBeenCalled();
+  });
   it("distributes exactly without creating or losing decimal base units", () => {
     expect(splitFundingAmount("150", 3)).toEqual(["50", "50", "50"]);
     expect(splitFundingAmount("0.01", 3)).toEqual([

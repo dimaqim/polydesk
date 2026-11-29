@@ -35,6 +35,7 @@ import { Overview } from "./overview";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { CounterScope } from "./counter-text";
+import { OrderQueueRunner } from "./order-queue";
 const DevAnnotations = dynamic(() => import("./dev-annotations"), {
   ssr: false,
 });
@@ -174,6 +175,7 @@ export function Terminal() {
   if (![...nav.map((n) => n.id), "settings"].includes(current)) return null;
   return (
     <div className={`app-shell ${store.compact ? "density-compact" : ""}`}>
+      {store.ready && <OrderQueueRunner workspaceId={store.workspaceId} />}
       <div className="site-background" aria-hidden="true">
         <PageShader
           surface="page"

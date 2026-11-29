@@ -61,6 +61,7 @@ import {
 import { useMobile } from "./use-mobile";
 import { useMarketStream } from "./use-market-stream";
 import { WalletSelector } from "./wallet-selector";
+import { QueueLaunch, OrderQueuePanel } from "./order-queue";
 const MarketComparison = dynamic(() => import("./market-comparison"), {
   ssr: false,
   loading: () => <div className="chart-skeleton" />,
@@ -124,7 +125,9 @@ export function TradeComposer({
   const [amount, setAmount] = useState(String(s.settings.defaultAmount));
   const [allocation, setAllocation] = useState("Per wallet");
   const [custom, setCustom] = useState<Record<string, string>>({});
-  const [limit, setLimit] = useState(String(round(outcome.price - 0.02)));
+  const [limit, setLimit] = useState(
+    String(round(Math.min(0.99, Math.max(0.01, outcome.price - 0.02)))),
+  );
   const pricedOutcome = useRef(outcome.id);
   useEffect(() => {
     if (pricedOutcome.current === outcome.id) return;
@@ -135,6 +138,14 @@ export function TradeComposer({
   const [maxPrice, setMaxPrice] = useState(".99");
   const [slippage, setSlippage] = useState(String(s.settings.slippage));
   const [expires, setExpires] = useState("");
+  const [submissionMode, setSubmissionMode] = useState<
+    "parallel" | "sequential"
+  >("parallel");
+  const sequential =
+    submissionMode === "sequential" &&
+    side === "Buy" &&
+    type === "Limit" &&
+    tif === "GTC";
   const [preview, setPreview] = useState<{
     request: OrderRequest;
     orders: Order[];
@@ -340,6 +351,44 @@ export function TradeComposer({
               />
             </Field>
           )}
+          {side === "Buy" && type === "Limit" && tif === "GTC" && (
+            <>
+              <ChoiceField label="Отправка по кошелькам">
+                <TradeChoices
+                  label="Порядок отправки заявок"
+                  value={submissionMode}
+                  onChange={setSubmissionMode}
+                  options={[
+                    { value: "parallel", label: "Сразу всем" },
+                    { value: "sequential", label: "По очереди" },
+                  ]}
+                />
+              </ChoiceField>
+              {sequential && (
+                <>
+                  <Field label="Рассчитать цену из коэффициента">
+                    <Input
+                      aria-label="Коэффициент лимитной заявки"
+                      type="number"
+                      min="1.01"
+                      step="0.01"
+                      placeholder="Например, 1.8"
+                      onChange={(event) => {
+                        const odds = Number(event.target.value);
+                        if (Number.isFinite(odds) && odds > 1)
+                          setLimit((1 / odds).toFixed(8));
+                      }}
+                    />
+                  </Field>
+                  <p className="muted">
+                    Следующий кошелёк отправляет заявку после полного исполнения
+                    предыдущего. Порядок — как в списке выбранных счетов ниже.
+                    Допустимую цену подтвердите в расчёте.
+                  </p>
+                </>
+              )}
+            </>
+          )}
           {tif === "GTD" && (
             <Field label={ru("Expiration · local time")}>
               <Input
@@ -502,28 +551,44 @@ export function TradeComposer({
             </div>
           )}
           <ErrorMessage>{ru(error)}</ErrorMessage>
-          <Button
-            variant={side === "Buy" ? "buy" : "danger"}
-            className="full"
-            disabled={
-              market.status === "Closed" ||
-              market.acceptingOrders === false ||
-              !ids.length ||
-              !Number.isFinite(budget) ||
-              budget <= 0 ||
-              (allocation === "% available" && amountNum > 100)
-            }
-            onClick={review}
-          >
-            {market.status === "Closed"
-              ? "Рынок закрыт"
-              : market.acceptingOrders === false
-                ? "Приём заявок приостановлен"
-                : side === "Buy"
-                  ? "Проверить покупку"
-                  : "Проверить продажу"}
-            <ArrowUpRight size={16} />
-          </Button>
+          {sequential ? (
+            <QueueLaunch
+              marketId={marketId}
+              outcomeId={selectedOutcome}
+              price={limit}
+              allocations={allocations}
+              unavailable={
+                market.status === "Closed"
+                  ? "Рынок закрыт"
+                  : market.acceptingOrders === false
+                    ? "Приём заявок приостановлен"
+                    : undefined
+              }
+            />
+          ) : (
+            <Button
+              variant={side === "Buy" ? "buy" : "danger"}
+              className="full"
+              disabled={
+                market.status === "Closed" ||
+                market.acceptingOrders === false ||
+                !ids.length ||
+                !Number.isFinite(budget) ||
+                budget <= 0 ||
+                (allocation === "% available" && amountNum > 100)
+              }
+              onClick={review}
+            >
+              {market.status === "Closed"
+                ? "Рынок закрыт"
+                : market.acceptingOrders === false
+                  ? "Приём заявок приостановлен"
+                  : side === "Buy"
+                    ? "Проверить покупку"
+                    : "Проверить продажу"}
+              <ArrowUpRight size={16} />
+            </Button>
+          )}
         </div>
       </Panel>
       <Modal
@@ -983,6 +1048,7 @@ function LoadedTradeWorkspace() {
         </Button>
       </div>
       <ErrorMessage>{ru(error)}</ErrorMessage>
+      <OrderQueuePanel />
       <CounterText>
         {visibleMarkets.length ? (
           <div
@@ -1125,7 +1191,9 @@ function LoadedTradeWorkspace() {
                           : !hasTokens
                             ? "Подключение потока котировок…"
                             : feed.status === "live"
-                              ? "Прямой поток Polymarket"
+                              ? feed.transport === "snapshot"
+                                ? "Резервный канал · стакан ≈ 1 с"
+                                : "Прямой поток Polymarket"
                               : feed.status === "offline"
                                 ? "Нет подключения к интернету"
                                 : feed.status === "reconnecting"
@@ -1160,7 +1228,9 @@ function LoadedTradeWorkspace() {
                           ? "Рынок завершён или закрыт. Новые заявки недоступны."
                           : quoteError ||
                             (feed.status === "live"
-                              ? "Котировки и стакан обновляются при каждом изменении рынка."
+                              ? feed.transport === "snapshot"
+                                ? "WebSocket недоступен. Получаем свежие снимки стакана без изменения вашей заявки."
+                                : "Котировки и стакан обновляются при каждом изменении рынка."
                               : "Показаны последние полученные данные. Подключение восстановится автоматически.")}
                       </small>
                     </div>

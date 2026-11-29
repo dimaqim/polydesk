@@ -1,4 +1,4 @@
-/* Hallmark audit: PolyDesk app; pinned Manrope and reference palette; custom working terminal. */
+/* PolyDesk: Montserrat, shared graphite/lilac surfaces and semantic controls. */
 /* Critique: preserve task density, chart-led hierarchy and tokenized surfaces. */
 :root {
   --avatar-border: #7e6c9755;
@@ -4003,3 +4003,31 @@ select.input {
     padding-bottom: 160px;
   }
 }
+
+/* Queue shares the trade panels and uses static, readable execution figures. */
+.order-queue-panel { margin-bottom: var(--space-4); }
+.queue-body, .queue-review { display: grid; gap: var(--space-4); padding: var(--space-5); min-width: 0; }
+.queue-review { padding: 0; }
+.queue-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
+.queue-heading > div { display: grid; gap: var(--space-2); min-width: 0; }
+.queue-heading span, .queue-steps span:not(.queue-index), .queue-steps code { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.queue-heading strong { overflow-wrap: anywhere; }
+.queue-steps { display: grid; gap: var(--space-2); padding: 0; margin: 0; list-style: none; max-height: 380px; overflow-y: auto; }
+.queue-steps li { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.queue-steps li[data-active="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.queue-steps li > div { display: grid; gap: 3px; min-width: 0; }
+.queue-steps strong { font-size: 14px; line-height: 1.5; }
+.queue-index { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--elevated); font-variant-numeric: tabular-nums; }
+.queue-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.queue-recovery { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--space-3); align-items: end; }
+.queue-body .muted, .queue-review .muted { margin: 0; line-height: 1.6; }
+@media(max-width:600px) {
+ .queue-body { padding: var(--space-4); }
+ .queue-steps li { grid-template-columns: 28px minmax(0,1fr); }
+ .queue-amount { grid-column: 2; text-align: left; }
+ .queue-recovery { grid-template-columns: minmax(0,1fr); }
+ .queue-actions .button { flex: 1 1 160px; }
+}
+.queue-progress-details summary { cursor: pointer; padding: var(--space-2) 0; color: var(--accent); font-size: 14px; line-height: 1.6; }
+.queue-progress-details[open] .queue-steps { margin-top: var(--space-3); }

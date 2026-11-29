@@ -1,6 +1,6 @@
 import { authenticatedSupabase } from "@/lib/supabase/server";
 import { Agent, WebSocket } from "undici";
-import { addressLookup } from "@/domain/public-http";
+import { addressLookup, publicJson } from "@/domain/public-http";
 import type { Market } from "@/domain/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +34,8 @@ export async function GET(request: Request) {
     start(controller) {
       let closed = false;
       let lastReceived = Date.now();
+      let socketLive = false,
+        snapshotBusy = false;
       const socket = new WebSocket(
         "wss://ws-subscriptions-clob.polymarket.com/ws/market",
         { dispatcher },
@@ -47,7 +49,36 @@ export async function GET(request: Request) {
         controller.enqueue(encoder.encode(message));
       };
       const deadline = setTimeout(() => stop(), 55000);
-      const handshake = setTimeout(() => stop(), 8000);
+      const handshake = setTimeout(() => {
+        if (!socketLive) socket.close();
+      }, 8000);
+      async function snapshot() {
+        if (closed || socketLive || snapshotBusy) return;
+        snapshotBusy = true;
+        try {
+          const books = await Promise.all(
+            tokens.map((token) =>
+              publicJson(
+                `https://clob.polymarket.com/book?token_id=${encodeURIComponent(token)}`,
+              ),
+            ),
+          );
+          if (closed || socketLive) return;
+          // Preserve real exchange timestamps and full snapshots. Never synthesize quotes.
+          const frames = books.map((book) => ({
+            ...(book as Record<string, unknown>),
+            event_type: "book",
+          }));
+          lastReceived = Date.now();
+          send('event: transport\ndata: "snapshot"\n\n');
+          send(`data: ${JSON.stringify(JSON.stringify(frames))}\n\n`);
+        } catch {
+          /* Keep the last good book; the browser exposes stale/reconnecting status. */
+        } finally {
+          snapshotBusy = false;
+        }
+      }
+      const snapshots = setInterval(() => void snapshot(), 1000);
       const heartbeat = setInterval(() => {
         if (Date.now() - lastReceived > 30000) {
           stop();
@@ -62,6 +93,7 @@ export async function GET(request: Request) {
         clearTimeout(deadline);
         clearTimeout(handshake);
         clearInterval(heartbeat);
+        clearInterval(snapshots);
         request.signal.removeEventListener("abort", stop);
         socket.onclose = null;
         socket.onerror = null;
@@ -91,11 +123,18 @@ export async function GET(request: Request) {
           stop();
           return;
         }
+        socketLive = true;
+        send('event: transport\ndata: "websocket"\n\n');
         // Encode the original frame as JSON, preserving exact book deltas.
         send(`data: ${JSON.stringify(event.data)}\n\n`);
       };
-      socket.onerror = socket.onclose = () => stop();
+      socket.onerror = socket.onclose = () => {
+        if (closed) return;
+        socketLive = false;
+        void snapshot();
+      };
       send(": connected\n\n");
+      void snapshot();
       if (request.signal.aborted) stop();
     },
     cancel() {

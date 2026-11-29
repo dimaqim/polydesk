@@ -42,6 +42,23 @@ try {
  assert.equal((await b.from('bridge_transfers').select('*')).data.length,0);
  assert.ok((await a.from('bridge_transfers').update({status:'Completed'}).eq('id',bridge.id)).error);
  assert.ok((await anon.from('bridge_transfers').select('*')).error);
- console.log('PASS: Auth login, empty account, database read/write, account isolation, denied financial writes, optimistic concurrency, anonymous RPC/table denial, protected ownership proofs and bridge journals.');
+ // Disposable public queue metadata: no order is sent and no balance/fill is invented.
+ const queueId=crypto.randomUUID(),steps=[{walletId,status:'Ready'}];
+ const queue={id:queueId,workspace_id:first.data.id,plan:{testOnly:true},steps,status:'Running'};
+ assert.ok((await a.from('trade_queues').insert(queue)).error);
+ assert.ifError((await admin.from('trade_queues').insert(queue)).error);
+ assert.equal((await a.from('trade_queues').select('id')).data.length,1);
+ assert.equal((await b.from('trade_queues').select('id')).data.length,0);
+ assert.ok((await anon.from('trade_queues').select('id')).error);
+ assert.ok((await a.from('trade_queues').update({status:'Completed'}).eq('id',queueId)).error);
+ const change={p_id:queueId,p_revision:0,p_status:'Running',p_cursor:0,p_steps:[{walletId,status:'Submitting'}]};
+ assert.ok((await a.rpc('update_trade_queue',change)).error);
+ const claims=await Promise.all([admin.rpc('update_trade_queue',change),admin.rpc('update_trade_queue',change)]);
+ claims.forEach(r=>assert.ifError(r.error));
+ assert.equal(claims.filter(r=>r.data?.id).length,1,'Only one concurrent claim may succeed');
+ const audit=await a.from('trade_queue_events').select('revision').eq('queue_id',queueId).order('revision');assert.ifError(audit.error);assert.deepEqual(audit.data.map(r=>r.revision),[0,1]);
+ assert.equal((await b.from('trade_queue_events').select('id')).data.length,0);
+ assert.ok((await a.from('trade_queue_events').insert({queue_id:queueId})).error);
+ console.log('PASS: Auth, empty state, reads/writes, account isolation, denied financial writes, optimistic concurrency, protected ownership/bridge journals, private queue plans/audit and atomic single-winner claims.');
 } catch(error) { console.error('Cloud verification failed:',error.code??error.name,error.message?.replace(/sb_[A-Za-z0-9_-]+/g,'[REDACTED]'));process.exitCode=1; }
 finally { for(const id of ids){ const {error}=await admin.auth.admin.deleteUser(id);if(error){console.error('Temporary account cleanup failed');process.exitCode=1;} } console.log('Temporary verification accounts and workspace rows removed.'); }

@@ -10,6 +10,7 @@ type FeedState = {
   marketId: string;
   status: "connecting" | "live" | "reconnecting" | "offline";
   updated?: number;
+  transport?: "websocket" | "snapshot";
 };
 export function useMarketStream(market: Market, suspended: boolean) {
   const tokenKey = JSON.stringify(
@@ -35,6 +36,7 @@ export function useMarketStream(market: Market, suspended: boolean) {
       timeout: ReturnType<typeof setTimeout> | undefined;
     let lastReceived = Date.now(),
       synced = false;
+    let transport: FeedState["transport"] = "websocket";
     const pending = new Map<string, QuoteUpdate>();
     let book = new MarketStreamBook(new Set(tokens));
     const status = (value: FeedState["status"]) =>
@@ -80,6 +82,7 @@ export function useMarketStream(market: Market, suspended: boolean) {
               marketId: market.id,
               status: synced ? "live" : "connecting",
               updated: Date.now(),
+              transport,
             });
           }, 40);
       } catch {
@@ -110,6 +113,16 @@ export function useMarketStream(market: Market, suspended: boolean) {
           `/api/market-stream?marketId=${encodeURIComponent(market.id)}`,
         );
         relay = source;
+        source.addEventListener("transport", (event) => {
+          if (stopped || source !== relay) return;
+          try {
+            const value = JSON.parse((event as MessageEvent).data);
+            if (value === "websocket" || value === "snapshot")
+              transport = value;
+          } catch {
+            /* Unknown control frame. */
+          }
+        });
         lastReceived = Date.now();
         timeout = setTimeout(() => {
           source.close();

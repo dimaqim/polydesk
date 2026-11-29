@@ -91,6 +91,55 @@ export async function POST(request: Request) {
       .discriminatedUnion("action", [prepare, submit])
       .parse(await request.json());
     const admin = adminSupabase();
+    async function requireWithdrawable(
+      walletId: string,
+      walletAddress: string,
+      amount: bigint,
+    ) {
+      const [cash, orders, queues] = await Promise.all([
+        polygonClient().readContract({
+          address: POLYMARKET_COLLATERAL,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [walletAddress as Address],
+        }),
+        auth!.client.from("orders").select("payload").eq("wallet_id", walletId),
+        auth!.client
+          .from("trade_queues")
+          .select("steps")
+          .not("status", "in", "(Stopped,Completed)"),
+      ]);
+      if (orders.error || queues.error)
+        throw Error("Не удалось проверить активные заявки и очередь.");
+      if (
+        queues.data.some((q) =>
+          (q.steps as { walletId: string }[]).some(
+            (s) => s.walletId === walletId,
+          ),
+        )
+      )
+        throw Error(
+          "Сначала остановите очередь заявок этого счёта и дождитесь отмены текущей заявки.",
+        );
+      const reserved = orders.data.reduce(
+        (n, row) =>
+          n +
+          (row.payload.active && row.payload.side === "Buy"
+            ? BigInt(
+                Math.ceil(
+                  Number(row.payload.remaining) *
+                    Number(row.payload.price) *
+                    1e6,
+                ),
+              )
+            : 0n),
+        0n,
+      );
+      if (amount + reserved > cash)
+        throw Error(
+          "Недостаточно свободного pUSD. Средства активных заявок зарезервированы; сначала отмените ненужные заявки.",
+        );
+    }
     if (b.action === "prepare") {
       const { data: w } = await auth.client
         .from("wallets")
@@ -144,36 +193,7 @@ export async function POST(request: Request) {
         return Response.json({ plan: old }, { headers });
       }
       const network = await supportedFundingAsset(b.chainId);
-      if (withdraw) {
-        const [cash, orders] = await Promise.all([
-          polygonClient().readContract({
-            address: POLYMARKET_COLLATERAL,
-            abi: erc20Abi,
-            functionName: "balanceOf",
-            args: [w.address as Address],
-          }),
-          auth.client
-            .from("orders")
-            .select("payload")
-            .eq("workspace_id", w.workspace_id)
-            .eq("wallet_id", w.id),
-        ]);
-        if (orders.error)
-          throw Error("Не удалось проверить зарезервированные средства.");
-        const reserved = (orders.data ?? []).reduce((n, row) => {
-          const o = row.payload;
-          return (
-            n +
-            (o.active && o.side === "Buy"
-              ? BigInt(Math.ceil(Number(o.remaining) * Number(o.price) * 1e6))
-              : 0n)
-          );
-        }, 0n);
-        if (amount + reserved > cash)
-          throw Error(
-            "Недостаточно свободного pUSD. Средства активных заявок зарезервированы; сначала отмените ненужные заявки.",
-          );
-      }
+      if (withdraw) await requireWithdrawable(w.id, w.address, amount);
       const fromChain = withdraw ? 137 : b.chainId,
         fromToken = withdraw ? POLYMARKET_COLLATERAL : network.token,
         toChain = withdraw ? b.chainId : 137,
@@ -269,6 +289,11 @@ export async function POST(request: Request) {
       plan = locked.data as BridgePlan;
       if (isWithdrawal(plan)) {
         try {
+          await requireWithdrawable(
+            plan.wallet_id,
+            plan.trading_address,
+            BigInt(plan.amount_base_units),
+          );
           const route = z.object({ address: z.object({ evm: address }) }).parse(
             await bridgeRequest("/withdraw", {
               address: plan.trading_address,

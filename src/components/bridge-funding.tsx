@@ -41,6 +41,7 @@ import {
   sendDepositBatch,
   sendBridgeWithdrawal,
   pendingRelayerIds,
+  sendWithdrawalBatch,
 } from "@/domain/bridge-wallet";
 type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
@@ -50,6 +51,7 @@ export function FundingPage() {
     { chainId: number; minCheckoutUsd: number }[]
   >([]);
   const [source, setSource] = useState<Source | null>(null);
+  const [sourceAccounts, setSourceAccounts] = useState<string[]>([]);
   const [direction, setDirection] = useState("Пополнение");
   const [selected, setSelected] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
@@ -286,6 +288,11 @@ export function FundingPage() {
                 ))}
               </Select>
             </Field>
+            <p className="muted">
+              {withdrawal
+                ? "Main получит USDC в выбранной сети. Проверьте сеть и адрес получателя в расчёте."
+                : `Пополните выбранный адрес Main обычным USDC в сети ${network.chain.name} и оставьте ${network.chain.nativeCurrency.symbol} на комиссию. USDC.e — другой токен; эта форма его не отправляет.`}
+            </p>
             <Button
               variant="primary"
               disabled={!!busy}
@@ -294,8 +301,11 @@ export function FundingPage() {
                   if (source)
                     setSource(await readFundingSource(source.address, chain));
                   else {
-                    await chooseWalletAccount();
-                    setSource(await connectFundingSource(chain));
+                    const chosen = await chooseWalletAccount();
+                    setSourceAccounts(
+                      await chosen.provider.request({ method: "eth_accounts" }),
+                    );
+                    setSource(await readFundingSource(chosen.account, chain));
                   }
                   setPlans([]);
                 })
@@ -304,6 +314,46 @@ export function FundingPage() {
               <WalletIcon size={17} />
               {source ? "Обновить Main" : "Подключить Main в MetaMask"}
             </Button>
+            {source && sourceAccounts.length > 1 && (
+              <Field label="Адрес Main в MetaMask">
+                <Select
+                  aria-label="Адрес Main в MetaMask"
+                  value={source.address}
+                  disabled={!!busy}
+                  onChange={(event) =>
+                    void run("Проверяем выбранный Main…", async () => {
+                      setSource(
+                        await readFundingSource(event.target.value, chain),
+                      );
+                      setPlans([]);
+                    })
+                  }
+                >
+                  {sourceAccounts.map((address) => (
+                    <option key={address} value={address}>
+                      {address}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {source && (
+              <Button
+                disabled={!!busy}
+                onClick={() =>
+                  void run("Выберите Main в MetaMask…", async () => {
+                    const chosen = await chooseWalletAccount();
+                    setSourceAccounts(
+                      await chosen.provider.request({ method: "eth_accounts" }),
+                    );
+                    setSource(await readFundingSource(chosen.account, chain));
+                    setPlans([]);
+                  })
+                }
+              >
+                Выбрать другой Main
+              </Button>
+            )}
             {source && (
               <>
                 <DetailRow label="Адрес Main">
@@ -512,31 +562,39 @@ export function FundingPage() {
                 ? "Вывод каждого счёта подтверждается его владельцем в MetaMask и отправляется через Relayer. Сумма получения USDC и сроки указаны в расчёте."
                 : `Переводы можно отправить одной кнопкой; MetaMask подтвердит каждую транзакцию. Комиссия сети оплачивается в ${network.chain.nativeCurrency.symbol}. Зачисление зависит от работы моста.`}
             </p>
-            {!withdrawal &&
-              plans.filter((p) => p.status === "Prepared").length > 1 && (
-                <Button
-                  variant="primary"
-                  disabled={!!busy}
-                  onClick={() =>
-                    run("Подтверждайте переводы Main в MetaMask…", async () => {
+            {plans.filter((p) => p.status === "Prepared").length > 1 && (
+              <Button
+                variant="primary"
+                disabled={!!busy}
+                onClick={() =>
+                  run(
+                    withdrawal
+                      ? "Подтверждайте вывод владельцами счетов…"
+                      : "Подтверждайте переводы Main в MetaMask…",
+                    async () => {
                       try {
-                        const count = await sendDepositBatch(plans, (p) =>
+                        const onSent = (p: BridgePlan) =>
                           setPlans((old) =>
                             old.map((i) => (i.id === p.id ? p : i)),
-                          ),
-                        );
+                          );
+                        const count = withdrawal
+                          ? await sendWithdrawalBatch(plans, wallets, onSent)
+                          : await sendDepositBatch(plans, onSent);
                         setNotice(
                           `Отправлено переводов: ${count}. Зачисления подтверждаются отдельно.`,
                         );
                       } finally {
                         await load();
                       }
-                    })
-                  }
-                >
-                  Отправить все подготовленные переводы
-                </Button>
-              )}
+                    },
+                  )
+                }
+              >
+                {withdrawal
+                  ? "Вывести со всех выбранных счетов"
+                  : "Отправить все подготовленные переводы"}
+              </Button>
+            )}
             {plans.length ? (
               plans.map((p) => (
                 <div className="bridge-plan" key={p.id}>

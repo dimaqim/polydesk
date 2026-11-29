@@ -92,6 +92,8 @@ test("private routes require a real verified session", async ({
     "/api/bridge",
     "/api/bridge/assets",
     "/api/wallets/readiness?walletId=missing",
+    "/api/trade-queues",
+    "/api/wallets/discover?owner=0x1111111111111111111111111111111111111111",
   ])
     expect((await request.get(route)).status()).toBe(401);
   const response = await request.get("/api/workspace");

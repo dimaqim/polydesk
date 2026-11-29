@@ -65,7 +65,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       if (e.name !== "AbortError") setError(e.message);
     });
     return () => controller.abort();
-  }, [wallet.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wallet.id, wallet.signerAddress, wallet.tradingWalletAddress]); // eslint-disable-line react-hooks/exhaustive-deps
   async function action(
     label: string,
     run: (api: typeof import("@/domain/live-wallet")) => Promise<unknown>,
@@ -298,6 +298,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
           open
           onClose={() => setAdd(false)}
           initialName={wallet.name}
+          initialAddress={wallet.tradingWalletAddress}
         />
       )}
     </section>

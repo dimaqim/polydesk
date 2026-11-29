@@ -327,8 +327,10 @@ export async function sendBridgeWithdrawal(plan: BridgePlan, wallet: Wallet) {
   sending.add(plan.id);
   try {
     // CLOB session keys cannot enter this path. An owner client with a Relayer key is required.
-    const { withdrawalOwner } = await import("./live-wallet");
+    const { withdrawalOwner, syncWallet } = await import("./live-wallet");
     const owner = await withdrawalOwner(wallet);
+    // Fetch external/open venue orders before the server rechecks free collateral.
+    await syncWallet(wallet, true);
     const { plan: authorized } = await bridgeAction({
       action: "authorize",
       id: plan.id,
@@ -376,4 +378,45 @@ export async function sendBridgeWithdrawal(plan: BridgePlan, wallet: Wallet) {
   } finally {
     sending.delete(plan.id);
   }
+}
+
+export async function sendWithdrawalBatch(
+  plans: BridgePlan[],
+  wallets: Wallet[],
+  onSent: (plan: BridgePlan) => void,
+) {
+  const pending = plans.filter(
+    (p) =>
+      p.direction === "Withdrawal" &&
+      p.status === "Prepared" &&
+      !p.transaction_hash &&
+      !pendingBridgeHashes()[p.id] &&
+      !pendingRelayerIds()[p.id],
+  );
+  if (!pending.length) throw Error("Нет подготовленных выводов для отправки.");
+  const first = pending[0];
+  if (
+    pending.some(
+      (p) =>
+        p.recipient_address?.toLowerCase() !==
+          first.recipient_address?.toLowerCase() ||
+        p.destination_chain_id !== first.destination_chain_id,
+    )
+  )
+    throw Error("Для общего вывода выберите один Main и одну сеть получения.");
+  let sent = 0;
+  for (const plan of pending) {
+    try {
+      const wallet = wallets.find((w) => w.id === plan.wallet_id);
+      if (!wallet) throw Error("Торговый счёт не найден.");
+      const result = await sendBridgeWithdrawal(plan, wallet);
+      onSent(result.plan);
+      sent++;
+    } catch (e) {
+      throw Error(
+        `Вывод остановлен после ${sent} из ${pending.length} счетов. ${walletError(e)} Проверьте журнал перед повторной отправкой.`,
+      );
+    }
+  }
+  return sent;
 }
