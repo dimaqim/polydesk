@@ -290,7 +290,7 @@ describe("Polymarket URL and public data boundary", () => {
 
 describe("Protocol V2 assets", () => {
   it("uses position IDs when supplied by Gamma", async () => {
-    const raw = { ...market(), positionIds: '["789","987"]' };
+    const raw = { ...market(), version: "v2", positionIds: '["789","987"]' };
     mockPublicData(event([raw]));
     const result = await loadPublicEvent(
       "https://polymarket.com/event/btc-updown-5m-1795883400",
@@ -308,6 +308,19 @@ describe("Protocol V2 assets", () => {
       "https://polymarket.com/event/btc-updown-5m-1795883400",
       false,
     );
+    expect(result.markets[0].outcomes.map((o) => o.tokenId)).toEqual([
+      "123",
+      "456",
+    ]);
+  });
+  it("uses CTF clobTokenIds for v1 even when positionIds are also populated", async () => {
+    const raw = { ...market(), version: "v1", positionIds: '["789","987"]' };
+    mockPublicData(event([raw]));
+    const result = await loadPublicEvent(
+      "https://polymarket.com/event/btc-updown-5m-1795883400",
+      false,
+    );
+    expect(result.markets[0].version).toBe("v1");
     expect(result.markets[0].outcomes.map((o) => o.tokenId)).toEqual([
       "123",
       "456",

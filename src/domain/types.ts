@@ -40,6 +40,7 @@ export interface Outcome {
   history: { time: number; value: number }[];
 }
 export interface Market {
+  version?: "v1" | "v2";
   source?: "polymarket";
   eventSlug?: string;
   eventTitle?: string;

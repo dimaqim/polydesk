@@ -75,6 +75,12 @@ describe("Frozen sequential limits", () => {
     expect(queueLimit("0.557", 0.0025)).toBe("0.555");
     expect(queueSize("0.3", "0.1", 1)).toEqual({ size: "3", spend: "0.3" });
   });
+  it("fits a 4 pUSD limit budget at 79 cents into the venue's two-decimal share precision", () => {
+    expect(queueSize("4", "0.79", 5)).toEqual({
+      size: "5.06",
+      spend: "3.9974",
+    });
+  });
   it("rejects invalid, untradeable and below-minimum plans", () => {
     for (const price of ["0", "1", ".009", "NaN", "-0.5"])
       expect(() => queueLimit(price, 0.01)).toThrow();

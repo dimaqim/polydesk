@@ -4,6 +4,7 @@ import { polygon } from "viem/chains";
 import { polymarketEnvironment } from "./polymarket-environment";
 import {
   createSecureClient,
+  createPublicClient,
   OrderSide,
   OrderType,
   relayerApiKey,
@@ -12,6 +13,7 @@ import {
 } from "@polymarket/client";
 import { signerFrom, privateKey } from "@polymarket/client/viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
+import { queueLimit, queueSize } from "./order-queue";
 import {
   ownerClients as clients,
   tradingClients,
@@ -20,7 +22,7 @@ import {
   relayerOwners,
 } from "./wallet-sessions";
 export { clearWalletSessions } from "./wallet-sessions";
-import type { OrderRequest, State, Wallet } from "./types";
+import type { Market, OrderRequest, State, Wallet } from "./types";
 import {
   connectInjectedWallet,
   ensurePolygon,
@@ -254,10 +256,30 @@ export async function syncWallet(
   if (!response.ok) throw Error(result.error ?? "Не удалось обновить кошелёк.");
 }
 export async function placeLiveOrders(state: State, request: OrderRequest) {
-  const market = state.markets.find((m) => m.id === request.marketId);
+  const saved = state.markets.find((m) => m.id === request.marketId);
+  if (!saved || saved.source !== "polymarket")
+    throw Error("Откройте рынок Polymarket.");
+  const fresh = await fetch(
+    `/api/markets?details=0&url=${encodeURIComponent(`https://polymarket.com/event/${saved.eventSlug ?? saved.slug}/${saved.slug}`)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(25000) },
+  );
+  const catalog = await fresh.json();
+  if (!fresh.ok)
+    throw Error(catalog.error ?? "Не удалось проверить рынок перед заявкой.");
+  const market = (catalog.markets as Market[]).find(
+    (m) => m.id === request.marketId,
+  );
   const outcome = market?.outcomes.find((o) => o.id === request.outcomeId);
   if (!market || market.source !== "polymarket" || !outcome?.tokenId)
     throw Error("Откройте действующий рынок Polymarket.");
+  if (market.status !== "Open" || market.acceptingOrders === false)
+    throw Error("Polymarket сейчас не принимает заявки на этот рынок.");
+  if (
+    saved.outcomes.find((o) => o.id === outcome.id)?.tokenId !== outcome.tokenId
+  )
+    throw Error(
+      "Торговые идентификаторы рынка обновились. Откройте событие по ссылке заново и проверьте заявку: цена и сумма должны остаться вашими.",
+    );
   if (!request.allocations.length)
     throw Error("Выберите хотя бы один кошелёк.");
   let geo: { blocked?: boolean };
@@ -278,6 +300,20 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
       "Polymarket ограничивает торговлю для текущего местоположения. Заявки не отправлены.",
     );
   const results: { walletId: string; orderId?: string; error?: string }[] = [];
+  const limitBook =
+    request.type === "Limit"
+      ? await createPublicClient({
+          environment: polymarketEnvironment,
+        }).fetchOrderBook({ assetId: outcome.tokenId })
+      : undefined;
+  if (
+    limitBook &&
+    Number(queueLimit(String(request.limitPrice), limitBook.tickSize)) !==
+      request.limitPrice
+  )
+    throw Error(
+      `Цена должна соответствовать шагу рынка ${limitBook.tickSize}. Измените её в форме и проверьте заявку заново.`,
+    );
   for (const allocation of request.allocations) {
     const wallet = state.wallets.find((w) => w.id === allocation.walletId);
     if (!wallet || !wallet.enabled) throw Error("Выберите активный кошелёк.");
@@ -286,6 +322,25 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
     if (allocation.amount > state.settings.maxOrder)
       throw Error("Сумма превышает лимит одной заявки.");
     try {
+      const size =
+        request.type === "Limit"
+          ? request.side === "Buy"
+            ? queueSize(
+                String(allocation.amount),
+                String(request.limitPrice),
+                Number(limitBook!.minOrderSize),
+              ).size
+            : String(allocation.amount)
+          : undefined;
+      if (
+        request.type === "Limit" &&
+        request.side === "Sell" &&
+        (!/^\d+(\.\d{1,2})?$/.test(size!) ||
+          Number(size) < Number(limitBook!.minOrderSize))
+      )
+        throw Error(
+          `Укажите минимум ${limitBook!.minOrderSize} долей с точностью до 2 знаков.`,
+        );
       await requireReady(wallet);
       const client = await forWallet(wallet);
       if (request.side === "Buy" && (await client.fetchClosedOnlyMode()))
@@ -299,10 +354,7 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
               assetId: outcome.tokenId,
               side: request.side === "Buy" ? OrderSide.BUY : OrderSide.SELL,
               price: request.limitPrice,
-              size:
-                request.side === "Buy"
-                  ? allocation.amount / request.limitPrice
-                  : allocation.amount,
+              size: size!,
               ...(request.expires
                 ? { expiration: Math.floor(Date.parse(request.expires) / 1000) }
                 : {}),

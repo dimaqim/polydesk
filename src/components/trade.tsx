@@ -597,9 +597,7 @@ export function TradeComposer({
           if (!busy) setPreview(null);
         }}
         title={ru("Order preview")}
-        description={ru(
-          "Review the simulated result for each wallet before confirming.",
-        )}
+        description="Предварительный расчёт по кошелькам. Заявки ещё не отправлены; результат подтвердит Polymarket после размещения."
         wide
       >
         <CounterText>
@@ -662,7 +660,13 @@ export function TradeComposer({
                             : `${number(o.quantity)} shares`,
                         )}
                       </strong>
-                      <Status status={o.status} />
+                      <Badge
+                        tone={o.status === "Rejected" ? "warning" : "neutral"}
+                      >
+                        {o.status === "Rejected"
+                          ? "Проверьте параметры"
+                          : "Ещё не отправлена"}
+                      </Badge>
                     </div>
                     {ru(o.reason && <p>{ru(o.reason)}</p>)}
                     <p>
@@ -973,7 +977,7 @@ function LoadedTradeWorkspace() {
                   ...next,
                   outcomes: next.outcomes.map((o) => {
                     const old = previous.outcomes.find((p) => p.id === o.id);
-                    return old
+                    return old && old.tokenId === o.tokenId
                       ? {
                           ...o,
                           price:

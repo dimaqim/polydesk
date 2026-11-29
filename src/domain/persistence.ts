@@ -50,6 +50,7 @@ const schema = z.object({
         id,
         slug: text,
         source: z.literal("polymarket").optional(),
+        version: z.enum(["v1", "v2"]).optional(),
         eventSlug: text.optional(),
         eventTitle: text.optional(),
         sportsMarketType: text.optional(),

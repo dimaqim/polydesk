@@ -5,6 +5,7 @@ import { parseMarketUrl } from "./market-url";
 
 const publicMarketSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
+  version: z.enum(["v1", "v2"]).optional(),
   icon: z.string().nullish(),
   image: z.string().nullish(),
   slug: z.string(),
@@ -168,7 +169,9 @@ export async function loadPublicEvent(input: string, details = true) {
         prices = list(item.outcomePrices).map(Number),
         positions = list(item.positionIds ?? undefined),
         tokens = (
-          positions.length ? positions : list(item.clobTokenIds ?? undefined)
+          item.version === "v2"
+            ? positions
+            : list(item.clobTokenIds ?? undefined)
         ).map(String);
       if (
         names.length < 2 ||
@@ -191,6 +194,14 @@ export async function loadPublicEvent(input: string, details = true) {
         event.closed ||
         (isShort && Date.parse(ends) <= Date.now())
       );
+      if (
+        !closed &&
+        (tokens.length !== names.length ||
+          tokens.some((id) => !/^\d+$/.test(id)))
+      )
+        throw Error(
+          "Polymarket не вернул торговые идентификаторы исходов для версии этого рынка. Обновите событие перед заявкой.",
+        );
       let name = item.question;
       const isEsport = /^(?:cs2|lol|dota2|val)-/.test(item.slug);
       if (isEsport) {
@@ -284,6 +295,7 @@ export async function loadPublicEvent(input: string, details = true) {
       );
       return {
         id: `pm-${item.id}`,
+        version: item.version ?? "v1",
         slug: item.slug,
         eventSlug: event.slug,
         eventTitle: event.title,
