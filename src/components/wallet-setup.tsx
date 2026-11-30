@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { sessionSetupStep } from "@/domain/session-setup";
 import {
   Check,
   ExternalLink,
@@ -47,9 +48,31 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
   const [key, setKey] = useState("");
   const [sessions, setSessions] = useState<SessionKey[] | null>(null);
   const [add, setAdd] = useState(false);
+  const keyField = useRef<HTMLDivElement>(null);
+  const sessionHelpId = useId();
   const owner = ownerClients.get(wallet.tradingWalletAddress.toLowerCase());
   const gasless = relayerOwners.has(wallet.tradingWalletAddress.toLowerCase());
   const session = activeTradingSession(wallet.tradingWalletAddress);
+  const sessionStep = sessionSetupStep({
+    loading: !ready,
+    owner: !!owner,
+    relayer: gasless,
+    verified: !!ready?.verified,
+    approved: !!ready?.approved,
+    connected: !!session,
+  });
+  const sessionHelp = {
+    check: "Сначала проверим тип счёта и выданные разрешения.",
+    connect:
+      "Владелец и Relayer API Key не подключены в этой вкладке. После перезагрузки их нужно подключить заново. Кнопка подключения вернёт вас к полю ключа выше.",
+    verify:
+      "Подключение есть. Следующий шаг — подтвердить, что выбранный аккаунт MetaMask управляет этим счётом.",
+    approve:
+      "Владелец подключён. Следующий шаг — выдать контрактам Polymarket торговые разрешения.",
+    authorize:
+      "Всё готово. Разрешите CLOB-сессию один раз, чтобы следующие заявки подписывались без окон MetaMask.",
+    connected: "Торговая сессия уже подключена в этой вкладке.",
+  }[sessionStep];
   async function refresh(signal?: AbortSignal) {
     const r = await fetch(
       `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
@@ -126,18 +149,20 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
         <span>Владелец MetaMask</span>
         <code>{wallet.signerAddress || "Не подключён"}</code>
       </div>
-      <Field label="Relayer API Key владельца">
-        <Input
-          disabled={!!busy || !ready || !!ready.reason}
-          type="password"
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          maxLength={300}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Только для текущей вкладки"
-        />
-      </Field>
+      <div ref={keyField} className="wallet-key-field">
+        <Field label="Relayer API Key владельца">
+          <Input
+            disabled={!!busy || !ready || !!ready.reason}
+            type="password"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            maxLength={300}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Только для текущей вкладки"
+          />
+        </Field>
+      </div>
       {ready?.reason ? (
         <>
           <p className="muted">
@@ -227,22 +252,44 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                 вкладки старое разрешение можно отозвать ниже.
               </p>
               <Button
-                disabled={
-                  !!busy ||
-                  !owner ||
-                  !gasless ||
-                  !ready.verified ||
-                  !ready.approved ||
-                  !!session
-                }
-                onClick={() =>
-                  action("Разрешите сессию в MetaMask…", (api) =>
-                    api.authorizeTradingSession(wallet),
-                  )
-                }
+                disabled={!!busy || !!session}
+                aria-describedby={sessionHelpId}
+                onClick={() => {
+                  if (sessionStep === "connect") {
+                    keyField.current?.scrollIntoView({ block: "center" });
+                    keyField.current
+                      ?.querySelector("input")
+                      ?.focus({ preventScroll: true });
+                  } else if (sessionStep === "check")
+                    void action("Проверяем…", () => refresh());
+                  else if (sessionStep === "verify")
+                    void action("Подтвердите владельца в MetaMask…", (api) =>
+                      api.confirmWalletOwner(wallet),
+                    );
+                  else if (sessionStep === "approve")
+                    void action("Разрешения…", (api) =>
+                      api.approveAccount(wallet),
+                    );
+                  else if (sessionStep === "authorize")
+                    void action("Разрешите сессию в MetaMask…", (api) =>
+                      api.authorizeTradingSession(wallet),
+                    );
+                }}
               >
-                Разрешить торговлю в этой вкладке
+                {
+                  {
+                    check: "Проверить готовность счёта",
+                    connect: "Сначала подключить владельца и API-ключ",
+                    verify: "Подтвердить владельца",
+                    approve: "Выдать торговые разрешения",
+                    authorize: "Разрешить торговлю в этой вкладке",
+                    connected: "Торговая сессия подключена",
+                  }[sessionStep]
+                }
               </Button>
+              <p id={sessionHelpId} className="wallet-session-help">
+                {sessionHelp}
+              </p>
               <Button
                 disabled={!!busy || !owner}
                 onClick={() =>

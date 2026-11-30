@@ -503,21 +503,21 @@ export function Modal({
             >
               <motion.section
                 data-motion
-                className={`dialog ${drawer ? "drawer" : ""} ${wide ? "wide" : ""} ${className}`}
+                className={`dialog ${drawer ? "dialog-details" : ""} ${wide ? "wide" : ""} ${className}`}
                 initial={
                   instant
                     ? false
                     : {
                         opacity: 0,
                         y: reduced ? 0 : mobile ? 12 : 8,
-                        scale: mobile || drawer || reduced ? 1 : 0.97,
+                        scale: reduced ? 1 : 0.97,
                       }
                 }
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{
                   opacity: 0,
                   y: reduced ? 0 : 4,
-                  scale: mobile || drawer || reduced ? 1 : 0.99,
+                  scale: reduced ? 1 : 0.99,
                   transition: {
                     duration: instant ? 0 : 0.18,
                     ease: [0.22, 1, 0.36, 1],
