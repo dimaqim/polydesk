@@ -13,6 +13,7 @@ export function startWalletUpdates(workspaceId: string) {
   const epoch = walletSessionEpoch();
   let stopped = false;
   type Watch = {
+    walletId: string;
     client: SecureClient;
     closed: boolean;
     stream?: Awaited<ReturnType<SecureClient["subscribe"]>>;
@@ -22,6 +23,7 @@ export function startWalletUpdates(workspaceId: string) {
     last: number;
   };
   const watches = new Map<string, Watch>();
+  const readingWallets = new Set<string>();
   let reads = 0;
   const valid = () =>
     !stopped &&
@@ -41,25 +43,27 @@ export function startWalletUpdates(workspaceId: string) {
         watch.timer = undefined;
         const wallet = useWorkspace
           .getState()
-          .data.wallets.find((w) => w.id === id && !w.archived);
+          .data.wallets.find((w) => w.id === watch.walletId && !w.archived);
         if (!valid() || watch.closed || !wallet) return;
-        if (reads >= 2) {
+        if (reads >= 2 || readingWallets.has(watch.walletId)) {
           signal(id, watch);
           return;
         }
         reads++;
+        readingWallets.add(watch.walletId);
         watch.busy = true;
         watch.pending = false;
         watch.last = Date.now();
         try {
           const { syncWallet } = await import("./live-wallet");
           if (!valid() || watch.closed) return;
-          await syncWallet(wallet);
+          await syncWallet(wallet, false, [], undefined, watch.client);
           if (valid() && !watch.closed) await useWorkspace.getState().refresh();
         } catch {
           // Keep confirmed data. Foreground balance reconciliation retries later.
         } finally {
           reads--;
+          readingWallets.delete(watch.walletId);
           watch.busy = false;
           if (watch.pending) signal(id, watch);
         }
@@ -73,26 +77,35 @@ export function startWalletUpdates(workspaceId: string) {
       watches.clear();
       return;
     }
-    const desired = new Map<string, SecureClient>();
+    const desired = new Map<
+      string,
+      { walletId: string; client: SecureClient }
+    >();
     for (const wallet of useWorkspace.getState().data.wallets) {
       if (wallet.archived) continue;
       const address = wallet.tradingWalletAddress.toLowerCase();
       const session = tradingClients.get(address);
-      const client =
-        ownerClients.get(address) ??
-        (session && session.session.validUntil * 1000 > Date.now() + 30000
-          ? session.client
-          : undefined);
-      if (client) desired.set(wallet.id, client);
+      const owner = ownerClients.get(address);
+      if (owner)
+        desired.set(`${wallet.id}:owner`, {
+          walletId: wallet.id,
+          client: owner,
+        });
+      if (session && session.session.validUntil * 1000 > Date.now() + 30000)
+        desired.set(`${wallet.id}:session`, {
+          walletId: wallet.id,
+          client: session.client,
+        });
     }
     for (const [id, watch] of watches)
-      if (desired.get(id) !== watch.client) {
+      if (desired.get(id)?.client !== watch.client) {
         close(watch);
         watches.delete(id);
       }
-    for (const [id, client] of desired) {
+    for (const [id, { client, walletId }] of desired) {
       if (watches.has(id)) continue;
       const watch: Watch = {
+        walletId,
         client,
         closed: false,
         busy: false,
@@ -132,7 +145,12 @@ export function startWalletUpdates(workspaceId: string) {
     )
       reconcile();
   });
-  const retry = setInterval(reconcile, 15000);
+  const retry = setInterval(() => {
+    reconcile();
+    // A connected but silent stream is not proof that no fill occurred.
+    for (const [id, watch] of watches)
+      if (Date.now() - watch.last >= 10000) signal(id, watch);
+  }, 5000);
   reconcile();
   return () => {
     stopped = true;

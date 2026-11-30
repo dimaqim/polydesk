@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   epoch: 0,
   clients: new Map(),
+  sessions: new Map(),
   listeners: new Set<() => void>(),
   stateListeners: new Set<() => void>(),
   sync: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../src/domain/wallet-sessions", () => ({
   ownerClients: mocks.clients,
-  tradingClients: new Map(),
+  tradingClients: mocks.sessions,
   walletSessionEpoch: () => mocks.epoch,
   subscribeWalletSessions: (fn: () => void) => {
     mocks.listeners.add(fn);
@@ -41,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.epoch = 0;
   mocks.clients.clear();
+  mocks.sessions.clear();
   mocks.state.data.wallets[0].archived = false;
   mocks.sync.mockResolvedValue(undefined);
   mocks.refresh.mockResolvedValue(undefined);
@@ -109,4 +111,35 @@ it("never opens a wallet prompt or read without an authenticated in-memory clien
   stop = startWalletUpdates("workspace");
   await vi.advanceTimersByTimeAsync(60000);
   expect(mocks.sync).not.toHaveBeenCalled();
+});
+it("reconciles a silent stream periodically so a missed trade frame cannot leave an order open forever", async () => {
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(mocks.sync.mock.calls.length).toBeGreaterThanOrEqual(2);
+});
+it("subscribes and reads with both the owner and session signers instead of replacing one with the other", async () => {
+  let finish: ((r: IteratorResult<never>) => void) | undefined;
+  const session = {
+    subscribe: vi.fn(async () => ({
+      close: async () => finish?.({ done: true, value: undefined }),
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+      next: () =>
+        new Promise<IteratorResult<never>>((resolve) => {
+          finish = resolve;
+        }),
+    })),
+  };
+  mocks.sessions.set("0xabc", {
+    client: session,
+    session: { validUntil: Date.now() / 1000 + 3600 },
+  });
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(session.subscribe).toHaveBeenCalledTimes(1);
+  expect(mocks.clients.get("0xabc").subscribe).toHaveBeenCalledTimes(1);
+  expect(mocks.sync.mock.calls.map((call) => call[4])).toEqual(
+    expect.arrayContaining([session, mocks.clients.get("0xabc")]),
+  );
 });

@@ -154,10 +154,18 @@ export function Terminal() {
           .getState()
           .refreshBalances()
           .catch(() => {});
-    }, 60000);
+    }, 15000);
     const focus = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") {
+        refresh();
+        if (useWorkspace.getState().syncStatus === "saved")
+          void useWorkspace
+            .getState()
+            .refreshBalances()
+            .catch(() => {});
+      }
     };
+    focus();
     document.addEventListener("visibilitychange", focus);
     const auth = client.auth.onAuthStateChange((event: AuthChangeEvent) => {
       if (event === "SIGNED_OUT") {

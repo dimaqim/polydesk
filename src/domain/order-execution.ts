@@ -41,7 +41,7 @@ export function verifiedOrderAverage(
   let quantity = 0;
   let cost = 0;
   for (const trade of latest.values()) {
-    if (trade.status !== "CONFIRMED") continue;
+    if (trade.status.replace(/^TRADE_STATUS_/, "") !== "CONFIRMED") continue;
     const parts =
       trade.takerOrderId === order.id
         ? [

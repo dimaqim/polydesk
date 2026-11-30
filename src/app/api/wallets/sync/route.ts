@@ -19,6 +19,7 @@ import { erc20Abi, formatUnits } from "viem";
 import { z } from "zod";
 import type { Market, Order, Position } from "@/domain/types";
 import { verifiedOrderAverage } from "@/domain/order-execution";
+import { reconcileSettledOrder } from "@/domain/settled-order";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const input = z.object({
@@ -115,6 +116,7 @@ export async function POST(request: Request) {
         continue;
       const result = await loadPublicEvent(
         `https://polymarket.com/event/${slug}`,
+        false,
       );
       for (const market of result.markets)
         if (!markets.some((m) => m.id === market.id)) markets.push(market);
@@ -143,176 +145,271 @@ export async function POST(request: Request) {
       });
     }
     const orders: Order[] = [];
-    if (body.credentials && body.signer) {
-      const refuse = async () => {
-        throw Error("Сервер не подписывает операции кошелька.");
-      };
-      const signer: Signer = {
-        getAddress: async () =>
-          body.signer as Awaited<ReturnType<Signer["getAddress"]>>,
-        signTypedData: refuse,
-        signMessage: refuse,
-        sendTransaction: refuse,
-      };
-      const secure = await createSecureClient({
-        wallet: wallet.address,
-        signer,
-        credentials: body.credentials as ApiKeyCreds,
-      });
-      if (
-        body.signer.toLowerCase() !==
-        String(wallet.signer_address).toLowerCase()
-      ) {
-        const { data: proof } = await auth.client
-          .from("wallet_connections")
-          .select("signer_address,address")
-          .eq("workspace_id", wallet.workspace_id)
-          .eq("wallet_id", wallet.id)
-          .maybeSingle();
-        const sessions = await secure.fetchSessionKeys();
+    const previous = await admin
+      .from("orders")
+      .select("id,payload")
+      .eq("workspace_id", wallet.workspace_id)
+      .eq("wallet_id", wallet.id);
+    if (previous.error) throw previous.error;
+    let orderWarning: string | undefined;
+    try {
+      if (body.credentials && body.signer) {
+        const refuse = async () => {
+          throw Error("Сервер не подписывает операции кошелька.");
+        };
+        const signer: Signer = {
+          getAddress: async () =>
+            body.signer as Awaited<ReturnType<Signer["getAddress"]>>,
+          signTypedData: refuse,
+          signMessage: refuse,
+          sendTransaction: refuse,
+        };
+        const secure = await createSecureClient({
+          wallet: wallet.address,
+          signer,
+          credentials: body.credentials as ApiKeyCreds,
+        });
         if (
-          !proof ||
-          proof.address.toLowerCase() !== wallet.address.toLowerCase() ||
-          proof.signer_address.toLowerCase() !==
-            String(wallet.signer_address).toLowerCase() ||
-          !sessions.some(
-            (s) =>
-              s.address.toLowerCase() === body.signer!.toLowerCase() &&
-              s.validUntil * 1000 > Date.now() &&
-              (s.scopes.includes("CLOB") || s.scopes.includes("ALL")),
+          body.signer.toLowerCase() !==
+          String(wallet.signer_address).toLowerCase()
+        ) {
+          const { data: proof } = await auth.client
+            .from("wallet_connections")
+            .select("signer_address,address")
+            .eq("workspace_id", wallet.workspace_id)
+            .eq("wallet_id", wallet.id)
+            .maybeSingle();
+          const sessions = await secure.fetchSessionKeys();
+          if (
+            !proof ||
+            proof.address.toLowerCase() !== wallet.address.toLowerCase() ||
+            proof.signer_address.toLowerCase() !==
+              String(wallet.signer_address).toLowerCase() ||
+            !sessions.some(
+              (s) =>
+                s.address.toLowerCase() === body.signer!.toLowerCase() &&
+                s.validUntil * 1000 > Date.now() &&
+                (s.scopes.includes("CLOB") || s.scopes.includes("ALL")),
+            )
+          )
+            return Response.json(
+              { error: "Торговая сессия не разрешена владельцем." },
+              { status: 403, headers },
+            );
+        }
+        const open: { items: (OpenOrder | WalletOpenOrder)[] } = { items: [] };
+        const listing =
+          secure.account.walletType === 3 &&
+          secure.account.signerType === "OWNER"
+            ? secure.listWalletOpenOrders({})
+            : secure.listOpenOrders({});
+        for await (const page of listing) {
+          open.items.push(...page.items);
+          if (open.items.length > 10000)
+            throw Error("Слишком много заявок для одной синхронизации.");
+        }
+        const ordersToRead = new Set([
+          ...body.orderIds,
+          ...(previous.data ?? [])
+            .filter((r) => {
+              const order = r.payload as Order;
+              return order.active || (order.filled > 0 && !order.averagePrice);
+            })
+            .map((r) => r.id),
+        ]);
+        for (const id of ordersToRead) {
+          if (!open.items.some((o) => o.id === id)) {
+            try {
+              const order = await secure.fetchOrder({ orderId: id });
+              open.items.push(order);
+            } catch (error) {
+              const prior = (previous.data ?? []).find((r) => r.id === id)
+                ?.payload as Order | undefined;
+              // Optional historical price backfill must not block current balances or orders.
+              if (body.orderIds.includes(id) || !prior || prior.active)
+                throw error;
+            }
+          }
+        }
+        const tradesByAsset = new Map<string, Promise<ClobTrade[]>>();
+        function readTrades(assetId: string) {
+          let pending = tradesByAsset.get(assetId);
+          if (!pending) {
+            pending = (async () => {
+              const trades: ClobTrade[] = [];
+              for await (const page of secure.listAccountTrades({ assetId })) {
+                trades.push(...page.items);
+                if (trades.length > 10000)
+                  throw Error(
+                    "Слишком много исполнений для одной синхронизации.",
+                  );
+              }
+              return trades;
+            })();
+            tradesByAsset.set(assetId, pending);
+          }
+          return pending;
+        }
+        for (const order of open.items) {
+          const market = markets.find((m) =>
+              m.outcomes.some((o) => o.tokenId === order.assetId),
+            ),
+            outcome = market?.outcomes.find((o) => o.tokenId === order.assetId);
+          if (!market || !outcome) continue;
+          const quantity = Number(order.originalSize),
+            filled = Number(order.sizeMatched);
+          const prior = (previous.data ?? []).find((r) => r.id === order.id)
+            ?.payload as Order | undefined;
+          let averagePrice = prior?.filled === filled ? prior.averagePrice : 0;
+          if (filled > 0 && !averagePrice) {
+            try {
+              averagePrice = verifiedOrderAverage(
+                order,
+                await readTrades(order.assetId),
+              );
+            } catch {
+              // Missing execution details must not prevent verified order/balance updates.
+              averagePrice = 0;
+            }
+          }
+          orders.push({
+            id: order.id,
+            batchId:
+              body.orderIds.includes(order.id) && body.operationId
+                ? body.operationId
+                : ((previous.data ?? []).find((r) => r.id === order.id)?.payload
+                    ?.batchId ?? order.id),
+            walletId: wallet.id,
+            marketId: market.id,
+            outcomeId: outcome.id,
+            side: order.side === "BUY" ? "Buy" : "Sell",
+            type:
+              order.orderType === "GTC" || order.orderType === "GTD"
+                ? "Limit"
+                : "Market",
+            tif: ["GTD", "FAK", "FOK"].includes(order.orderType)
+              ? (order.orderType as "GTD" | "FAK" | "FOK")
+              : "GTC",
+            price: Number(order.price),
+            quantity,
+            filled,
+            remaining: Math.max(0, quantity - filled),
+            status:
+              filled >= quantity && quantity > 0
+                ? "Filled"
+                : /CANCEL/i.test(order.status)
+                  ? "Cancelled"
+                  : /EXPIRE/i.test(order.status)
+                    ? "Expired"
+                    : filled > 0
+                      ? "Partial"
+                      : "Open",
+            active:
+              !/CANCEL|EXPIRE|MATCHED|FILLED/i.test(order.status) &&
+              filled < quantity,
+            feeBps: 0,
+            fee: 0,
+            averagePrice,
+            created: order.createdAt,
+            expires: order.expiresAt,
+            source: "Polymarket",
+            history: [],
+            fills: [],
+          });
+        }
+        // Credentials stay in this request; order status comes from authenticated venue reads.
+      }
+    } catch {
+      // Public holdings are independent of a signer's private order-history availability.
+      orderWarning =
+        "Баланс и позиции обновлены. История заявок этого подписанта временно недоступна; переподключите торговый доступ и повторите обновление.";
+    }
+
+    const stored = (previous.data ?? []).map((row) => row.payload as Order);
+    const pending = stored.filter(
+      (order) => order.active || (order.filled > 0 && !order.averagePrice),
+    );
+    if (pending.length) {
+      try {
+        const assets = new Set(
+          pending.flatMap(
+            (order) =>
+              markets
+                .find(
+                  (market) =>
+                    market.id === order.marketId && market.version !== "v2",
+                )
+                ?.outcomes.filter((outcome) => outcome.id === order.outcomeId)
+                .map((outcome) => outcome.tokenId) ?? [],
+          ),
+        );
+        const recent = await publicClient
+          .listTrades({ user: wallet.address, takerOnly: false, pageSize: 100 })
+          .firstPage();
+        const hashes = [
+          ...new Set(
+            recent.items
+              .filter((trade) => assets.has(trade.assetId))
+              .map((trade) => trade.transactionHash)
+              .filter((hash) => !!hash),
+          ),
+        ].slice(0, 12);
+        const chain = polygonClient();
+        const [head, results] = await Promise.all([
+          chain.getBlockNumber(),
+          Promise.all(
+            hashes.map((hash) =>
+              chain.getTransactionReceipt({ hash }).catch(() => undefined),
+            ),
+          ),
+        ]);
+        const receipts = results.filter(
+          (receipt) => receipt && head >= receipt.blockNumber + 2n,
+        );
+        for (const old of pending) {
+          const current = orders.find((order) => order.id === old.id) ?? old;
+          const market = markets.find(
+            (market) =>
+              market.id === current.marketId && market.version !== "v2",
+          );
+          const asset = market?.outcomes.find(
+            (outcome) => outcome.id === current.outcomeId,
+          )?.tokenId;
+          if (!asset) continue;
+          const recovered = reconcileSettledOrder(
+            { ...current, fills: old.fills ?? [] },
+            wallet.address,
+            asset,
+            receipts
+              .filter((receipt) => receipt !== undefined)
+              .map((receipt) => ({
+                receipt,
+                time: new Date(
+                  recent.items.find(
+                    (trade) =>
+                      trade.transactionHash === receipt.transactionHash,
+                  )!.timestamp,
+                ).toISOString(),
+              })),
+          );
+          if (recovered) {
+            const index = orders.findIndex(
+              (order) => order.id === recovered.id,
+            );
+            if (index < 0) orders.push(recovered);
+            else orders[index] = recovered;
+          }
+        }
+        if (
+          orderWarning &&
+          pending.every((old) =>
+            orders.some((order) => order.id === old.id && !order.active),
           )
         )
-          return Response.json(
-            { error: "Торговая сессия не разрешена владельцем." },
-            { status: 403, headers },
-          );
+          orderWarning = undefined;
+      } catch {
+        /* Missing public receipts never invent a fill or block verified holdings. */
       }
-      const open: {
-        items: (OpenOrder | WalletOpenOrder)[];
-        nextCursor?: string;
-      } = await (
-        secure.account.walletType === 3 && secure.account.signerType === "OWNER"
-          ? secure.listWalletOpenOrders({})
-          : secure.listOpenOrders({})
-      ).firstPage();
-      if (open.nextCursor)
-        throw Error("Требуется постраничная синхронизация заявок.");
-      const previous = await admin
-        .from("orders")
-        .select("id,payload")
-        .eq("workspace_id", wallet.workspace_id)
-        .eq("wallet_id", wallet.id);
-      if (previous.error) throw previous.error;
-      const ordersToRead = new Set([
-        ...body.orderIds,
-        ...(previous.data ?? [])
-          .filter((r) => {
-            const order = r.payload as Order;
-            return order.active || (order.filled > 0 && !order.averagePrice);
-          })
-          .map((r) => r.id),
-      ]);
-      for (const id of ordersToRead) {
-        if (!open.items.some((o) => o.id === id)) {
-          try {
-            const order = await secure.fetchOrder({ orderId: id });
-            open.items.push(order);
-          } catch (error) {
-            const prior = (previous.data ?? []).find((r) => r.id === id)
-              ?.payload as Order | undefined;
-            // Optional historical price backfill must not block current balances or orders.
-            if (body.orderIds.includes(id) || !prior || prior.active)
-              throw error;
-          }
-        }
-      }
-      const tradesByAsset = new Map<string, Promise<ClobTrade[]>>();
-      function readTrades(assetId: string) {
-        let pending = tradesByAsset.get(assetId);
-        if (!pending) {
-          pending = (async () => {
-            const trades: ClobTrade[] = [];
-            for await (const page of secure.listAccountTrades({ assetId })) {
-              trades.push(...page.items);
-              if (trades.length > 10000)
-                throw Error(
-                  "Слишком много исполнений для одной синхронизации.",
-                );
-            }
-            return trades;
-          })();
-          tradesByAsset.set(assetId, pending);
-        }
-        return pending;
-      }
-      for (const order of open.items) {
-        const market = markets.find((m) =>
-            m.outcomes.some((o) => o.tokenId === order.assetId),
-          ),
-          outcome = market?.outcomes.find((o) => o.tokenId === order.assetId);
-        if (!market || !outcome) continue;
-        const quantity = Number(order.originalSize),
-          filled = Number(order.sizeMatched);
-        const prior = (previous.data ?? []).find((r) => r.id === order.id)
-          ?.payload as Order | undefined;
-        let averagePrice = prior?.filled === filled ? prior.averagePrice : 0;
-        if (filled > 0 && !averagePrice) {
-          try {
-            averagePrice = verifiedOrderAverage(
-              order,
-              await readTrades(order.assetId),
-            );
-          } catch {
-            // Missing execution details must not prevent verified order/balance updates.
-            averagePrice = 0;
-          }
-        }
-        orders.push({
-          id: order.id,
-          batchId:
-            body.orderIds.includes(order.id) && body.operationId
-              ? body.operationId
-              : ((previous.data ?? []).find((r) => r.id === order.id)?.payload
-                  ?.batchId ?? order.id),
-          walletId: wallet.id,
-          marketId: market.id,
-          outcomeId: outcome.id,
-          side: order.side === "BUY" ? "Buy" : "Sell",
-          type:
-            order.orderType === "GTC" || order.orderType === "GTD"
-              ? "Limit"
-              : "Market",
-          tif: ["GTD", "FAK", "FOK"].includes(order.orderType)
-            ? (order.orderType as "GTD" | "FAK" | "FOK")
-            : "GTC",
-          price: Number(order.price),
-          quantity,
-          filled,
-          remaining: Math.max(0, quantity - filled),
-          status:
-            filled >= quantity && quantity > 0
-              ? "Filled"
-              : /CANCEL/i.test(order.status)
-                ? "Cancelled"
-                : /EXPIRE/i.test(order.status)
-                  ? "Expired"
-                  : filled > 0
-                    ? "Partial"
-                    : "Open",
-          active:
-            !/CANCEL|EXPIRE|MATCHED|FILLED/i.test(order.status) &&
-            filled < quantity,
-          feeBps: 0,
-          fee: 0,
-          averagePrice,
-          created: order.createdAt,
-          expires: order.expiresAt,
-          source: "Polymarket",
-          history: [],
-          fills: [],
-        });
-      }
-      // Credentials stay in this request; order status comes from authenticated venue reads.
     }
 
     const result = await admin.rpc("apply_wallet_snapshot", {
@@ -328,7 +425,13 @@ export async function POST(request: Request) {
       p_markets: markets,
     });
     if (result.error) throw result.error;
-    return Response.json({ ok: true }, { headers });
+    if (orderWarning)
+      await admin
+        .from("wallets")
+        .update({ sync_error: orderWarning })
+        .eq("workspace_id", wallet.workspace_id)
+        .eq("id", wallet.id);
+    return Response.json({ ok: true, warning: orderWarning }, { headers });
   } catch {
     // No upstream exception/body logging: an SDK error may contain ephemeral API credentials.
     if (walletId) {

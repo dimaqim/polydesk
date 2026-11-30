@@ -5,6 +5,10 @@ const mocks = vi.hoisted(() => ({
   snapshot: vi.fn(),
   trades: vi.fn(),
   order: vi.fn(),
+  positions: vi.fn(),
+  previous: vi.fn(),
+  pages: vi.fn(),
+  warning: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../src/lib/supabase/server", () => ({
@@ -17,15 +21,19 @@ vi.mock("../src/lib/polygon", () => ({
 vi.mock("@polymarket/client", async (original) => ({
   ...(await original<typeof import("@polymarket/client")>()),
   createPublicClient: () => ({
-    listPositions: () => ({
+    listPositions: ({ status }: { status: string }) => ({
       async *[Symbol.asyncIterator]() {
-        yield { items: [] };
+        yield { items: status === "OPEN" ? mocks.positions() : [] };
       },
     }),
   }),
   createSecureClient: async () => ({
     account: { walletType: 3, signerType: "OWNER" },
-    listWalletOpenOrders: () => ({ firstPage: async () => ({ items: [] }) }),
+    listWalletOpenOrders: () => ({
+      async *[Symbol.asyncIterator]() {
+        for (const items of mocks.pages()) yield { items };
+      },
+    }),
     fetchOrder: mocks.order,
     listAccountTrades: () => ({
       async *[Symbol.asyncIterator]() {
@@ -86,7 +94,11 @@ beforeEach(() => {
   });
   mocks.admin.mockReturnValue({
     rpc: mocks.snapshot,
-    from: () => ({
+    from: (table: string) => ({
+      update(value: unknown) {
+        mocks.warning(value);
+        return this;
+      },
       select() {
         return this;
       },
@@ -95,17 +107,17 @@ beforeEach(() => {
       },
       then(resolve: (value: unknown) => void) {
         resolve({
-          data: [
-            {
-              id: orderId,
-              payload: { filled: 36.36, averagePrice: 0, active: false },
-            },
-          ],
+          data: table === "orders" ? mocks.previous() : [],
         });
       },
     }),
   });
   mocks.snapshot.mockResolvedValue({ error: null });
+  mocks.positions.mockReturnValue([]);
+  mocks.pages.mockReturnValue([[]]);
+  mocks.previous.mockReturnValue([
+    { id: orderId, payload: { filled: 36.36, averagePrice: 0, active: false } },
+  ]);
   mocks.order.mockResolvedValue(venueOrder);
   mocks.trades.mockResolvedValue([
     {
@@ -164,4 +176,90 @@ it("keeps balance synchronization available when a historical filled order can n
   const snapshot = mocks.snapshot.mock.calls[0][1];
   expect(snapshot.p_cash).toBe(3.1);
   expect(snapshot.p_orders).toEqual([]);
+});
+it("reconciles a formerly open 6.25-share order and its newly visible position from verified venue data", async () => {
+  mocks.previous.mockReturnValue([
+    { id: orderId, payload: { filled: 0, averagePrice: 0, active: true } },
+  ]);
+  mocks.positions.mockReturnValue([
+    {
+      assetId: "asset",
+      status: "OPEN",
+      currentSize: "6.25",
+      avgPrice: "0.8",
+      currentPrice: "0.825",
+      realizedPnl: "0",
+    },
+  ]);
+  mocks.order.mockResolvedValue({
+    ...venueOrder,
+    originalSize: "6.25",
+    sizeMatched: "6.25",
+    price: "0.8",
+  });
+  mocks.trades.mockResolvedValue([
+    {
+      id: "trade",
+      takerOrderId: orderId,
+      assetId: "asset",
+      side: "BUY",
+      price: "0.8",
+      size: "6.25",
+      status: "TRADE_STATUS_CONFIRMED",
+      updatedAt: "2026-11-30T00:22:00Z",
+      makerOrders: [],
+    },
+  ]);
+  expect((await POST(request())).status).toBe(200);
+  const snapshot = mocks.snapshot.mock.calls[0][1];
+  expect(snapshot.p_positions[0]).toMatchObject({
+    quantity: 6.25,
+    averageEntry: 0.8,
+  });
+  expect(snapshot.p_orders[0]).toMatchObject({
+    filled: 6.25,
+    remaining: 0,
+    status: "Filled",
+    averagePrice: 0.8,
+  });
+});
+it("does not discard a real position or balance when the active order belongs to an unavailable signer", async () => {
+  mocks.previous.mockReturnValue([
+    { id: orderId, payload: { filled: 0, averagePrice: 0, active: true } },
+  ]);
+  mocks.positions.mockReturnValue([
+    {
+      assetId: "asset",
+      status: "OPEN",
+      currentSize: "6.25",
+      avgPrice: "0.8",
+      currentPrice: "0.825",
+      realizedPnl: "0",
+    },
+  ]);
+  mocks.order.mockRejectedValue(
+    Error("Another signer's order is not accessible"),
+  );
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  expect((await response.json()).warning).toContain("История заявок");
+  const snapshot = mocks.snapshot.mock.calls[0][1];
+  expect(snapshot.p_positions[0].quantity).toBe(6.25);
+  expect(snapshot.p_orders).toEqual([]);
+  expect(mocks.warning).toHaveBeenCalledWith({
+    sync_error: expect.stringContaining("История заявок"),
+  });
+});
+it("reads every open-order page instead of rejecting a continuation cursor", async () => {
+  mocks.previous.mockReturnValue([]);
+  mocks.pages.mockReturnValue([
+    [{ ...venueOrder, id: "first", sizeMatched: "0" }],
+    [{ ...venueOrder, id: "second", sizeMatched: "0" }],
+  ]);
+  expect((await POST(request())).status).toBe(200);
+  expect(
+    mocks.snapshot.mock.calls[0][1].p_orders.map(
+      (order: { id: string }) => order.id,
+    ),
+  ).toEqual(["first", "second"]);
 });

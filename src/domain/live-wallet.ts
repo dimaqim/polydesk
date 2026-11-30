@@ -24,6 +24,7 @@ import {
 } from "./wallet-sessions";
 export { clearWalletSessions } from "./wallet-sessions";
 import type { Market, OrderRequest, State, Wallet } from "./types";
+import type { SecureClient } from "@polymarket/client";
 import {
   connectInjectedWallet,
   ensurePolygon,
@@ -232,28 +233,48 @@ export async function syncWallet(
   authenticated = false,
   orderIds: string[] = [],
   operationId?: string,
+  preferredClient?: SecureClient,
 ) {
-  const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
-  const client =
-    clients.get(wallet.tradingWalletAddress.toLowerCase()) ??
-    (session && session.session.validUntil * 1000 > Date.now() + 30000
-      ? session.client
-      : undefined) ??
-    (authenticated ? await forWallet(wallet) : undefined);
-  const response = await fetch("/api/wallets/sync", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      walletId: wallet.id,
-      orderIds,
-      operationId,
-      ...(client
-        ? { credentials: client.credentials, signer: client.account.signer }
-        : {}),
-    }),
-  });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error ?? "Не удалось обновить кошелёк.");
+  const candidates = preferredClient
+    ? [preferredClient]
+    : [
+        ...new Set(
+          [
+            clients.get(wallet.tradingWalletAddress.toLowerCase()),
+            activeTradingSession(wallet.tradingWalletAddress)?.client,
+          ].filter((client): client is SecureClient => !!client),
+        ),
+      ];
+  if (!candidates.length && authenticated)
+    candidates.push(await forWallet(wallet));
+  const readers: (SecureClient | undefined)[] = candidates.length
+    ? candidates
+    : [undefined];
+  let succeeded = false;
+  let failure: unknown;
+  for (const client of readers) {
+    try {
+      const response = await fetch("/api/wallets/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          walletId: wallet.id,
+          orderIds,
+          operationId,
+          ...(client
+            ? { credentials: client.credentials, signer: client.account.signer }
+            : {}),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw Error(result.error ?? "Не удалось обновить кошелёк.");
+      succeeded = true;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  if (!succeeded) throw failure;
 }
 export async function placeLiveOrders(state: State, request: OrderRequest) {
   const saved = state.markets.find((m) => m.id === request.marketId);
@@ -384,7 +405,7 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
       if (!response.ok) throw Error(response.message);
       results.push({ walletId: wallet.id, orderId: response.orderId });
       // Persist a result only after the server independently reads it from the venue.
-      await syncWallet(wallet, true, [response.orderId], request.id);
+      await syncWallet(wallet, true, [response.orderId], request.id, client);
     } catch (error) {
       results.push({
         walletId: wallet.id,

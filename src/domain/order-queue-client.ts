@@ -121,7 +121,8 @@ export function queueSession(step: QueueStep, planId?: string) {
 export function queueAuth(step: QueueStep, posting = false, planId?: string) {
   const client = posting
     ? queueSession(step, planId)
-    : (ownerClients.get(step.address.toLowerCase()) ??
+    : (activeSession(step)?.client ??
+      ownerClients.get(step.address.toLowerCase()) ??
       queueSession(step, planId));
   return { credentials: client.credentials, signer: client.account.signer };
 }

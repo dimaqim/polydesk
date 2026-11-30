@@ -28,6 +28,16 @@ describe("verified order execution prices", () => {
   it("reports price improvement independently of the submitted limit", () => {
     expect(verifiedOrderAverage(order, [trade()])).toBeCloseTo(0.05, 12);
   });
+  it("recognizes the venue's TRADE_STATUS_CONFIRMED spelling without accepting pending matches", () => {
+    expect(
+      verifiedOrderAverage(order, [
+        trade({ status: "TRADE_STATUS_CONFIRMED" }),
+      ]),
+    ).toBeCloseTo(0.05, 12);
+    expect(
+      verifiedOrderAverage(order, [trade({ status: "TRADE_STATUS_MATCHED" })]),
+    ).toBe(0);
+  });
   it("weights several executions by size and never counts another order", () => {
     const result = verifiedOrderAverage({ ...order, sizeMatched: "10" }, [
       trade({ id: "first", size: "4", price: "0.05" }),

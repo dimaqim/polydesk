@@ -188,6 +188,37 @@
 .trade-access > a:hover {
   text-decoration: underline;
 }
+.account-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.account-refresh > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.account-refresh strong {
+  font-weight: 600;
+}
+.account-refresh p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 4px 0 0;
+}
+.account-refresh a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .market-catalog .event-catalog {
   gap: 12px;
   padding: 0 12px 12px;

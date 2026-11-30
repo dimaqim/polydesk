@@ -1,6 +1,7 @@
 "use client";
 import { CounterText } from "./counter-text";
 import { WalletSetup } from "./wallet-setup";
+import { AccountRefresh } from "./account-refresh";
 import {
   getOutcome,
   portfolio,
@@ -845,6 +846,7 @@ export function OrdersPage() {
           },
         ]}
       />
+      <AccountRefresh />
       <Panel>
         <div className="filter-bar">
           <SearchBox
@@ -1384,6 +1386,7 @@ export function PositionsPage() {
           },
         ]}
       />
+      <AccountRefresh />
       <Panel>
         <div className="filter-bar">
           <Tabs

@@ -43,6 +43,7 @@ import {
   prepareQueueOrders,
   requireQueueSessions,
   queueControl,
+  queueAuth,
 } from "../src/domain/order-queue-client";
 let q: OrderQueue,
   filled = false;
@@ -200,6 +201,15 @@ afterEach(() => {
   cleanups = [];
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+it("observes session-created orders with that session even when the owner is connected", () => {
+  const step = q.steps[0];
+  const session = mocks.clients.get(step.address.toLowerCase()).client;
+  mocks.owners.set(step.address.toLowerCase(), {
+    account: { signer: "owner" },
+    credentials: { key: "owner-only" },
+  });
+  expect(queueAuth(step, false, q.id).credentials).toBe(session.credentials);
 });
 describe("Sequential runner", () => {
   it("discards unused signed authorizations when a queue is stopped", async () => {
