@@ -11,7 +11,7 @@ import type { SessionKey } from "@polymarket/client";
 import type { Wallet } from "@/domain/types";
 import {
   ownerClients,
-  tradingClients,
+  activeTradingSession,
   subscribeWalletSessions,
   walletSessionsVersion,
   relayerOwners,
@@ -49,7 +49,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
   const [add, setAdd] = useState(false);
   const owner = ownerClients.get(wallet.tradingWalletAddress.toLowerCase());
   const gasless = relayerOwners.has(wallet.tradingWalletAddress.toLowerCase());
-  const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
+  const session = activeTradingSession(wallet.tradingWalletAddress);
   async function refresh(signal?: AbortSignal) {
     const r = await fetch(
       `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
@@ -213,14 +213,16 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
           {ready?.walletType === 3 && (
             <>
               <div className="wallet-setup-heading">
-                <h3>Несколько аккаунтов без переключения</h3>
+                <h3>Торговля без подтверждений MetaMask</h3>
                 <Badge tone={session ? "positive" : "neutral"}>
                   {session ? "Сессия подключена" : "Не подключено"}
                 </Badge>
               </div>
               <p className="muted">
-                Разрешение CLOB позволяет покупать, продавать и отменять заявки,
-                без вывода средств. Ключ находится только в памяти этой вкладки;
+                Один раз разрешите торговлю для этого счёта. Последующие
+                покупки, продажи и отмена собственных заявок подписываются в
+                этой вкладке без новых окон MetaMask. Вывод средств сессии
+                недоступен. Ключ находится только в памяти этой вкладки;
                 разрешение на Polymarket действует до 180 дней. После закрытия
                 вкладки старое разрешение можно отозвать ниже.
               </p>

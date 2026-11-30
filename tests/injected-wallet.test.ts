@@ -117,7 +117,9 @@ describe("MetaMask connection boundary", () => {
 describe("Explicit owner account choice", () => {
   it("opens the MetaMask account picker, then verifies the actual selected address without signing", async () => {
     const request = vi.fn(async ({ method }) =>
-      method === "eth_requestAccounts" ? [signer] : [],
+      method === "eth_requestAccounts" || method === "eth_accounts"
+        ? [signer]
+        : [],
     );
     const surface = Object.assign(new EventTarget(), {
       ethereum: { isMetaMask: true, request },
@@ -138,8 +140,8 @@ describe("Explicit owner account choice", () => {
     ).rejects.toThrow("Сейчас выбран");
     expect(request.mock.calls.map(([r]) => r.method)).toEqual([
       "wallet_requestPermissions",
-      "eth_requestAccounts",
-      "eth_requestAccounts",
+      "eth_accounts",
+      "eth_accounts",
     ]);
   });
 });
@@ -162,4 +164,28 @@ it("uses the explicitly authorized owner even when it is not the first MetaMask 
     await import("../src/domain/injected-wallet");
   expect((await requireWalletAccount(second)).account).toBe(second);
   expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0][0].method).toBe("eth_accounts");
+});
+it("requests account access only when MetaMask has not granted any accounts", async () => {
+  const request = vi.fn(async ({ method }) =>
+    method === "eth_accounts" ? [] : [signer],
+  );
+  const surface = Object.assign(new EventTarget(), {
+    ethereum: { isMetaMask: true, request },
+  });
+  surface.addEventListener("eip6963:requestProvider", () =>
+    surface.dispatchEvent(
+      new CustomEvent("eip6963:announceProvider", {
+        detail: { info: { rdns: "io.metamask" }, provider: { request } },
+      }),
+    ),
+  );
+  vi.stubGlobal("window", surface);
+  const { requireWalletAccount } =
+    await import("../src/domain/injected-wallet");
+  expect((await requireWalletAccount(signer)).account).toBe(signer);
+  expect(request.mock.calls.map(([r]) => r.method)).toEqual([
+    "eth_accounts",
+    "eth_requestAccounts",
+  ]);
 });

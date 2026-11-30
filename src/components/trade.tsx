@@ -1,6 +1,7 @@
 "use client";
 import { TradeChoices, ChoiceField } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
+import { TradeAccess } from "./trade-access";
 import { marketArtwork } from "@/domain/market-artwork";
 import {
   eventKey,
@@ -182,6 +183,33 @@ export function TradeComposer({
   const quantity =
     side === "Buy" ? budget / (Math.max(0.01, price) * (1 + feeRate)) : budget;
   const funds = selected.reduce((n, w) => n + available(s, w.id), 0);
+  const fundsKnown =
+    selected.length > 0 && selected.every((wallet) => wallet.balanceKnown);
+  const sharesAvailable = Math.max(
+    0,
+    s.positions
+      .filter(
+        (position) =>
+          ids.includes(position.walletId) &&
+          position.marketId === marketId &&
+          position.outcomeId === selectedOutcome &&
+          position.status === "Open",
+      )
+      .reduce((sum, position) => sum + position.quantity, 0) -
+      s.orders
+        .filter(
+          (order) =>
+            ids.includes(order.walletId) &&
+            order.marketId === marketId &&
+            order.outcomeId === selectedOutcome &&
+            order.side === "Sell" &&
+            order.active,
+        )
+        .reduce((sum, order) => sum + order.remaining, 0),
+  );
+  const budgetKnown =
+    selected.length > 0 && Number.isFinite(budget) && budget > 0;
+  const estimateKnown = budgetKnown && Number.isFinite(price) && price > 0;
   const insufficient = allocations.filter(
     (a) => side === "Buy" && a.amount > available(s, a.walletId),
   );
@@ -419,8 +447,27 @@ export function TradeComposer({
               options={(side === "Sell"
                 ? ["Per wallet", "Total budget", "Custom"]
                 : ["Per wallet", "Total budget", "% available", "Custom"]
-              ).map((value) => ({ value, label: ru(value) }))}
+              ).map((value) => ({
+                value,
+                label:
+                  side === "Sell" && value === "Total budget"
+                    ? "Всего долей"
+                    : ru(value),
+              }))}
             />
+            <p className="trade-help">
+              {allocation === "Per wallet"
+                ? side === "Buy"
+                  ? "Одинаковая сумма pUSD на каждый выбранный счёт."
+                  : "Одинаковое количество долей с каждого выбранного счёта."
+                : allocation === "Total budget"
+                  ? side === "Buy"
+                    ? "Общая сумма pUSD делится поровну между выбранными счетами."
+                    : "Общее количество долей делится поровну между выбранными счетами."
+                  : allocation === "% available"
+                    ? "Указанный процент свободного pUSD отдельно на каждом счёте."
+                    : "Укажите сумму или количество долей рядом с каждым счётом."}
+            </p>
           </ChoiceField>
           <Field
             label={ru(
@@ -483,9 +530,14 @@ export function TradeComposer({
               },
             }}
           />
+          <TradeAccess wallets={selected} />
           {!compact && (
-            <details className="advanced">
+            <details className="advanced execution-settings">
               <summary>{ru("Execution settings")}</summary>
+              <p className="trade-help">
+                Эти ограничения действуют на рыночные заявки. Для лимитной
+                заявки границу цены задаёт поле «Лимитная цена».
+              </p>
               <div className="two-fields">
                 <Field
                   label={ru(
@@ -501,6 +553,7 @@ export function TradeComposer({
                     max=".99"
                     step=".01"
                     value={maxPrice}
+                    disabled={type === "Limit"}
                     onChange={(e) => setMaxPrice(e.target.value)}
                   />
                 </Field>
@@ -511,39 +564,81 @@ export function TradeComposer({
                     min="0"
                     max="100"
                     value={slippage}
+                    disabled={type === "Limit"}
                     onChange={(e) => setSlippage(e.target.value)}
                   />
                 </Field>
               </div>
             </details>
           )}
-          <div className="trade-estimate">
-            <DetailRow
-              label={ru(side === "Buy" ? "Available funds" : "Available cash")}
-            >
-              <CounterText>{ru(money(funds))}</CounterText>
-            </DetailRow>
-            <DetailRow
-              label={ru(side === "Buy" ? "Total budget" : "Total shares")}
-            >
-              <CounterText>
-                {ru(side === "Buy" ? money(budget) : number(budget))}
-              </CounterText>
-            </DetailRow>
-            <DetailRow label={ru("Estimated shares")}>
-              <CounterText>{ru(number(quantity))}</CounterText>
-            </DetailRow>
-            <DetailRow label={ru(`Demo fee · ${number(feeRate * 100)}%`)}>
-              <CounterText>
-                {ru(
-                  money(
-                    ((side === "Buy" ? budget : budget * price) * feeRate) /
-                      (1 + feeRate),
-                  ),
-                )}
-              </CounterText>
-            </DetailRow>
-          </div>
+          <section className="trade-calculation" aria-label="Расчёт заявки">
+            <div className="trade-calculation-heading">
+              <strong>Расчёт заявки</strong>
+              <span>Предварительно</span>
+            </div>
+            <dl className="trade-estimate">
+              <div className="trade-metric">
+                <dt>
+                  {side === "Buy" ? "Доступный остаток" : "Доступно долей"}
+                </dt>
+                <dd>
+                  <CounterText>
+                    {fundsKnown
+                      ? side === "Buy"
+                        ? money(funds)
+                        : number(sharesAvailable)
+                      : "—"}
+                  </CounterText>
+                </dd>
+                <small>
+                  {selected.length
+                    ? "На выбранных счетах"
+                    : "Выберите торговые счета"}
+                </small>
+              </div>
+              <div className="trade-metric emphasized">
+                <dt>{side === "Buy" ? "Общий бюджет" : "Всего долей"}</dt>
+                <dd>
+                  <CounterText>
+                    {budgetKnown
+                      ? side === "Buy"
+                        ? money(budget)
+                        : number(budget)
+                      : "—"}
+                  </CounterText>
+                </dd>
+                <small>
+                  {side === "Buy"
+                    ? "Максимум на покупку"
+                    : "Выставляете на продажу"}
+                </small>
+              </div>
+              <div className="trade-metric">
+                <dt>
+                  {side === "Buy" ? "Ожидаемые доли" : "Ожидаемая выручка"}
+                </dt>
+                <dd>
+                  <CounterText>
+                    {estimateKnown
+                      ? `≈ ${side === "Buy" ? number(quantity) : money(budget * price)}`
+                      : "—"}
+                  </CounterText>
+                </dd>
+                <small>
+                  {side === "Buy" ? "По расчётной цене" : "До комиссии"}
+                </small>
+              </div>
+              <div className="trade-metric">
+                <dt>Комиссия Polymarket</dt>
+                <dd className="trade-metric-pending">Уточняется</dd>
+                <small>Зависит от рынка и исполнения</small>
+              </div>
+            </dl>
+            <p className="trade-help">
+              Доли и выручка — оценка. Итог зависит от ликвидности, цены
+              исполнения и комиссии Polymarket.
+            </p>
+          </section>
           {insufficient.length > 0 && (
             <div className="inline-warning">
               Недостаточно средств на кошельках:{" "}

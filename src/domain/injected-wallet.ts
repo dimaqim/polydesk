@@ -147,7 +147,9 @@ export async function requireWalletAccount(
   chooseIfMissing = false,
 ) {
   const provider = await metamaskProvider();
-  let accounts = await provider.request({ method: "eth_requestAccounts" });
+  let accounts = await provider.request({ method: "eth_accounts" });
+  if (!accounts.length)
+    accounts = await provider.request({ method: "eth_requestAccounts" });
   if (!accounts[0])
     throw Error("Разблокируйте MetaMask и выберите нужный аккаунт.");
   if (

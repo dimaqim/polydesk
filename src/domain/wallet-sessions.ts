@@ -6,6 +6,15 @@ export const tradingClients = new Map<
   string,
   { client: SecureClient; session: SessionKey }
 >();
+/** Leave time for submission; an expired or unrelated grant cannot replace an owner signature. */
+export function activeTradingSession(address: string, time = Date.now()) {
+  const local = tradingClients.get(address.toLowerCase());
+  return local &&
+    local.session.validUntil * 1000 > time + 30000 &&
+    local.session.scopes.includes("CLOB")
+    ? local
+    : undefined;
+}
 // Exact signed orders authorize one frozen queue only. RAM only, never persisted.
 export const preparedQueueOrders = new Map<
   string,

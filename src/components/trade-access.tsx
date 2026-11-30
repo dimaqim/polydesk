@@ -1,0 +1,63 @@
+"use client";
+import Link from "next/link";
+import { KeyRound } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Wallet } from "@/domain/types";
+import {
+  activeTradingSession,
+  subscribeWalletSessions,
+  tradingClients,
+  walletSessionsVersion,
+} from "@/domain/wallet-sessions";
+
+export function TradeAccess({ wallets }: { wallets: Wallet[] }) {
+  const version = useSyncExternalStore(
+    subscribeWalletSessions,
+    walletSessionsVersion,
+    () => 0,
+  );
+  const [time, setTime] = useState(() => Date.now());
+  useEffect(() => {
+    const expiry = Math.min(
+      ...wallets
+        .map(
+          (wallet) =>
+            (tradingClients.get(wallet.tradingWalletAddress.toLowerCase())
+              ?.session.validUntil ?? 0) *
+              1000 -
+            30000,
+        )
+        .filter((value) => value > Date.now()),
+    );
+    if (!Number.isFinite(expiry)) return;
+    const timer = setTimeout(
+      () => setTime(Date.now()),
+      Math.min(expiry - Date.now() + 10, 2147483647),
+    );
+    return () => clearTimeout(timer);
+  }, [wallets, version, time]);
+  if (!wallets.length) return null;
+  const ready = wallets.filter((wallet) =>
+    activeTradingSession(wallet.tradingWalletAddress),
+  ).length;
+  const all = ready === wallets.length;
+  return (
+    <div className={`trade-access ${all ? "ready" : ""}`}>
+      <div className="trade-access-heading">
+        <KeyRound size={16} aria-hidden="true" />
+        <strong>Без подтверждений MetaMask</strong>
+        <span>
+          {ready}/{wallets.length}
+        </span>
+      </div>
+      <p>
+        {all
+          ? "Сессии всех выбранных счетов подключены. Подписи торговых заявок выполняются в этой вкладке."
+          : "Для каждого Deposit Wallet включите «Разрешить торговлю в этой вкладке» в настройках API. Остальные счета потребуют подписи владельца."}
+      </p>
+      <Link href="/wallets">
+        {all ? "Управлять доступом" : "Настроить торговый доступ"} →
+      </Link>
+    </div>
+  );
+}

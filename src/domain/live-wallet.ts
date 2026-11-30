@@ -17,6 +17,7 @@ import { queueLimit, queueSize } from "./order-queue";
 import {
   ownerClients as clients,
   tradingClients,
+  activeTradingSession,
   notifyWalletSessions,
   walletSessionEpoch,
   relayerOwners,
@@ -206,9 +207,8 @@ async function ownerClient(wallet: Wallet) {
   );
 }
 async function forWallet(wallet: Wallet) {
-  const session = tradingClients.get(wallet.tradingWalletAddress.toLowerCase());
-  if (session && session.session.validUntil * 1000 > Date.now())
-    return session.client;
+  const session = activeTradingSession(wallet.tradingWalletAddress);
+  if (session) return session.client;
   return ownerClient(wallet);
 }
 async function requireReady(wallet: Wallet) {
