@@ -933,7 +933,9 @@ export function OrdersPage() {
                       quantity: o.quantity,
                       filled: o.filled,
                       remaining: o.remaining,
-                      price: o.price,
+                      limitPrice: o.type === "Limit" ? o.price : "",
+                      averageFillPrice:
+                        o.averagePrice > 0 ? o.averagePrice : "",
                       fee: o.fee,
                     })),
                   ),
@@ -999,7 +1001,7 @@ export function OrdersPage() {
                       <th>{ru("Market / wallet")}</th>
                       <th>{ru("Outcome")}</th>
                       <th>{ru("Side / type")}</th>
-                      <th>{ru("Price")}</th>
+                      <th>Лимит / исполнение</th>
                       <th>{ru("Quantity")}</th>
                       <th>{ru("Filled / remaining")}</th>
                       <th>{ru("Status")}</th>
@@ -1067,8 +1069,17 @@ export function OrdersPage() {
                               {orderTypeName(o.type)} · {ru(o.tif)}
                             </small>
                           </td>
-                          <td data-label={ru("Price")}>
-                            <CounterText>{ru(cents(o.price))}</CounterText>
+                          <td data-label="Лимит / исполнение">
+                            {o.type === "Limit" && (
+                              <div>Лимит {ru(cents(o.price))}</div>
+                            )}
+                            <small>
+                              {o.filled > 0
+                                ? o.averagePrice > 0
+                                  ? `Исполнено ${ru(cents(o.averagePrice))}`
+                                  : "Цена исполнения уточняется"
+                                : "Нет исполнений"}
+                            </small>
                           </td>
                           <td data-label={ru("Shares")}>
                             <CounterText>{ru(number(o.quantity))}</CounterText>
@@ -1160,9 +1171,21 @@ export function OrdersPage() {
               <DetailRow label={ru("Parameters")}>
                 {ru(order.side)} · {orderTypeName(order.type)} · {ru(order.tif)}
               </DetailRow>
+              {order.type === "Limit" && (
+                <DetailRow label="Лимитная цена">
+                  {ru(cents(order.price))}
+                </DetailRow>
+              )}
               <DetailRow label={ru("Average fill price")}>
-                {ru(cents(order.averagePrice))}
+                {order.averagePrice > 0 ? ru(cents(order.averagePrice)) : "—"}
               </DetailRow>
+              <p className="muted">
+                Лимит покупки — максимальная цена, продажи — минимальная.
+                Исполнение может быть по более выгодной цене.
+                {order.filled > 0 &&
+                  !order.averagePrice &&
+                  " Подтверждённая средняя цена появится после синхронизации кошелька с торговым доступом."}
+              </p>
               <DetailRow label={ru("Filled / remaining")}>
                 {ru(number(order.filled))} / {ru(number(order.remaining))}
               </DetailRow>

@@ -8,6 +8,7 @@ import {
   createPublicClient,
   type OpenOrder,
   type WalletOpenOrder,
+  type ClobTrade,
   createSecureClient,
   type Signer,
   type ApiKeyCreds,
@@ -17,6 +18,7 @@ import {
 import { erc20Abi, formatUnits } from "viem";
 import { z } from "zod";
 import type { Market, Order, Position } from "@/domain/types";
+import { verifiedOrderAverage } from "@/domain/order-execution";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const input = z.object({
@@ -204,7 +206,10 @@ export async function POST(request: Request) {
       const ordersToRead = new Set([
         ...body.orderIds,
         ...(previous.data ?? [])
-          .filter((r) => (r.payload as Order).active)
+          .filter((r) => {
+            const order = r.payload as Order;
+            return order.active || (order.filled > 0 && !order.averagePrice);
+          })
           .map((r) => r.id),
       ]);
       for (const id of ordersToRead) {
@@ -212,6 +217,25 @@ export async function POST(request: Request) {
           const order = await secure.fetchOrder({ orderId: id });
           open.items.push(order);
         }
+      }
+      const tradesByAsset = new Map<string, Promise<ClobTrade[]>>();
+      function readTrades(assetId: string) {
+        let pending = tradesByAsset.get(assetId);
+        if (!pending) {
+          pending = (async () => {
+            const trades: ClobTrade[] = [];
+            for await (const page of secure.listAccountTrades({ assetId })) {
+              trades.push(...page.items);
+              if (trades.length > 10000)
+                throw Error(
+                  "Слишком много исполнений для одной синхронизации.",
+                );
+            }
+            return trades;
+          })();
+          tradesByAsset.set(assetId, pending);
+        }
+        return pending;
       }
       for (const order of open.items) {
         const market = markets.find((m) =>
@@ -221,6 +245,20 @@ export async function POST(request: Request) {
         if (!market || !outcome) continue;
         const quantity = Number(order.originalSize),
           filled = Number(order.sizeMatched);
+        const prior = (previous.data ?? []).find((r) => r.id === order.id)
+          ?.payload as Order | undefined;
+        let averagePrice = prior?.filled === filled ? prior.averagePrice : 0;
+        if (filled > 0 && !averagePrice) {
+          try {
+            averagePrice = verifiedOrderAverage(
+              order,
+              await readTrades(order.assetId),
+            );
+          } catch {
+            // Missing execution details must not prevent verified order/balance updates.
+            averagePrice = 0;
+          }
+        }
         orders.push({
           id: order.id,
           batchId:
@@ -258,7 +296,7 @@ export async function POST(request: Request) {
             filled < quantity,
           feeBps: 0,
           fee: 0,
-          averagePrice: 0,
+          averagePrice,
           created: order.createdAt,
           expires: order.expiresAt,
           source: "Polymarket",
