@@ -214,8 +214,16 @@ export async function POST(request: Request) {
       ]);
       for (const id of ordersToRead) {
         if (!open.items.some((o) => o.id === id)) {
-          const order = await secure.fetchOrder({ orderId: id });
-          open.items.push(order);
+          try {
+            const order = await secure.fetchOrder({ orderId: id });
+            open.items.push(order);
+          } catch (error) {
+            const prior = (previous.data ?? []).find((r) => r.id === id)
+              ?.payload as Order | undefined;
+            // Optional historical price backfill must not block current balances or orders.
+            if (body.orderIds.includes(id) || !prior || prior.active)
+              throw error;
+          }
         }
       }
       const tradesByAsset = new Map<string, Promise<ClobTrade[]>>();

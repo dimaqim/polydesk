@@ -158,3 +158,10 @@ it("still synchronizes verified balances and statuses when execution details are
     status: "Filled",
   });
 });
+it("keeps balance synchronization available when a historical filled order can no longer be fetched", async () => {
+  mocks.order.mockRejectedValue(Error("Order history unavailable"));
+  expect((await POST(request())).status).toBe(200);
+  const snapshot = mocks.snapshot.mock.calls[0][1];
+  expect(snapshot.p_cash).toBe(3.1);
+  expect(snapshot.p_orders).toEqual([]);
+});
