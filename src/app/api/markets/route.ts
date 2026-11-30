@@ -12,6 +12,7 @@ export async function GET(request: Request) {
       await loadPublicEvent(
         input,
         new URL(request.url).searchParams.get("details") !== "0",
+        "catalog",
       ),
     );
   } catch (error) {

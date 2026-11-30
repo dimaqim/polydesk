@@ -33,7 +33,10 @@ export function parseMarketUrl(input: string) {
   const valid = (slug: string) => /^[a-z0-9][a-z0-9-]{0,199}$/i.test(slug);
   let eventSlug: string, marketSlug: string | undefined;
   if (section === "sports" || section === "esports") {
-    if (parts.length < 2)
+    if (
+      parts.length < 2 ||
+      /^(?:games|hub|props|live|futures)$/i.test(parts.at(-1) ?? "")
+    )
       throw Error(
         "Это общий раздел. Откройте конкретный матч и скопируйте его ссылку.",
       );

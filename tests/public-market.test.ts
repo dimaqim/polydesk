@@ -65,6 +65,16 @@ describe("Polymarket URL and public data boundary", () => {
       parseMarketUrl("polymarket.com/sports/epl/epl-mun-bre-2026-11-28")
         .eventSlug,
     ).toBe("epl-mun-bre-2026-11-28");
+    expect(
+      parseMarketUrl(
+        "https://polymarket.com/ru/sports/nba/nba-lac-gsw-2026-11-29?foo=bar",
+      ).eventSlug,
+    ).toBe("nba-lac-gsw-2026-11-29");
+    for (const url of [
+      "https://polymarket.com/sports/nba/games",
+      "https://polymarket.com/sports/basketball/games",
+    ])
+      expect(() => parseMarketUrl(url)).toThrow("конкретный матч");
   });
   it("does not forward arbitrary hosts, credentials, protocols or paths", () => {
     for (const url of [
@@ -285,6 +295,148 @@ describe("Polymarket URL and public data boundary", () => {
     );
     expect(result.markets[0].outcomes[0].price).toBe(0.75);
     expect(result.markets[0].outcomes[0].history).toEqual([]);
+  });
+});
+
+describe("Basketball catalog", () => {
+  it("follows a direct market's authoritative parent to recover basketball tags and team metadata", async () => {
+    const parentSlug = "international-alpha-beta-2026-11-30",
+      childSlug = parentSlug + "-moneyline";
+    const main = {
+      ...market("920", childSlug),
+      question: "Alpha vs. Beta",
+      sportsMarketType: "moneyline",
+      outcomes: '["Alpha","Beta"]',
+    };
+    const request = mockPublicData();
+    request.mockImplementation(async (url: string) => {
+      if (url.endsWith("/events/slug/" + childSlug))
+        return Response.json({}, { status: 404 });
+      if (url.endsWith("/markets/slug/" + childSlug))
+        return Response.json({
+          ...main,
+          events: [{ slug: parentSlug, title: main.question }],
+        });
+      return Response.json({
+        ...event([main]),
+        slug: parentSlug,
+        title: main.question,
+        tags: [{ slug: "basketball" }],
+        teams: [
+          { name: "Alpha", logo: "https://example.com/alpha.png" },
+          { name: "Beta" },
+        ],
+      });
+    });
+    const result = await loadPublicEvent(
+      `https://polymarket.com/market/${childSlug}`,
+      false,
+      "catalog",
+    );
+    expect(result.markets[0]).toMatchObject({
+      category: "Баскетбол",
+      eventSlug: parentSlug,
+    });
+    expect(result.markets[0].teams?.[0].logo).toBe(
+      "https://example.com/alpha.png",
+    );
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+  it("loads a moneyline beyond 500 sibling props, keeps exact team tokens/artwork and returns only the full-game winner", async () => {
+    const slug = "nba-lac-gsw-2026-11-29";
+    const game = {
+      ...market("7058837", slug),
+      question: "Clippers vs. Warriors",
+      closed: false,
+      endDate: "2099-12-01T00:00:00Z",
+      sportsMarketType: "moneyline",
+      outcomes: '["Clippers","Warriors"]',
+      outcomePrices: '["0.43","0.57"]',
+    };
+    const props = Array.from({ length: 512 }, (_, i) => ({
+      ...game,
+      id: String(i),
+      slug: slug + "-total-" + i,
+      sportsMarketType: "totals",
+    }));
+    mockPublicData({
+      ...event([...props, game]),
+      slug,
+      title: game.question,
+      tags: [{ slug: "basketball", label: "Basketball" }],
+      teams: [
+        { name: "Clippers", logo: "https://example.com/clippers.png" },
+        { name: "Warriors", logo: "https://example.com/warriors.png" },
+      ],
+    } as ReturnType<typeof event>);
+    const result = await loadPublicEvent(
+      `https://polymarket.com/sports/nba/${slug}`,
+      false,
+      "catalog",
+    );
+    expect(result.selectedId).toBe("pm-7058837");
+    expect(result.truncated).toBe(false);
+    expect(result.markets).toHaveLength(1);
+    expect(result.markets[0]).toMatchObject({
+      category: "Баскетбол",
+      sportsMarketType: "moneyline",
+      name: "Clippers — Warriors",
+      acceptingOrders: true,
+    });
+    expect(result.markets[0].outcomes.map((o) => [o.name, o.tokenId])).toEqual([
+      ["Clippers", "123"],
+      ["Warriors", "456"],
+    ]);
+    expect(result.markets[0].teams?.[0].logo).toBe(
+      "https://example.com/clippers.png",
+    );
+    expect(
+      migrate({
+        ...seed(),
+        markets: [...seed().markets, ...result.markets],
+      }).markets.at(-1),
+    ).toEqual(result.markets[0]);
+    await expect(
+      loadPublicEvent(
+        `https://polymarket.com/event/${slug}/${props[0].slug}`,
+        false,
+        "catalog",
+      ),
+    ).rejects.toThrow("только победитель матча");
+    const historical = await loadPublicEvent(
+      `https://polymarket.com/event/${slug}/${props[0].slug}`,
+      false,
+    );
+    expect(historical.markets[0].slug).toBe(props[0].slug);
+  });
+  it("recognizes other basketball leagues from Gamma tags and excludes a quarter even when its type says moneyline", async () => {
+    const slug = "international-alpha-beta-2026-11-30";
+    const main = {
+      ...market("900", slug),
+      question: "Alpha vs. Beta",
+      sportsMarketType: "moneyline",
+      outcomes: '["Alpha","Beta"]',
+    };
+    const quarter = {
+      ...main,
+      id: "901",
+      slug: slug + "-q1",
+      question: "Alpha vs. Beta: First Quarter",
+    };
+    mockPublicData({
+      ...event([quarter, main]),
+      slug,
+      title: main.question,
+      tags: [{ slug: "basketball" }],
+    } as ReturnType<typeof event>);
+    const result = await loadPublicEvent(
+      `https://polymarket.com/event/${slug}`,
+      false,
+      "catalog",
+    );
+    expect(result.markets).toHaveLength(1);
+    expect(result.selectedId).toBe("pm-900");
+    expect(result.markets[0].category).toBe("Баскетбол");
   });
 });
 

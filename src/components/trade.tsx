@@ -88,7 +88,7 @@ async function requestPublicMarket(
     markets.find((m) => m.id === result.selectedId) ?? markets[0];
   if (!selected)
     throw Error(
-      "В событии пока нет рынков победителя матча или карт. Другие типы рынков скрыты.",
+      "Нет поддерживаемых исходов: для баскетбола нужен победитель матча, для киберспорта — победитель матча или карты.",
     );
   return {
     markets,

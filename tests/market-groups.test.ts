@@ -124,3 +124,47 @@ describe("Esports winner-only scope", () => {
     ).toHaveLength(2);
   });
 });
+
+describe("Basketball match winner only", () => {
+  it("keeps the full-game moneyline and excludes props, periods, spreads and totals, including old saved NBA metadata", () => {
+    const slug = "nba-lac-gsw-2026-11-29";
+    const game = market(slug, {
+      eventSlug: slug,
+      eventTitle: "Clippers vs. Warriors",
+      name: "Clippers vs. Warriors",
+      category: "Баскетбол",
+      sportsMarketType: "moneyline",
+      outcomes: market(slug).outcomes.map((o, i) => ({
+        ...o,
+        name: i ? "Warriors" : "Clippers",
+      })),
+    });
+    const others = [
+      { slug: slug + "-spread-home-4pt5", sportsMarketType: "spreads" },
+      { slug: slug + "-total-215pt5", sportsMarketType: "totals" },
+      { slug: slug + "-1h-moneyline", sportsMarketType: "moneyline" },
+      { slug: slug + "-q1", sportsMarketType: "child_moneyline" },
+      { slug: slug + "-player-points", sportsMarketType: "moneyline" },
+      {
+        slug: slug + "-quarter",
+        groupTitle: "First Half",
+        sportsMarketType: "moneyline",
+      },
+    ].map((extra) => ({ ...game, ...extra }));
+    expect(groupMarkets([game, ...others])[0].markets).toEqual([game]);
+    expect(marketLabel(game)).toBe("Победитель матча");
+    expect(isRequestedMarket({ ...game, category: "Polymarket" })).toBe(true);
+    expect(isRequestedMarket({ ...others[0], category: "Polymarket" })).toBe(
+      false,
+    );
+    expect(
+      isRequestedMarket({
+        ...game,
+        outcomes: game.outcomes.map((o, i) => ({
+          ...o,
+          name: i ? "No" : "Yes",
+        })),
+      }),
+    ).toBe(false);
+  });
+});

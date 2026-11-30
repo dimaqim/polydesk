@@ -1,4 +1,5 @@
 import type { Market } from "./types";
+import { isBasketballEvent, isBasketballMatchWinner } from "./basketball";
 export const marketSections = [
   "Матч",
   "Карты",
@@ -29,12 +30,16 @@ export function marketSection(market: Market): MarketSection {
   if (/total|тотал|\bo\/u\b/.test(text)) return "Тоталы";
   if (/handicap|spread|фора/.test(text)) return "Форы";
   if (/(?:game|map)[-_ ]?\d|карты? \d/.test(text)) return "Карты";
-  return market.category === "Киберспорт" || /moneyline|match.winner/.test(text)
+  return market.category === "Киберспорт" ||
+    market.category === "Баскетбол" ||
+    /moneyline|match.winner/.test(text)
     ? "Матч"
     : "Другие";
 }
 /** Only a match winner and individual map/game winners belong in this esports workspace. */
 export function isRequestedMarket(market: Market) {
+  if (market.category === "Баскетбол" || isBasketballEvent(eventKey(market)))
+    return isBasketballMatchWinner(market);
   if (market.category !== "Киберспорт") return true;
   const type = (market.sportsMarketType ?? "").toLowerCase();
   const slug = market.slug.toLowerCase();

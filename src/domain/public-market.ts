@@ -2,6 +2,7 @@ import { z } from "zod";
 import { publicJson as json } from "./public-http";
 import type { Market, Level } from "./types";
 import { parseMarketUrl } from "./market-url";
+import { isBasketballEvent, isBasketballMatchWinner } from "./basketball";
 
 const publicMarketSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
@@ -34,7 +35,12 @@ const eventSchema = z.object({
   title: z.string(),
   endDate: z.string().optional(),
   closed: z.boolean().optional(),
-  markets: z.array(publicMarketSchema).min(1).max(500),
+  markets: z.array(publicMarketSchema).min(1).max(5000),
+  tags: z
+    .array(
+      z.object({ slug: z.string().optional(), label: z.string().optional() }),
+    )
+    .nullish(),
   live: z.boolean().nullish(),
   ended: z.boolean().nullish(),
   startTime: z.string().nullish(),
@@ -68,8 +74,13 @@ function levels(value: unknown, side: "bids" | "asks"): Level[] {
         .slice(0, 100)
     : [];
 }
-export async function loadPublicEvent(input: string, details = true) {
+export async function loadPublicEvent(
+  input: string,
+  details = true,
+  scope: "all" | "catalog" = "all",
+) {
   const { eventSlug, marketSlug } = parseMarketUrl(input);
+  let requestedMarketSlug = marketSlug;
   const rawEvent = await json(
     `https://gamma-api.polymarket.com/events/slug/${encodeURIComponent(eventSlug)}`,
     true,
@@ -86,6 +97,7 @@ export async function loadPublicEvent(input: string, details = true) {
         "Рынок не найден в Polymarket. Проверьте ссылку на конкретное событие или матч.",
       );
     const item = publicMarketSchema.parse(rawMarket);
+    requestedMarketSlug ??= item.slug;
     const parent = z
       .object({
         events: z
@@ -93,30 +105,66 @@ export async function loadPublicEvent(input: string, details = true) {
           .optional(),
       })
       .safeParse(rawMarket);
-    event = {
-      slug: parent.success
-        ? (parent.data.events?.[0]?.slug ?? eventSlug)
-        : eventSlug,
-      title: parent.success
-        ? (parent.data.events?.[0]?.title ?? item.question)
-        : item.question,
-      markets: [item],
-    };
+    const parentSlug = parent.success
+      ? parent.data.events?.[0]?.slug
+      : undefined;
+    const parentEvent =
+      parentSlug && parentSlug !== eventSlug
+        ? await json(
+            `https://gamma-api.polymarket.com/events/slug/${encodeURIComponent(parentSlug)}`,
+            true,
+          )
+        : null;
+    event = parentEvent
+      ? eventSchema.parse(parentEvent)
+      : {
+          slug: parent.success
+            ? (parent.data.events?.[0]?.slug ?? eventSlug)
+            : eventSlug,
+          title: parent.success
+            ? (parent.data.events?.[0]?.title ?? item.question)
+            : item.question,
+          markets: [item],
+        };
   }
-  const selected = marketSlug
-    ? event.markets.find((m) => m.slug === marketSlug)
-    : (event.markets.find((m) => m.slug === eventSlug) ?? event.markets[0]);
+  const basketball = isBasketballEvent(
+    event.slug,
+    "tags" in event ? (event.tags ?? []) : [],
+  );
+  const matchWinner = (item: z.infer<typeof publicMarketSchema>) =>
+    isBasketballMatchWinner({
+      slug: item.slug,
+      eventSlug: event.slug,
+      name: item.question,
+      sportsMarketType: item.sportsMarketType ?? undefined,
+      groupTitle: item.groupItemTitle ?? undefined,
+      outcomes: list(item.outcomes).map((name) => ({ name: String(name) })),
+    });
+  const winner = basketball ? event.markets.find(matchWinner) : undefined;
+  const selected = requestedMarketSlug
+    ? event.markets.find((m) => m.slug === requestedMarketSlug)
+    : (winner ??
+      event.markets.find((m) => m.slug === eventSlug) ??
+      event.markets[0]);
   if (!selected)
     throw Error("Указанный рынок не найден внутри этого события Polymarket.");
+  if (scope === "catalog" && basketball && !matchWinner(selected))
+    throw Error(
+      "В баскетболе доступен только победитель матча. Вставьте ссылку на конкретный матч Polymarket, без фор, тоталов и четвертей.",
+    );
   const teamSchema = z.object({
     name: z.string(),
     abbreviation: z.string().nullish(),
     logo: z.string().nullish(),
   });
   const main =
-    event.markets.find((m) => m.slug === event.slug) ?? event.markets[0];
+    winner ??
+    event.markets.find((m) => m.slug === event.slug) ??
+    event.markets[0];
   const isSport =
-    /^(?:cs2|lol|dota2|val)-/.test(main.slug) || !!event.teams?.length;
+    basketball ||
+    /^(?:cs2|lol|dota2|val)-/.test(main.slug) ||
+    !!event.teams?.length;
   const rawTeams = (event.teams ?? []).flatMap((raw) => {
     const parsed = teamSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
@@ -159,10 +207,13 @@ export async function loadPublicEvent(input: string, details = true) {
   );
   const fetchedAt = new Date().toISOString();
   // Preserve event siblings as selectable metadata. Only the chosen market needs books/history.
-  const candidates = [
-    selected,
-    ...event.markets.filter((m) => m.id !== selected.id),
-  ].slice(0, 50);
+  const candidates =
+    scope === "catalog" && basketball
+      ? [selected]
+      : [selected, ...event.markets.filter((m) => m.id !== selected.id)].slice(
+          0,
+          50,
+        );
   const markets: Market[] = await Promise.all(
     candidates.map(async (item) => {
       const names = list(item.outcomes).map(String),
@@ -213,6 +264,7 @@ export async function loadPublicEvent(input: string, details = true) {
           .replace(/^Games Total: O\/U (.+)$/, "Тотал карт: больше / меньше $1")
           .replace(/(?:Game|Map) Handicap:/, "Фора по картам:");
       }
+      if (basketball) name = name.replace(/\s+vs\.?\s+/gi, " — ");
       if (/^(Bitcoin|Ethereum|Solana|XRP) Up or Down -/.test(name) && isShort) {
         const minutes = Number(item.slug.match(/-(\d+)m-\d+$/)?.[1] ?? 5);
         const time = (date: number) =>
@@ -330,8 +382,14 @@ export async function loadPublicEvent(input: string, details = true) {
               const map = item.slug.match(/-game(\d+)$/);
               return `${map ? `Карта ${map[1]}` : item.slug.includes("total-games") ? "Тотал карт" : item.slug.includes("handicap") ? "Фора по картам" : "Матч"} · ${teams}`;
             })()
-          : name,
-        category: isEsport ? "Киберспорт" : "Polymarket",
+          : basketball
+            ? `Матч · ${event.title.replace(/\s+vs\.?\s+/gi, " — ")}`
+            : name,
+        category: isEsport
+          ? "Киберспорт"
+          : basketball
+            ? "Баскетбол"
+            : "Polymarket",
         symbol: /bitcoin|btc/i.test(item.question) ? "₿" : isEsport ? "G" : "P",
         color: "#b8a0df",
         ends: new Date(ends).toISOString(),
@@ -345,6 +403,8 @@ export async function loadPublicEvent(input: string, details = true) {
   return {
     markets,
     selectedId: `pm-${selected.id}`,
-    truncated: event.markets.length > candidates.length,
+    truncated:
+      !(scope === "catalog" && basketball) &&
+      event.markets.length > candidates.length,
   };
 }
