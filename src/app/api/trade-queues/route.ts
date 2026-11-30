@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { savedClobGrant } from "@/lib/trading-authority";
 import { z } from "zod";
 import {
   createPublicClient,
@@ -396,15 +397,7 @@ export async function POST(request: Request) {
       fetch: (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(15000) }),
     });
     if (signerAddress.toLowerCase() !== step.owner.toLowerCase()) {
-      const sessions = await client.fetchSessionKeys();
-      if (
-        !sessions.some(
-          (s) =>
-            s.address.toLowerCase() === signerAddress.toLowerCase() &&
-            s.validUntil * 1000 > Date.now() &&
-            s.scopes.includes("CLOB"),
-        )
-      )
+      if (!(await savedClobGrant(auth.userId, wallet, signerAddress)))
         throw new QueueError("Торговая сессия не разрешена владельцем.");
     }
     if (b.action === "claim") {

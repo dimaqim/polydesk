@@ -7,6 +7,7 @@ import {
   subscribeWalletSessions,
   walletSessionEpoch,
 } from "./wallet-sessions";
+import { restoreTradingSession } from "./persistent-sessions";
 
 /** Account-wide signals trigger verified server reads, never financial writes from WS payloads. */
 export function startWalletUpdates(workspaceId: string) {
@@ -25,6 +26,27 @@ export function startWalletUpdates(workspaceId: string) {
   const watches = new Map<string, Watch>();
   const readingWallets = new Set<string>();
   let reads = 0;
+  const restoredAt = new Map<string, number>();
+  const restoring = new Set<string>();
+  function restoreSavedAccess() {
+    if (!valid() || document.visibilityState !== "visible") return;
+    for (const wallet of useWorkspace.getState().data.wallets) {
+      if (restoring.size >= 2) break;
+      if (
+        wallet.archived ||
+        !wallet.enabled ||
+        restoring.has(wallet.id) ||
+        Date.now() - (restoredAt.get(wallet.id) ?? 0) < 60000
+      )
+        continue;
+      restoring.add(wallet.id);
+      restoredAt.set(wallet.id, Date.now());
+      void restoreTradingSession(wallet).finally(() => {
+        restoring.delete(wallet.id);
+        restoreSavedAccess();
+      });
+    }
+  }
   const valid = () =>
     !stopped &&
     epoch === walletSessionEpoch() &&
@@ -146,11 +168,13 @@ export function startWalletUpdates(workspaceId: string) {
       reconcile();
   });
   const retry = setInterval(() => {
+    restoreSavedAccess();
     reconcile();
     // A connected but silent stream is not proof that no fill occurred.
     for (const [id, watch] of watches)
       if (Date.now() - watch.last >= 10000) signal(id, watch);
   }, 5000);
+  restoreSavedAccess();
   reconcile();
   return () => {
     stopped = true;

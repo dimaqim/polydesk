@@ -21,8 +21,17 @@ import {
   notifyWalletSessions,
   walletSessionEpoch,
   relayerOwners,
+  pendingTradingKeys,
+  tradingSessionErrors,
 } from "./wallet-sessions";
+import {
+  restoreTradingSession,
+  sessionRequest,
+  invalidateSessionRestore,
+  updatingPersistentSessions,
+} from "./persistent-sessions";
 export { clearWalletSessions } from "./wallet-sessions";
+export { restoreTradingSession as restoreSavedTrading } from "./persistent-sessions";
 import type { Market, OrderRequest, State, Wallet } from "./types";
 import type { SecureClient } from "@polymarket/client";
 import {
@@ -142,18 +151,38 @@ export async function approveAccount(wallet: Wallet) {
 }
 export async function authorizeTradingSession(wallet: Wallet) {
   const epoch = walletSessionEpoch();
-  const owner = await withdrawalOwner(wallet);
-  if (owner.account.walletType !== WalletType.DEPOSIT_WALLET)
-    throw Error(
-      "Доступ без переключения MetaMask поддерживается только для Deposit Wallet. Для Safe/Proxy выбирайте подписанта перед каждой операцией.",
-    );
-  const key = generatePrivateKey();
-  const { sessionKey } = await owner.authorizeSessionKey({
-    address: privateKeyToAddress(key),
-    scopes: [SessionKeyKnownScope.CLOB],
-    idempotencyKey: crypto.randomUUID(),
-  });
+  const address = wallet.tradingWalletAddress.toLowerCase();
+  if (activeTradingSession(address)?.persistent) return;
+  if (updatingPersistentSessions.has(address))
+    throw Error("Подключение уже выполняется. Дождитесь результата.");
+  invalidateSessionRestore(wallet);
+  updatingPersistentSessions.add(address);
   try {
+    let pending = pendingTradingKeys.get(address);
+    if (!pending) {
+      const owner = await withdrawalOwner(wallet);
+      if (owner.account.walletType !== WalletType.DEPOSIT_WALLET)
+        throw Error(
+          "Постоянный торговый доступ поддерживается только для Deposit Wallet.",
+        );
+      const key = generatePrivateKey();
+      const { sessionKey } = await owner.authorizeSessionKey({
+        address: privateKeyToAddress(key),
+        scopes: [SessionKeyKnownScope.CLOB],
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (epoch !== walletSessionEpoch())
+        throw Error(
+          "Сессия PolyDesk завершена. Отзовите созданное разрешение в Polymarket.",
+        );
+      pending = {
+        key,
+        session: sessionKey,
+        ownerCredentials: owner.credentials,
+      };
+      pendingTradingKeys.set(address, pending);
+    }
+    const { key, session: sessionKey } = pending;
     const client = await createSecureClient({
       environment: polymarketEnvironment,
       wallet: wallet.tradingWalletAddress,
@@ -163,15 +192,62 @@ export async function authorizeTradingSession(wallet: Wallet) {
       throw Error(
         "Сессия PolyDesk завершена. Отзовите созданное разрешение в Polymarket.",
       );
-    tradingClients.set(wallet.tradingWalletAddress.toLowerCase(), {
-      client,
-      session: sessionKey,
+    tradingClients.set(address, { client, session: sessionKey });
+    const saved = await sessionRequest(wallet, "save", {
+      key,
+      credentials: client.credentials,
+      ownerCredentials: pending.ownerCredentials,
     });
+    if (epoch !== walletSessionEpoch()) return;
+    tradingClients.set(address, {
+      client,
+      session: saved.session!,
+      persistent: true,
+    });
+    pendingTradingKeys.delete(address);
+    tradingSessionErrors.delete(address);
     notifyWalletSessions();
-  } catch {
-    throw Error(
-      `Разрешение создано, но подключение не завершено. Отзовите ключ ${sessionKey.address} в списке разрешений и повторите попытку.`,
-    );
+  } catch (error) {
+    if (pendingTradingKeys.has(address)) {
+      const message =
+        "Разрешение создано, но постоянный доступ не сохранён. Нажмите «Сохранить доступ повторно»: новое разрешение MetaMask не потребуется. Не обновляйте страницу до сохранения.";
+      tradingSessionErrors.set(address, message);
+      notifyWalletSessions();
+      throw Error(message);
+    }
+    throw error;
+  } finally {
+    if (epoch === walletSessionEpoch())
+      updatingPersistentSessions.delete(address);
+  }
+}
+export async function setupPersistentTrading(
+  wallet: Wallet,
+  relayerKey: string,
+) {
+  if (pendingTradingKeys.has(wallet.tradingWalletAddress.toLowerCase()))
+    return authorizeTradingSession(wallet);
+  const client = await setupAccount(wallet, relayerKey);
+  if (client.account.walletType !== WalletType.DEPOSIT_WALLET) return;
+  const approvals = await client.fetchTradingApprovalsState();
+  if (!approvals.isFullyApproved) await client.setupTradingApprovals();
+  await authorizeTradingSession(wallet);
+}
+export async function forgetTradingSession(wallet: Wallet) {
+  const epoch = walletSessionEpoch();
+  const address = wallet.tradingWalletAddress.toLowerCase();
+  invalidateSessionRestore(wallet);
+  updatingPersistentSessions.add(address);
+  try {
+    await sessionRequest(wallet, "forget");
+    if (epoch !== walletSessionEpoch()) return;
+    tradingClients.delete(address);
+    pendingTradingKeys.delete(address);
+    tradingSessionErrors.delete(address);
+    notifyWalletSessions();
+  } finally {
+    if (epoch === walletSessionEpoch())
+      updatingPersistentSessions.delete(address);
   }
 }
 export async function listTradingSessions(wallet: Wallet) {
@@ -186,7 +262,7 @@ export async function revokeTradingSession(wallet: Wallet, address: string) {
     tradingClients.get(key)?.session.address.toLowerCase() ===
     address.toLowerCase()
   )
-    tradingClients.delete(key);
+    await forgetTradingSession(wallet);
   notifyWalletSessions();
 }
 export async function connectAccount(wallet?: string) {
@@ -208,7 +284,15 @@ async function ownerClient(wallet: Wallet) {
   );
 }
 async function forWallet(wallet: Wallet) {
-  const session = activeTradingSession(wallet.tradingWalletAddress);
+  let session = activeTradingSession(wallet.tradingWalletAddress);
+  if (!session) {
+    await restoreTradingSession(wallet);
+    session = activeTradingSession(wallet.tradingWalletAddress);
+    const error = tradingSessionErrors.get(
+      wallet.tradingWalletAddress.toLowerCase(),
+    );
+    if (!session && error) throw Error(error);
+  }
   if (session) return session.client;
   return ownerClient(wallet);
 }

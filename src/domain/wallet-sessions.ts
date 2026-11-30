@@ -1,10 +1,18 @@
-import type { SecureClient, SessionKey } from "@polymarket/client";
-// Tab memory only. Never serialize clients, API credentials or session secrets.
+import type { SecureClient, SessionKey, ApiKeyCreds } from "@polymarket/client";
+// Runtime clients stay in RAM. Only scoped CLOB grants may use the encrypted server vault.
 export const ownerClients = new Map<string, SecureClient>();
 export const relayerOwners = new Set<string>();
 export const tradingClients = new Map<
   string,
-  { client: SecureClient; session: SessionKey }
+  { client: SecureClient; session: SessionKey; persistent?: boolean }
+>();
+export const tradingSessionErrors = new Map<string, string>();
+export const restoringTradingSessions = new Set<string>();
+export const updatingPersistentSessions = new Set<string>();
+// Retained only while retrying a failed vault save; never ask for a second grant on retry.
+export const pendingTradingKeys = new Map<
+  string,
+  { key: `0x${string}`; session: SessionKey; ownerCredentials: ApiKeyCreds }
 >();
 /** Leave time for submission; an expired or unrelated grant cannot replace an owner signature. */
 export function activeTradingSession(address: string, time = Date.now()) {
@@ -45,6 +53,10 @@ export function clearWalletSessions() {
   ownerClients.clear();
   relayerOwners.clear();
   tradingClients.clear();
+  tradingSessionErrors.clear();
+  restoringTradingSessions.clear();
+  updatingPersistentSessions.clear();
+  pendingTradingKeys.clear();
   preparedQueueOrders.clear();
   notifyWalletSessions();
 }

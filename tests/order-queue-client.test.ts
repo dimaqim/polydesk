@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   prepared: new Map(),
   owners: new Map(),
   connectOwner: vi.fn(),
+  restore: vi.fn(),
+  errors: new Map(),
   wallets: [] as {
     id: string;
     tradingWalletAddress: string;
@@ -29,6 +31,10 @@ vi.mock("../src/domain/wallet-sessions", () => ({
   ownerClients: mocks.owners,
   preparedQueueOrders: mocks.prepared,
   walletSessionEpoch: () => mocks.epoch,
+  tradingSessionErrors: mocks.errors,
+}));
+vi.mock("../src/domain/persistent-sessions", () => ({
+  restoreTradingSession: mocks.restore,
 }));
 vi.mock("@polymarket/client", () => ({
   OrderSide: { BUY: "BUY" },
@@ -55,6 +61,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.refresh.mockResolvedValue(undefined);
+  mocks.restore.mockResolvedValue(undefined);
+  mocks.errors.clear();
   mocks.clients.clear();
   mocks.prepared.clear();
   mocks.owners.clear();
@@ -201,6 +209,21 @@ afterEach(() => {
   cleanups = [];
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+it("awaits persistent access for every queue account after reload instead of requesting fresh MetaMask signatures", async () => {
+  const saved = new Map(mocks.clients);
+  mocks.clients.clear();
+  mocks.restore.mockImplementation(async (wallet) => {
+    mocks.clients.set(
+      wallet.tradingWalletAddress,
+      saved.get(wallet.tradingWalletAddress),
+    );
+  });
+  await prepareQueueOrders(q.plan);
+  expect(mocks.restore).toHaveBeenCalledTimes(2);
+  expect(mocks.connectOwner).not.toHaveBeenCalled();
+  expect(mocks.prepared.size).toBe(0);
+  mocks.restore.mockReset().mockResolvedValue(undefined);
 });
 it("observes session-created orders with that session even when the owner is connected", () => {
   const step = q.steps[0];

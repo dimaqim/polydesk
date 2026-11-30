@@ -35,6 +35,11 @@ try {
  assert.equal((await a.from('wallet_connections').select('*')).data.length,1);
  assert.equal((await b.from('wallet_connections').select('*')).data.length,0);
  assert.ok((await anon.from('wallet_connections').select('*')).error);
+ // Encrypted trading delegates have no direct database access, even for the owning user.
+ for(const reader of [a,b,anon]){
+  assert.equal((await reader.from('trading_session_vault').select('*')).error?.code,'42501');
+  assert.equal((await reader.from('trading_session_vault').insert({})).error?.code,'42501');
+ }
  const bridge={id:crypto.randomUUID(),workspace_id:first.data.id,wallet_id:walletId,source_address:proof.signer_address,trading_address:proof.address,recipient_address:proof.address,bridge_address:'0x0000000000000000000000000000000000000003',chain_id:1,token_address:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',amount_base_units:'50000000',quote:{}};
  assert.ok((await a.from('bridge_transfers').insert(bridge)).error);
  assert.ifError((await admin.from('bridge_transfers').insert(bridge)).error);

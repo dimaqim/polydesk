@@ -36,6 +36,20 @@
   border-radius: 8px;
   color: var(--muted);
 }
+.wallet-owner-settings {
+  display: grid;
+  gap: 16px;
+}
+.wallet-setup summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  font-weight: 600;
+}
+.wallet-setup summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
 .wallet-session-row {
   display: flex;
   align-items: center;

@@ -7,7 +7,9 @@ import {
   ownerClients,
   walletSessionEpoch,
   preparedQueueOrders,
+  tradingSessionErrors,
 } from "./wallet-sessions";
+import { restoreTradingSession } from "./persistent-sessions";
 import { walletError } from "./injected-wallet";
 import { useWorkspace } from "./store";
 import type { OrderQueue, QueuePlan, QueueStep } from "./order-queue";
@@ -170,6 +172,12 @@ export async function prepareQueueOrders(
       wallet.signerAddress.toLowerCase() !== step.owner.toLowerCase()
     )
       throw Error(`Счёт «${step.name}» изменён или удалён.`);
+    // A quick click after reload must await saved access, not open MetaMask instead.
+    await restoreTradingSession(wallet);
+    if (epoch !== walletSessionEpoch()) throw Error("Сессия завершена.");
+    if (activeSession(step)) continue;
+    const accessError = tradingSessionErrors.get(step.address.toLowerCase());
+    if (accessError) throw Error(accessError);
     onProgress?.(
       `Подтвердите «${step.name}» в MetaMask · ${i + 1} из ${steps.length}`,
     );

@@ -2,6 +2,7 @@ import { sameOrigin } from "@/lib/request-origin";
 import { authenticatedSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { polygonClient } from "@/lib/polygon";
+import { savedClobGrant } from "@/lib/trading-authority";
 import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
 import { loadPublicEvent } from "@/domain/public-market";
 import {
@@ -179,23 +180,15 @@ export async function POST(request: Request) {
             .eq("workspace_id", wallet.workspace_id)
             .eq("wallet_id", wallet.id)
             .maybeSingle();
-          const sessions = await secure.fetchSessionKeys();
+          const grant = await savedClobGrant(auth.userId, wallet, body.signer);
           if (
             !proof ||
             proof.address.toLowerCase() !== wallet.address.toLowerCase() ||
             proof.signer_address.toLowerCase() !==
               String(wallet.signer_address).toLowerCase() ||
-            !sessions.some(
-              (s) =>
-                s.address.toLowerCase() === body.signer!.toLowerCase() &&
-                s.validUntil * 1000 > Date.now() &&
-                (s.scopes.includes("CLOB") || s.scopes.includes("ALL")),
-            )
+            !grant
           )
-            return Response.json(
-              { error: "Торговая сессия не разрешена владельцем." },
-              { status: 403, headers },
-            );
+            throw Error("Торговая сессия не разрешена владельцем.");
         }
         const open: { items: (OpenOrder | WalletOpenOrder)[] } = { items: [] };
         const listing =

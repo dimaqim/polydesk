@@ -7,10 +7,18 @@ const mocks = vi.hoisted(() => ({
   stateListeners: new Set<() => void>(),
   sync: vi.fn(),
   refresh: vi.fn(),
+  restore: vi.fn(),
   state: {
     workspaceId: "workspace",
     data: {
-      wallets: [{ id: "boba", tradingWalletAddress: "0xabc", archived: false }],
+      wallets: [
+        {
+          id: "boba",
+          tradingWalletAddress: "0xabc",
+          archived: false,
+          enabled: true,
+        },
+      ],
     },
   },
 }));
@@ -33,6 +41,9 @@ vi.mock("../src/domain/store", () => ({
   },
 }));
 vi.mock("../src/domain/live-wallet", () => ({ syncWallet: mocks.sync }));
+vi.mock("../src/domain/persistent-sessions", () => ({
+  restoreTradingSession: mocks.restore,
+}));
 import { startWalletUpdates } from "../src/domain/wallet-updates";
 let stop: (() => void) | undefined;
 let emit: (type: string) => void;
@@ -40,12 +51,14 @@ let closed: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  vi.stubGlobal("document", { visibilityState: "visible" });
   mocks.epoch = 0;
   mocks.clients.clear();
   mocks.sessions.clear();
   mocks.state.data.wallets[0].archived = false;
   mocks.sync.mockResolvedValue(undefined);
   mocks.refresh.mockResolvedValue(undefined);
+  mocks.restore.mockResolvedValue(undefined);
   const messages: { type: string }[] = [];
   let resolve: ((r: IteratorResult<{ type: string }>) => void) | undefined;
   closed = vi.fn(async () => {
@@ -77,6 +90,7 @@ afterEach(() => {
   stop?.();
   stop = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 it("coalesces user events into verified reads, keeps one subscription across metadata refreshes", async () => {
   stop = startWalletUpdates("workspace");
@@ -111,6 +125,22 @@ it("never opens a wallet prompt or read without an authenticated in-memory clien
   stop = startWalletUpdates("workspace");
   await vi.advanceTimersByTimeAsync(60000);
   expect(mocks.sync).not.toHaveBeenCalled();
+});
+it("restores saved access on startup and starts verified subscriptions without a wallet prompt", async () => {
+  const client = mocks.clients.get("0xabc");
+  mocks.clients.clear();
+  mocks.restore.mockImplementationOnce(async () => {
+    mocks.sessions.set("0xabc", {
+      client,
+      session: { validUntil: Date.now() / 1000 + 3600 },
+    });
+    for (const fn of mocks.listeners) fn();
+  });
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(mocks.restore).toHaveBeenCalledTimes(1);
+  expect(client.subscribe).toHaveBeenCalledTimes(1);
+  expect(mocks.sync).toHaveBeenCalledTimes(1);
 });
 it("reconciles a silent stream periodically so a missed trade frame cannot leave an order open forever", async () => {
   stop = startWalletUpdates("workspace");
