@@ -180,3 +180,11 @@ Production real-stream verification with the new radio controls still passed: th
 - Chrome checks cover the initial-setup CTA, key-field focus, enablement with a non-submitted test string, centered dialogs and no horizontal overflow at 1440/768/390. Local Agentation-loopback connection warnings are unrelated to the deployed application.
 - SDK owner-only permission listing now uses encrypted owner CLOB credentials with a signing adapter that rejects owner signatures/transactions. Delegate-order reconciliation and queues validate their exact saved grant; a private-read failure no longer blocks independently verified public balances/positions.
 - The real owner must authorize and save each Deposit Wallet once. Runtime clients are cleared on logout; encrypted access intentionally survives for the next login. Revocation/expiry, a changed account binding or clearing saved access requires setup again. Polymarket matching, fees, regional eligibility, liquidity and upstream availability remain authoritative.
+
+## Схема счетов и сохранение Main — 19 декабря 2026
+
+Добавлена `/accounts`: владелец MetaMask, торговый адрес, восстановленная CLOB-сессия, срок с годом и отдельная история подключений. Main сохраняет только публичный адрес и пару сеть/токен; свежий баланс загружается без запросов MetaMask. При недоступном RPC настройка сохраняется, выводится ошибка с возможностью повторить чтение. В торговле и очереди исключён автоматический переход к owner-подписям при отсутствии сессии. При отказе отмены чужой session-заявки успех не подменяется.
+
+Typecheck, lint, production build и 174 модульных теста прошли. Четыре браузерных сценария прошли: девять пустых страниц в обеих темах, фактический IBM Plex, доступность axe, сохранение Main после обновления и сбоя RPC без MetaMask, различение USDC/USDC.e. Проверена видимость «Переводы», «Журнал», «Схема счетов» на desktop 1512/1280/1024/768px. После уточнения пользователя дальнейшая ручная проверка ограничена десктопом.
+
+Временные тестовые пользователи удалены; финансовые операции владельца не выполнялись. Наличие сохранённого ключа не подменяет проверку исполнения/зачисления.

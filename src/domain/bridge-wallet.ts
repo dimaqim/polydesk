@@ -21,10 +21,11 @@ export async function readFundingSource(
   address: string,
   chainId: number,
   token?: string,
+  signal?: AbortSignal,
 ) {
   const response = await fetch(
     `/api/wallets/source?address=${address}&chainId=${chainId}${token ? `&token=${encodeURIComponent(token)}` : ""}`,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
   const body = await response.json();
   if (!response.ok) throw Error(body.error);

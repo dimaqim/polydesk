@@ -81,6 +81,15 @@ export const dateTime = (s: string | number) =>
     minute: "2-digit",
     timeZone: "Europe/Kyiv",
   }).format(new Date(s));
+export const accessDeadline = (seconds: number) =>
+  new Intl.DateTimeFormat("ru-RU", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Kyiv",
+  }).format(new Date(seconds * 1000));
 export function Button({
   children,
   className = "",

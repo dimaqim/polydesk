@@ -166,6 +166,7 @@ export interface Snapshot {
   pnl: number;
 }
 export interface Settings {
+  fundingSource?: { address: string; chainId: number; token: string };
   defaultAmount: number;
   defaultOrderType: OrderType;
   slippage: number;

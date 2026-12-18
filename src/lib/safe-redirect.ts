@@ -1,6 +1,7 @@
 const pages = new Set([
   "/",
   "/wallets",
+  "/accounts",
   "/trade",
   "/orders",
   "/positions",

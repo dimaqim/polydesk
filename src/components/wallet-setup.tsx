@@ -35,7 +35,7 @@ import {
   Input,
   shortAddress,
   Modal,
-  dateTime,
+  accessDeadline,
 } from "./ui";
 import {
   walletError,
@@ -139,7 +139,11 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
         >
           {ready?.verified && ready?.approved
             ? "Разрешения готовы"
-            : "Требуется настройка"}
+            : !ready
+              ? session?.persistent
+                ? "Доступ восстановлен · проверяем разрешения"
+                : "Проверяем разрешения…"
+              : "Требуется настройка"}
         </Badge>
       </div>
       {restoring && !session && (
@@ -150,8 +154,9 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
           <strong>Постоянный торговый доступ включён</strong>
           <p>
             Автоматически подключается после обновления и повторного входа.
-            Действует до {dateTime(session.session.validUntil * 1000)}. Вывод
-            средств недоступен.
+            Действует до {accessDeadline(session.session.validUntil)}. Торговый
+            ключ не разрешает вывод средств. Вывод выполняет владелец с
+            отдельным подтверждением.
           </p>
           <Button disabled={!!busy} onClick={() => setForget(true)}>
             Отключить автоподключение

@@ -47,6 +47,21 @@ export const fundingNetworks = [
     symbol: "USDC.e",
   },
 ] as const;
+export const fundingSourceSchema = z
+  .object({
+    address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+    chainId: z.number().int(),
+    token: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  })
+  .refine(
+    (value) =>
+      fundingNetworks.some(
+        (network) =>
+          network.chain.id === value.chainId &&
+          network.token.toLowerCase() === value.token.toLowerCase(),
+      ),
+    "Выберите поддерживаемые сеть и токен Main.",
+  );
 export function fundingNetwork(chainId: number, token?: string) {
   const value = fundingNetworks.find(
     (n) =>

@@ -2,9 +2,11 @@ import { safeRedirect } from "../src/lib/safe-redirect";
 import { describe, it, expect } from "vitest";
 import { emptyWorkspace } from "../src/domain/empty";
 import { workspaceDocument, workspaceFromCloud } from "../src/domain/cloud";
+import { fundingNetworks, fundingSourceSchema } from "../src/domain/bridge";
 import { sameOrigin } from "../src/lib/request-origin";
 describe("production cloud boundary", () => {
   it("allows only known same-site redirect destinations", () => {
+    expect(safeRedirect("/accounts")).toBe("/accounts");
     expect(safeRedirect("/wallets")).toBe("/wallets");
     expect(safeRedirect("/login?mode=recovery")).toBe("/login?mode=recovery");
     for (const unsafe of [
@@ -15,6 +17,47 @@ describe("production cloud boundary", () => {
       "/api/workspace",
     ])
       expect(safeRedirect(unsafe)).toBe("/");
+  });
+  it("round-trips only public Main coordinates and rejects a token from another network", () => {
+    const state = emptyWorkspace();
+    const network = fundingNetworks[1];
+    state.settings.fundingSource = {
+      address: "0x1111111111111111111111111111111111111111",
+      chainId: network.chain.id,
+      token: network.token,
+    };
+    const doc = workspaceDocument(state);
+    const restored = workspaceFromCloud({
+      id: "workspace",
+      revision: 1,
+      ...doc,
+      wallets: [],
+      markets: [],
+      orders: [],
+      positions: [],
+      funding: [],
+      snapshots: [],
+      activity: [],
+    });
+    expect(restored.data.settings.fundingSource).toEqual(
+      state.settings.fundingSource,
+    );
+    expect(Object.keys(doc.preferences.settings.fundingSource!).sort()).toEqual(
+      ["address", "chainId", "token"],
+    );
+    expect(
+      fundingSourceSchema.safeParse({
+        ...state.settings.fundingSource,
+        chainId: 137,
+      }).success,
+    ).toBe(false);
+    expect(
+      fundingSourceSchema.safeParse({
+        ...state.settings.fundingSource,
+        address: "not-an-address",
+      }).success,
+    ).toBe(false);
+    expect(restored.data.treasury).toBe(0);
   });
   it("accepts PostgreSQL timestamps with UTC offsets", () => {
     const raw = {

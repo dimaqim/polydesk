@@ -9,6 +9,7 @@ import "./redesign.css";
 import "./trade.css";
 import "./wallets.css";
 import "./workspace.css";
+import "./accounts.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
 const plex = localFont({

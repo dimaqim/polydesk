@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 const sections = [
   "wallets",
+  "accounts",
   "trade",
   "orders",
   "positions",

@@ -234,10 +234,19 @@ it("observes session-created orders with that session even when the owner is con
   });
   expect(queueAuth(step, false, q.id).credentials).toBe(session.credentials);
 });
+it("never opens MetaMask automatically when saved queue access is missing", async () => {
+  mocks.clients.clear();
+  await expect(prepareQueueOrders(q.plan)).rejects.toThrow("Схема счетов");
+  expect(mocks.connectOwner).not.toHaveBeenCalled();
+  expect(sign).not.toHaveBeenCalled();
+  expect(post).not.toHaveBeenCalled();
+});
 describe("Sequential runner", () => {
   it("discards unused signed authorizations when a queue is stopped", async () => {
     mocks.clients.clear();
-    await prepareQueueOrders(q.plan);
+    await prepareQueueOrders(q.plan, 0, q.plan.steps, undefined, {
+      allowOwnerSignatures: true,
+    });
     expect(mocks.prepared.size).toBe(2);
     await queueControl(q, "stop");
     expect(mocks.prepared.size).toBe(0);
@@ -245,7 +254,9 @@ describe("Sequential runner", () => {
   });
   it("pre-signs legacy owner orders without posting, then submits them after full fills without another signature", async () => {
     mocks.clients.clear();
-    await prepareQueueOrders(q.plan);
+    await prepareQueueOrders(q.plan, 0, q.plan.steps, undefined, {
+      allowOwnerSignatures: true,
+    });
     expect(sign).toHaveBeenCalledTimes(2);
     expect(post).not.toHaveBeenCalled();
     expect(place).not.toHaveBeenCalled();
@@ -271,13 +282,19 @@ describe("Sequential runner", () => {
         takerAmount: "90900000",
       }))
       .mockRejectedValueOnce({ code: 4001 });
-    await expect(prepareQueueOrders(q.plan)).rejects.toThrow("отменено");
+    await expect(
+      prepareQueueOrders(q.plan, 0, q.plan.steps, undefined, {
+        allowOwnerSignatures: true,
+      }),
+    ).rejects.toThrow("отменено");
     expect(post).not.toHaveBeenCalled();
     expect(place).not.toHaveBeenCalled();
   });
   it("rejects a prepared signature after the frozen plan changes", async () => {
     mocks.clients.clear();
-    await prepareQueueOrders(q.plan);
+    await prepareQueueOrders(q.plan, 0, q.plan.steps, undefined, {
+      allowOwnerSignatures: true,
+    });
     q.plan.price = "0.54";
     expect(() => requireQueueSessions(q.plan)).toThrow("точную подпись");
     expect(post).not.toHaveBeenCalled();

@@ -108,7 +108,7 @@ test("private routes require a real verified session", async ({
   expect([401, 403]).toContain(result.status());
 });
 
-test("empty accounts render all eight pages in both themes without seeded funds or browser errors", async ({
+test("empty accounts render all nine pages in both themes without seeded funds or browser errors", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -120,11 +120,12 @@ test("empty accounts render all eight pages in both themes without seeded funds 
       localStorage.setItem("theme", theme);
     }, theme);
     await page.reload();
-    for (const width of [1512, 1280, 1024, 768, 390]) {
+    for (const width of [1512, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 827 });
       for (const section of [
         "",
         "wallets",
+        "accounts",
         "trade",
         "orders",
         "positions",
@@ -135,6 +136,29 @@ test("empty accounts render all eight pages in both themes without seeded funds 
         await page.goto(`/${section}`);
         await expect(page.locator(".page-content")).toBeVisible();
         await expect(page.locator(".topbar .theme-sun")).toHaveCount(0);
+        if (section === "accounts") {
+          if (width >= 768) {
+            for (const href of ["/funding", "/activity", "/accounts"])
+              await expect(
+                page.locator(`.desktop-nav a[href="${href}"]`),
+              ).toBeVisible();
+          } else {
+            for (const href of ["/funding", "/activity"])
+              await expect(
+                page.locator(`.mobile-nav a[href="${href}"]`),
+              ).toBeVisible();
+            await page
+              .locator(".mobile-nav")
+              .getByRole("button", { name: "Ещё", exact: true })
+              .click();
+            await expect(
+              page
+                .getByRole("link", { name: "Схема счетов", exact: true })
+                .filter({ visible: true }),
+            ).toBeVisible();
+            await page.keyboard.press("Escape");
+          }
+        }
         if (section === "")
           await expect(page.locator(".performance-canvas")).toHaveCount(0);
         if (section === "wallets" && width === 1512) {
@@ -437,6 +461,132 @@ test("wallet connections can be removed, retained in history, restored and separ
   expect(restored.wallets[0].enabled).toBe(false);
 });
 
+test("saved Main restores fresh balances without MetaMask and survives RPC failure", async ({
+  page,
+}) => {
+  const main = "0x1111111111111111111111111111111111111111";
+  const polygonToken = "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174";
+  const ethereumToken = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      walletPromptCount: 0,
+      ethereum: {
+        isMetaMask: true,
+        request: async () => {
+          (window as unknown as { walletPromptCount: number })
+            .walletPromptCount++;
+          throw Error("No wallet prompts are allowed in this test");
+        },
+        on: () => {},
+        removeListener: () => {},
+      },
+    });
+  });
+  await login(page);
+  const raw = await (await page.request.get("/api/workspace")).json();
+  const parsed = workspaceFromCloud(raw);
+  parsed.data.settings.fundingSource = {
+    address: main,
+    chainId: 137,
+    token: polygonToken,
+  };
+  expect(
+    (
+      await page.request.post("/api/workspace", {
+        headers: { origin: new URL(page.url()).origin },
+        data: {
+          document: workspaceDocument(parsed.data),
+          revision: parsed.revision,
+        },
+      })
+    ).ok(),
+  ).toBe(true);
+  let failed = false;
+  await page.route("**/api/wallets/source?**", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (failed)
+      return route.fulfill({
+        status: 502,
+        json: { error: "RPC временно недоступен" },
+      });
+    const ethereum = query.get("chainId") === "1";
+    // Browser-only response fixture: no balances written to the workspace.
+    return route.fulfill({
+      json: {
+        address: query.get("address"),
+        chainId: ethereum ? 1 : 137,
+        token: query.get("token"),
+        balance: ethereum ? 2 : 7,
+        nativeBalance: "0.01",
+        nativeSymbol: ethereum ? "ETH" : "POL",
+        symbol: ethereum ? "USDC" : "USDC.e",
+      },
+    });
+  });
+  await page.goto("/funding");
+  const asset = page.getByRole("combobox", {
+    name: "Токен и сеть на Main",
+    exact: true,
+  });
+  const refresh = page.getByRole("button", {
+    name: "Обновить баланс Main",
+    exact: true,
+  });
+  await expect(asset).toContainText("USDC.e · Polygon");
+  await expect(refresh).toBeEnabled();
+  await expect(page.locator(".funding-main-note")).toContainText(
+    "Main сохранён",
+  );
+  await asset.click();
+  await page
+    .getByRole("option", { name: "USDC · Ethereum", exact: true })
+    .click();
+  await expect(refresh).toBeEnabled();
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const stored = await (await page.request.get("/api/workspace")).json();
+  expect(stored.preferences.settings.fundingSource).toEqual({
+    address: main,
+    chainId: 1,
+    token: ethereumToken,
+  });
+  expect(Object.keys(stored.preferences.settings.fundingSource).sort()).toEqual(
+    ["address", "chainId", "token"],
+  );
+  await page.reload();
+  await expect(asset).toContainText("USDC · Ethereum");
+  await expect(refresh).toBeEnabled();
+  failed = true;
+  await page.reload();
+  await expect(
+    page.getByText("RPC временно недоступен", { exact: true }),
+  ).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Выбрать Main в MetaMask", exact: true }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { walletPromptCount: number }).walletPromptCount,
+    ),
+  ).toBe(0);
+  await page.goto("/accounts");
+  await expect(page.locator(".account-map-card")).toContainText(main);
+  for (const width of [1512, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 827 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+  await page.screenshot({
+    path: "qa/account-map-saved-main-mobile.png",
+    fullPage: true,
+  });
+});
+
 test("funding distinguishes USDC.e from native USDC and resets withdrawal to native USDC", async ({
   page,
 }) => {
@@ -645,7 +795,7 @@ test("trade separates real events, exposes inline choices and keeps the layout r
     await page.evaluate((theme) => localStorage.setItem("theme", theme), theme);
     await page.reload();
     await expect(page.locator(".catalog-event")).toHaveCount(2);
-    for (const width of [1512, 1280, 1024, 768, 390]) {
+    for (const width of [1512, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 827 });
       await page.screenshot({
         path: `qa/trade-events-${theme}-${width}.png`,

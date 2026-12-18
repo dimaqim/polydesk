@@ -48,8 +48,14 @@ type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
   const allWallets = useWorkspace((s) => s.data.wallets);
   const wallets = allWallets.filter((w) => !w.archived);
-  const [chain, setChain] = useState(137);
-  const [token, setToken] = useState<string>(fundingNetwork(137).token);
+  const savedMain = useWorkspace((s) => s.data.settings.fundingSource);
+  const [mainAddress, setMainAddress] = useState(savedMain?.address ?? "");
+  const [chain, setChain] = useState(savedMain?.chainId ?? 137);
+  const [token, setToken] = useState<string>(
+    savedMain?.token ?? fundingNetwork(137).token,
+  );
+  const [restoringMain, setRestoringMain] = useState(false);
+  const [networkChosen, setNetworkChosen] = useState(!!savedMain);
   const [assets, setAssets] = useState<
     { chainId: number; token: string; minCheckoutUsd: number }[]
   >([]);
@@ -65,6 +71,61 @@ export function FundingPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  function rememberMain(fresh: Source) {
+    setSource(fresh);
+    setMainAddress(fresh.address);
+    const next = {
+      address: fresh.address,
+      chainId: fresh.chainId,
+      token: fresh.token,
+    };
+    const old = useWorkspace.getState().data.settings.fundingSource;
+    if (
+      !old ||
+      old.address.toLowerCase() !== next.address.toLowerCase() ||
+      old.chainId !== next.chainId ||
+      old.token.toLowerCase() !== next.token.toLowerCase()
+    )
+      useWorkspace.getState().settings({ fundingSource: next });
+  }
+  useEffect(() => {
+    if (!mainAddress) return;
+    const controller = new AbortController();
+    setSource(null);
+    setRestoringMain(true);
+    readFundingSource(mainAddress, chain, token, controller.signal)
+      .then((fresh) => {
+        if (!controller.signal.aborted) rememberMain(fresh);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRestoringMain(false);
+      });
+    return () => controller.abort();
+  }, [mainAddress, chain, token]);
+  useEffect(() => {
+    if (mainAddress) return;
+    const previous = history.find(
+      (plan) => !plan.direction || plan.direction === "Deposit",
+    );
+    if (previous) {
+      if (
+        !networkChosen &&
+        fundingNetworks.some(
+          (network) =>
+            network.chain.id === previous.chain_id &&
+            network.token.toLowerCase() ===
+              previous.token_address.toLowerCase(),
+        )
+      ) {
+        setChain(previous.chain_id);
+        setToken(previous.token_address);
+      }
+      setMainAddress(previous.source_address);
+    }
+  }, [history, mainAddress, networkChosen]);
   async function load(signal?: AbortSignal) {
     const r = await fetch("/api/bridge", { cache: "no-store", signal });
     const b = await r.json();
@@ -289,6 +350,7 @@ export function FundingPage() {
                 disabled={!!busy}
                 onChange={(e) => {
                   const [nextChain, nextToken] = e.target.value.split(":");
+                  setNetworkChosen(true);
                   setChain(Number(nextChain));
                   setToken(nextToken);
                   setSource(null);
@@ -309,19 +371,23 @@ export function FundingPage() {
             </Field>
             <Button
               variant="primary"
-              disabled={!!busy}
+              disabled={!!busy || restoringMain}
               onClick={() =>
                 run("Подключаем Main…", async () => {
-                  if (source)
-                    setSource(
-                      await readFundingSource(source.address, chain, token),
+                  if (source || mainAddress)
+                    rememberMain(
+                      await readFundingSource(
+                        source?.address ?? mainAddress,
+                        chain,
+                        token,
+                      ),
                     );
                   else {
                     const chosen = await chooseWalletAccount();
                     setSourceAccounts(
                       await chosen.provider.request({ method: "eth_accounts" }),
                     );
-                    setSource(
+                    rememberMain(
                       await readFundingSource(chosen.account, chain, token),
                     );
                   }
@@ -330,8 +396,19 @@ export function FundingPage() {
               }
             >
               <WalletIcon size={17} />
-              {source ? "Обновить Main" : "Подключить Main в MetaMask"}
+              {restoringMain
+                ? "Обновляем баланс Main…"
+                : mainAddress
+                  ? "Обновить баланс Main"
+                  : "Выбрать Main в MetaMask"}
             </Button>
+            {mainAddress && (
+              <p className="funding-main-note">
+                Main сохранён: <code>{shortAddress(mainAddress)}</code>. Баланс
+                относится только к {network.symbol} в сети {network.chain.name}.
+                Подпись нужна при отправке.
+              </p>
+            )}
             {source && sourceAccounts.length > 1 && (
               <Field label="Адрес Main в MetaMask">
                 <Select
@@ -340,7 +417,7 @@ export function FundingPage() {
                   disabled={!!busy}
                   onChange={(event) =>
                     void run("Проверяем выбранный Main…", async () => {
-                      setSource(
+                      rememberMain(
                         await readFundingSource(
                           event.target.value,
                           chain,
@@ -359,7 +436,7 @@ export function FundingPage() {
                 </Select>
               </Field>
             )}
-            {source && (
+            {(source || mainAddress) && (
               <Button
                 disabled={!!busy}
                 onClick={() =>
@@ -368,7 +445,7 @@ export function FundingPage() {
                     setSourceAccounts(
                       await chosen.provider.request({ method: "eth_accounts" }),
                     );
-                    setSource(
+                    rememberMain(
                       await readFundingSource(chosen.account, chain, token),
                     );
                     setPlans([]);

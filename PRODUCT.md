@@ -1,11 +1,13 @@
 # PolyDesk product
 
-Private local multi-wallet prediction-market terminal. Eight sections: Overview, Wallets, Trade, Orders, Positions, Funding, Activity, Settings. Russian interface. Automation and Overview Quick trade were explicitly removed by the user.
+Private multi-wallet Polymarket terminal with Supabase Auth, PostgreSQL and RLS. Nine sections: Overview, Wallets, Account map, Trade, Orders, Positions, Funding, Activity, Settings. Russian interface. New users start with empty data. Production never loads demo financial state.
 
-Market discovery uses validated public Polymarket event/market/sports/esports URLs. Gamma provides metadata and image URLs; CLOB provides available books and history. Quotes are snapshots with explicit refresh, absent upstream data is not fabricated. User-provided CS2 events are supported, with the main match selected before map markets.
+Account map groups connections by recorded owner address rather than mutable names. It distinguishes MetaMask owners, Polymarket trading addresses, Main as funding source, active trading sessions and archived connections. Main address, network and token are account preferences; balances are fetched fresh without requesting MetaMask on reload. Permissions to send money are not saved as metadata.
 
-The wallet/order/funding engine remains local, with no real accounts, signing, on-chain transfers or live exchange order submission. Repeated demo labels were removed at the user's request; this does not change the execution model. Retain risk limits, reservations, finite shared liquidity, individual results, cancel/replace, exits, versioned persistence and import/export.
+Deposit Wallet trading uses a CLOB-only session key encrypted in the server vault. After login the app validates and restores the existing grant. Ordinary orders and cancellation of the session's own orders do not require repeated owner signatures. Missing, revoked or expired access shows an explicit setup action instead of silently falling back to MetaMask. Owner keys and seed phrases are never stored. Funding and withdrawals require separate owner approval; session keys cannot withdraw. Safe/Proxy accounts do not get unsupported session delegation.
 
-Trade allocation is open by default: wallet checks and per-wallet amounts are visible in the form. A market can be removed from the catalog after confirmation while its historical pricing records remain available to positions and journal entries. Opening its URL restores it. Sidebar width persists.
+Market discovery validates public Polymarket URLs. Esports supports match and map winners; basketball supports full-match moneyline. Quotes, books, fills, balances and positions come from upstream sources. Financial writes are server-only and verified; the estimate engine never executes trades or fabricates settlement. Limits, reservations and order-queue protections remain enforced. Limit orders require matching liquidity; immediate execution is not guaranteed.
 
-For visual decisions and constraints use DESIGN.md; validation is recorded in QA.md.
+Deleting a catalog event removes its markets together after confirmation while preserving records required by positions and history. Navigation remains accessible when a wallet side panel narrows the window. Modals are centered; long addresses wrap. The interface uses self-hosted IBM Plex Sans and Mono.
+
+See README.md for operation, SECURITY.md for authorization boundaries and DESIGN.md for visual constraints.

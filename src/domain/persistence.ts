@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fundingSourceSchema } from "./bridge";
 import type { State } from "./types";
 const num = z.number().finite();
 const nonnegative = num.nonnegative();
@@ -225,6 +226,7 @@ const schema = z.object({
     .max(100000),
   selectedWallets: z.array(id),
   settings: z.object({
+    fundingSource: fundingSourceSchema.optional(),
     defaultAmount: num.positive(),
     defaultOrderType: orderType,
     slippage: nonnegative.max(100),

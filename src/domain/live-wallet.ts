@@ -294,7 +294,9 @@ async function forWallet(wallet: Wallet) {
     if (!session && error) throw Error(error);
   }
   if (session) return session.client;
-  return ownerClient(wallet);
+  throw Error(
+    `Для «${wallet.name}» не включён постоянный торговый доступ. Откройте «Схема счетов» и завершите настройку. Заявка не отправлена; MetaMask автоматически не открывается.`,
+  );
 }
 async function requireReady(wallet: Wallet) {
   const response = await fetch(
@@ -513,21 +515,11 @@ export async function cancelLiveOrders(state: State, ids: string[]) {
       .map((o) => o.id);
     if (!orderIds.length) continue;
     const client = await forWallet(wallet);
-    let result = await client.cancelOrders({ orderIds });
-    if (
-      Object.keys(result.notCanceled).length &&
-      client.account.walletType === WalletType.DEPOSIT_WALLET
-    ) {
-      // Revoking another signer's order is an owner operation, never delegated implicitly.
-      const owner = await ownerClient(wallet);
-      result = await owner.cancelWalletOrders({
-        orderIds: Object.keys(result.notCanceled),
-      });
-    }
+    const result = await client.cancelOrders({ orderIds });
     await syncWallet(wallet, true);
     if (Object.keys(result.notCanceled).length)
       throw Error(
-        `Часть заявок «${wallet.name}» не отменена Polymarket. Обновите статус и проверьте их перед повторной отправкой.`,
+        `Часть заявок «${wallet.name}» не отменена. Заявки другого торгового ключа отменяются владельцем на Polymarket. Обновите статус перед повтором. MetaMask автоматически не открывается.`,
       );
   }
 }

@@ -146,6 +146,7 @@ export async function prepareQueueOrders(
   cursor = 0,
   steps = plan.steps,
   onProgress?: (message: string) => void,
+  options: { allowOwnerSignatures?: boolean } = {},
 ) {
   const epoch = walletSessionEpoch();
   const { OrderSide, OrderType } = await import("@polymarket/client");
@@ -178,6 +179,10 @@ export async function prepareQueueOrders(
     if (activeSession(step)) continue;
     const accessError = tradingSessionErrors.get(step.address.toLowerCase());
     if (accessError) throw Error(accessError);
+    if (!options.allowOwnerSignatures)
+      throw Error(
+        `Для «${step.name}» не включён постоянный торговый доступ. Завершите настройку на странице «Схема счетов». Очередь не запущена; MetaMask автоматически не открывается.`,
+      );
     onProgress?.(
       `Подтвердите «${step.name}» в MetaMask · ${i + 1} из ${steps.length}`,
     );
@@ -284,10 +289,10 @@ export async function queueControl(
   if (action === "resume") requireQueueSessions(q.plan, q.cursor, q.steps);
   const result = await queueApi({ action, id: q.id });
   if (action === "stop" && result.queue.status === "Stopping")
-    await cancelQueueOrder(result.queue, true);
+    await cancelQueueOrder(result.queue);
   return result;
 }
-async function cancelQueueOrder(q: OrderQueue, allowOwner = false) {
+async function cancelQueueOrder(q: OrderQueue) {
   const step = q.steps[q.cursor],
     id = step?.orderId ?? (step ? receipt(q, step) : undefined);
   if (!step || !id)
@@ -301,17 +306,7 @@ async function cancelQueueOrder(q: OrderQueue, allowOwner = false) {
     throw Error(
       `Переподключите владельца «${step.name}» в настройках API, чтобы отменить текущую заявку.`,
     );
-  let response = await client.cancelOrders({ orderIds: [id] });
-  if (allowOwner && Object.keys(response.notCanceled).length) {
-    const wallet = useWorkspace
-      .getState()
-      .data.wallets.find((w) => w.id === step.walletId);
-    if (wallet) {
-      const { withdrawalOwner } = await import("./live-wallet");
-      const owner = await withdrawalOwner(wallet);
-      response = await owner.cancelWalletOrders({ orderIds: [id] });
-    }
-  }
+  const response = await client.cancelOrders({ orderIds: [id] });
   await queueApi({
     action: "observe",
     id: q.id,

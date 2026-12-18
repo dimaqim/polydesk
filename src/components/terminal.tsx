@@ -29,6 +29,7 @@ import { OrdersPage, PositionsPage, WalletsPage } from "./management";
 import { fastSpring } from "./motion-tokens";
 import { ActivityPage, FundingPage, SettingsPage } from "./operations";
 import { Overview } from "./overview";
+import { AccountsPage } from "./accounts";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { CounterScope } from "./counter-text";
@@ -39,6 +40,7 @@ const DevAnnotations = dynamic(() => import("./dev-annotations"), {
 const nav = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "wallets", label: "Wallets", icon: Wallet },
+  { id: "accounts", label: "Схема счетов", icon: Wallet },
   { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
   { id: "orders", label: "Orders", icon: BookOpen },
   { id: "positions", label: "Positions", icon: ListFilter },
@@ -49,6 +51,7 @@ export function Terminal() {
   const path = usePathname();
   const router = useRouter();
   const current = path === "/" ? "overview" : path.split("/")[1];
+  const label = nav.find((item) => item.id === current)?.label ?? "Settings";
   const store = useWorkspace(
     useShallow((state) => ({
       ready: state.ready,
@@ -180,10 +183,9 @@ export function Terminal() {
     return () => clearTimeout(id);
   }, [store.toast]);
   useEffect(() => {
-    document.title = `${ru(current[0].toUpperCase() + current.slice(1))} — PolyDesk`;
-  }, [current]);
+    document.title = `${ru(label)} — PolyDesk`;
+  }, [label]);
   const reduced = useReducedMotion();
-  const label = current[0].toUpperCase() + current.slice(1);
   if (![...nav.map((n) => n.id), "settings"].includes(current)) return null;
   return (
     <div className={`app-shell ${store.compact ? "density-compact" : ""}`}>
@@ -306,6 +308,8 @@ export function Terminal() {
                 <TradeWorkspace />
               ) : current === "wallets" ? (
                 <WalletsPage />
+              ) : current === "accounts" ? (
+                <AccountsPage />
               ) : current === "orders" ? (
                 <OrdersPage />
               ) : current === "positions" ? (
@@ -322,7 +326,7 @@ export function Terminal() {
         )}
       </main>
       <nav className="mobile-nav" aria-label={ru("Mobile navigation")}>
-        {["overview", "trade", "wallets", "activity"].map((id) => {
+        {["overview", "trade", "wallets", "funding", "activity"].map((id) => {
           const n = nav.find((n) => n.id === id)!;
           return (
             <Link
@@ -346,7 +350,7 @@ export function Terminal() {
         <button
           onClick={() => setMore(true)}
           className={
-            ["orders", "positions", "funding", "settings"].includes(current)
+            ["orders", "positions", "accounts", "settings"].includes(current)
               ? "active"
               : ""
           }
