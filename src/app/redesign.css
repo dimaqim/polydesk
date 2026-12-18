@@ -34,6 +34,7 @@
   --primary-ink: #191d27;
   --nav-fill: #e8e6ed;
   --nav-ink: #17141e;
+  --nav-label: #f3f4f7;
   --panel-edge: #ffffff06;
   --surface-inset: #101419;
   --capital-bg: #1d1b26;
@@ -84,6 +85,7 @@
   --primary-ink: #fff;
   --nav-fill: #1a1e28;
   --nav-ink: #fff;
+  --nav-label: #000;
   --panel-edge: #ffffff;
   --surface-inset: #f4f5f8;
   --capital-bg: #fff;
@@ -263,7 +265,12 @@ small {
   font-weight: 500;
   isolation: isolate;
   min-height: 40px;
-  color: var(--muted);
+  color: var(--nav-label);
+}
+@media (hover: hover) {
+  .desktop-nav a:not(.active):hover {
+    color: var(--nav-label);
+  }
 }
 .desktop-nav a.active {
   color: var(--nav-ink);
@@ -2170,7 +2177,9 @@ small {
     box-shadow: var(--mobile-nav-shadow);
   }
   .mobile-nav a,
-  .mobile-nav button {
+  .mobile-nav button,
+  .mobile-nav .active {
+    color: var(--nav-label);
     font-size: 12px;
     min-height: 48px;
     gap: 5px;
