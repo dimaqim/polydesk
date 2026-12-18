@@ -186,11 +186,6 @@ export function WalletsPage() {
             }}
             label="Подключения кошельков"
           />
-          <span className="muted">
-            {archived
-              ? "История сохранена · можно восстановить"
-              : "Торговые счета Polymarket · Main подключается в «Переводах»"}
-          </span>
         </div>
         <div className="filter-bar">
           <Button
@@ -482,7 +477,7 @@ export function WalletsPage() {
                 ? "Удаление подключения сохраняет историю и возможность восстановления."
                 : activeWallets.length
                   ? ru("Try a different name, address or group.")
-                  : "Нажмите «Добавить кошелёк» сверху и подключите Бобу, Славика и Стаса по одному. Main используется отдельно в «Переводах»."
+                  : "Добавьте торговый счёт по адресу кошелька Polymarket."
             }
             action={
               <Button
@@ -847,7 +842,7 @@ export function OrdersPage() {
         ]}
       />
       <AccountRefresh />
-      <Panel>
+      <Panel className="orders-panel">
         <div className="filter-bar">
           <SearchBox
             value={search}
@@ -1004,8 +999,8 @@ export function OrdersPage() {
                       <th>{ru("Outcome")}</th>
                       <th>{ru("Side / type")}</th>
                       <th>Лимит / исполнение</th>
-                      <th>{ru("Quantity")}</th>
-                      <th>{ru("Filled / remaining")}</th>
+                      <th>Доли</th>
+                      <th>Исполнение</th>
                       <th>{ru("Status")}</th>
                       <th>{ru("Created")}</th>
                       <th />
@@ -1087,8 +1082,19 @@ export function OrdersPage() {
                             <CounterText>{ru(number(o.quantity))}</CounterText>
                           </td>
                           <td data-label={ru("Filled / remaining")}>
-                            <CounterText>{ru(number(o.filled))}</CounterText> /{" "}
-                            <CounterText>{ru(number(o.remaining))}</CounterText>
+                            <strong>
+                              <CounterText>{ru(number(o.filled))}</CounterText>{" "}
+                              из{" "}
+                              <CounterText>
+                                {ru(number(o.quantity))}
+                              </CounterText>
+                            </strong>
+                            <small>
+                              Осталось{" "}
+                              <CounterText>
+                                {ru(number(o.remaining))}
+                              </CounterText>
+                            </small>
                           </td>
                           <td data-label={ru("Status")}>
                             <Status status={o.status} />

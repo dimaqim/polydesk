@@ -13,6 +13,7 @@ import {
   CircleDot,
   CloudSnow,
   Gamepad2,
+  Info,
   Landmark,
   MoreHorizontal,
   Rocket,
@@ -134,6 +135,62 @@ export function Field({
 }
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`input ${props.className ?? ""}`} />;
+}
+export function InfoTip({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const root = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
+  return (
+    <span
+      className="info-tip"
+      ref={root}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") setOpen(true);
+      }}
+      onPointerLeave={() => setOpen(false)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          event.stopPropagation();
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) setOpen(true);
+        }}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Info size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <span className="info-tip-content" id={id} role="tooltip">
+          {children}
+        </span>
+      )}
+    </span>
+  );
 }
 export function Select({
   children,

@@ -42,7 +42,7 @@ async function login(
   await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
 }
 
-async function expectRenderedMontserrat(
+async function expectRenderedPlex(
   page: import("@playwright/test").Page,
   selectors: string[],
 ) {
@@ -65,7 +65,7 @@ async function expectRenderedMontserrat(
       expect(
         fonts.every(
           (font) =>
-            font.isCustomFont && font.familyName.startsWith("Montserrat"),
+            font.isCustomFont && font.familyName.startsWith("IBM Plex Sans"),
         ),
         JSON.stringify({ selector, fonts }),
       ).toBe(true);
@@ -75,11 +75,11 @@ async function expectRenderedMontserrat(
   }
 }
 
-test("Russian headings, labels and buttons render actual Montserrat glyphs without Arial fallback", async ({
+test("Russian headings, labels and buttons render actual IBM Plex Sans glyphs without Arial fallback", async ({
   page,
 }) => {
   await page.goto("/login");
-  await expectRenderedMontserrat(page, ["h1", "label", "button[type=submit]"]);
+  await expectRenderedPlex(page, ["h1", "label", "button[type=submit]"]);
 });
 
 test("private routes require a real verified session", async ({
@@ -134,7 +134,50 @@ test("empty accounts render all eight pages in both themes without seeded funds 
       ]) {
         await page.goto(`/${section}`);
         await expect(page.locator(".page-content")).toBeVisible();
-        if (width === 1512) await expectRenderedMontserrat(page, ["h1"]);
+        await expect(page.locator(".topbar .theme-sun")).toHaveCount(0);
+        if (section === "")
+          await expect(page.locator(".performance-canvas")).toHaveCount(0);
+        if (section === "wallets" && width === 1512) {
+          const tabs = page.getByRole("group", {
+            name: "Подключения кошельков",
+            exact: true,
+          });
+          const active = tabs.getByRole("button", {
+            name: "Активные",
+            exact: true,
+          });
+          const removed = tabs.getByRole("button", {
+            name: "Удалённые",
+            exact: true,
+          });
+          await removed.click();
+          await expect(removed).toHaveAttribute("aria-pressed", "true");
+          expect(
+            await removed.evaluate(
+              (el) => getComputedStyle(el).backgroundColor,
+            ),
+          ).not.toBe(
+            await active.evaluate((el) => getComputedStyle(el).backgroundColor),
+          );
+          await active.click();
+          await expect(active).toHaveAttribute("aria-pressed", "true");
+        }
+        if (section === "funding" && width === 1512) {
+          const help = page.getByRole("button", {
+            name: "Как работает перевод",
+            exact: true,
+          });
+          await help.hover();
+          await expect(page.getByRole("tooltip")).toBeVisible();
+          await help.focus();
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("tooltip")).toHaveCount(0);
+          await help.press("Enter");
+          await expect(page.getByRole("tooltip")).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("tooltip")).toHaveCount(0);
+        }
+        if (width === 1512) await expectRenderedPlex(page, ["h1"]);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width + 1);

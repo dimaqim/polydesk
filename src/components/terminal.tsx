@@ -13,16 +13,13 @@ import {
   Check,
   LayoutDashboard,
   ListFilter,
-  Moon,
   MoreHorizontal,
   Plus,
   Settings,
-  Sun,
   Wallet,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useTheme } from "next-themes";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,10 +36,6 @@ import { OrderQueueRunner } from "./order-queue";
 const DevAnnotations = dynamic(() => import("./dev-annotations"), {
   ssr: false,
 });
-const PageShader = dynamic(
-  () => import("./shader-background").then((m) => m.ShaderBackground),
-  { ssr: false },
-);
 const nav = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "wallets", label: "Wallets", icon: Wallet },
@@ -56,7 +49,6 @@ export function Terminal() {
   const path = usePathname();
   const router = useRouter();
   const current = path === "/" ? "overview" : path.split("/")[1];
-  const { resolvedTheme, setTheme } = useTheme();
   const store = useWorkspace(
     useShallow((state) => ({
       ready: state.ready,
@@ -196,13 +188,6 @@ export function Terminal() {
   return (
     <div className={`app-shell ${store.compact ? "density-compact" : ""}`}>
       {store.ready && <OrderQueueRunner workspaceId={store.workspaceId} />}
-      <div className="site-background" aria-hidden="true">
-        <PageShader
-          surface="page"
-          light={resolvedTheme === "light"}
-          reducedMotion={!!reduced}
-        />
-      </div>
       <a className="skip-link" href="#main">
         {ru("Skip to content")}
       </a>
@@ -264,15 +249,6 @@ export function Terminal() {
             }}
           >
             <LogOut size={17} />
-          </IconButton>
-          <IconButton
-            label={ru("Toggle theme")}
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
-            }
-          >
-            <Sun size={18} className="theme-sun" />
-            <Moon size={18} className="theme-moon" />
           </IconButton>
           <Link
             className={`icon-button settings-link ${current === "settings" ? "active" : ""}`}

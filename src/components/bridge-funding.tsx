@@ -25,6 +25,7 @@ import {
   ErrorMessage,
   Field,
   Input,
+  InfoTip,
   money,
   Panel,
   Select,
@@ -205,7 +206,6 @@ export function FundingPage() {
             label: `Main · ${network.symbol}`,
             value: source ? money(source.balance) : "—",
             badge: network.chain.name,
-            detail: "Доступно в выбранной сети",
           },
           {
             label: "На торговых счетах",
@@ -214,25 +214,29 @@ export function FundingPage() {
                 ? money(wallets.reduce((n, w) => n + w.cash, 0))
                 : "—",
             badge: "pUSD · Polygon",
-            detail: "Только подтверждённые балансы",
           },
           {
             label: withdrawal ? "Счета к выводу" : "Счета к пополнению",
             value: String(selected.length),
             badge: "Выбрано",
-            detail: "Отдельный маршрут для каждого счёта",
           },
           {
             label: "Сумма переводов",
             value: Number.isFinite(total) ? money(total) : "—",
             badge: withdrawal ? "pUSD" : network.symbol,
-            detail: "Комиссии моста — в расчёте ниже",
           },
         ]}
       />
       <div className="bridge-workspace">
         <Panel className="bridge-form">
-          <h2>Перевод средств</h2>
+          <div className="compact-section-heading">
+            <h2>Перевод средств</h2>
+            <InfoTip label="Как работает перевод">
+              {withdrawal
+                ? "Вывод подтверждается владельцем торгового счёта. На Main поступает USDC в выбранной сети. Торговый ключ не разрешает вывод."
+                : `Main отправляет USDC или USDC.e через мост. На торговый счёт поступает pUSD в Polygon. Для комиссии нужен ${network.chain.nativeCurrency.symbol} в выбранной сети. Балансы USDC и USDC.e учитываются отдельно.`}
+            </InfoTip>
+          </div>
           <div
             className="funding-direction"
             role="group"
@@ -273,11 +277,6 @@ export function FundingPage() {
             ))}
           </div>
           <>
-            <p className="muted">
-              {withdrawal
-                ? "pUSD выводится с торгового счёта через официальный мост в USDC на Main. Подписывает владелец счёта; торговая сессия не может выводить деньги. Выберите Main получателем, затем нужного владельца в MetaMask для подписи."
-                : "Main отправляет выбранный USDC или USDC.e напрямую на мост торгового счёта. На Polymarket поступает pUSD в Polygon. Промежуточный перевод на MetaMask Бобы, Стаса или Славика не требуется."}
-            </p>
             <Field
               label={
                 withdrawal
@@ -308,11 +307,6 @@ export function FundingPage() {
                   ))}
               </Select>
             </Field>
-            <p className="muted">
-              {withdrawal
-                ? "Main получит USDC в выбранной сети. Проверьте сеть и адрес получателя в расчёте."
-                : `Выбран ${network.symbol} в сети ${network.chain.name}. Для комиссии нужен ${network.chain.nativeCurrency.symbol} на Main в этой же сети. USDC и USDC.e имеют разные балансы: выберите тот токен, который у вас есть.`}
-            </p>
             <Button
               variant="primary"
               disabled={!!busy}
@@ -399,14 +393,15 @@ export function FundingPage() {
                 </DetailRow>
               </>
             )}
-            {supportedAsset && (
-              <p className="muted">
-                Минимум на каждый счёт в этой сети:{" "}
-                {money(supportedAsset.minCheckoutUsd)}. Поддержка и минимум
-                проверяются ещё раз при расчёте.
-              </p>
-            )}
-            <h3>Торговые счета и суммы</h3>
+            <div className="compact-section-heading">
+              <h3>Счета и суммы</h3>
+              {supportedAsset && (
+                <span className="funding-minimum">
+                  От {money(supportedAsset.minCheckoutUsd)} на счёт
+                </span>
+              )}
+            </div>
+
             <Button
               disabled={!!busy || !eligible.length}
               onClick={() => {
@@ -561,27 +556,28 @@ export function FundingPage() {
             </Button>
           </>
           {withdrawal && (
-            <p className="muted">
-              Ограничения Relayer и Polymarket не обходятся. Если вывод
-              ограничен настройками аккаунта, используйте{" "}
-              <a
-                className="text-link"
-                href="https://polymarket.com/portfolio"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                официальный вывод Polymarket
-              </a>
-              . Список разрешённых получателей проверяется и изменяется на
-              Polymarket.
-            </p>
+            <a
+              className="text-link"
+              href="https://polymarket.com/portfolio"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Вывести на Polymarket <ExternalLink size={13} />
+            </a>
           )}
           {busy && <p role="status">{busy}</p>}
           <ErrorMessage>{error}</ErrorMessage>
           {notice && <p role="status">{notice}</p>}
         </Panel>
         <Panel className="bridge-review">
-          <h2>Маршрут и подтверждение</h2>
+          <div className="compact-section-heading">
+            <h2>Маршрут и подтверждение</h2>
+            <InfoTip label="Подтверждение перевода">
+              {withdrawal
+                ? "Каждый вывод подтверждает владелец соответствующего счёта. Возможны ограничения получателей на Polymarket."
+                : "MetaMask запрашивает подтверждение для каждой транзакции. Зачисление подтверждается отдельно после обработки мостом."}
+            </InfoTip>
+          </div>
           <>
             <DetailRow label="Источник">
               {withdrawal
@@ -597,11 +593,6 @@ export function FundingPage() {
             >
               <CounterText>{money(total)}</CounterText>
             </DetailRow>
-            <p className="muted">
-              {withdrawal
-                ? "Вывод каждого счёта подтверждается его владельцем в MetaMask и отправляется через Relayer. Сумма получения USDC и сроки указаны в расчёте."
-                : `Переводы можно отправить одной кнопкой; MetaMask подтвердит каждую транзакцию. Комиссия сети оплачивается в ${network.chain.nativeCurrency.symbol}. Зачисление зависит от работы моста.`}
-            </p>
             {plans.filter((p) => p.status === "Prepared").length > 1 && (
               <Button
                 variant="primary"
@@ -669,20 +660,23 @@ export function FundingPage() {
                   <DetailRow label="Время ≈">
                     {Math.ceil(p.quote.estCheckoutTimeMs / 1000)} с
                   </DetailRow>
-                  <span className="muted">
-                    Адрес моста · {fundingNetwork(p.chain_id).chain.name}
-                  </span>
-                  <code>
-                    {p.bridge_address === zeroAddress
-                      ? "Создаётся при подтверждении вывода"
-                      : p.bridge_address}
-                  </code>
-                  <span className="muted">
-                    {p.direction === "Withdrawal"
-                      ? `Main · ${fundingNetwork(p.destination_chain_id ?? 137).chain.name}`
-                      : "Конечный торговый счёт · Polygon"}
-                  </span>
-                  <code>{p.recipient_address ?? p.trading_address}</code>
+                  <details className="bridge-address-details">
+                    <summary>Адреса перевода</summary>
+                    <span className="muted">
+                      Адрес моста · {fundingNetwork(p.chain_id).chain.name}
+                    </span>
+                    <code>
+                      {p.bridge_address === zeroAddress
+                        ? "Создаётся при подтверждении вывода"
+                        : p.bridge_address}
+                    </code>
+                    <span className="muted">
+                      {p.direction === "Withdrawal"
+                        ? `Main · ${fundingNetwork(p.destination_chain_id ?? 137).chain.name}`
+                        : "Конечный торговый счёт · Polygon"}
+                    </span>
+                    <code>{p.recipient_address ?? p.trading_address}</code>
+                  </details>
                   <p>{bridgeStatusLabel(p.status)}</p>
                   {p.status === "Prepared" && !pendingBridgeHashes()[p.id] ? (
                     <Button
@@ -726,8 +720,7 @@ export function FundingPage() {
               ))
             ) : (
               <p className="muted">
-                Выберите счета и рассчитайте переводы. Адреса и комиссии
-                появятся здесь до отправки средств.
+                Выберите счета и нажмите «Рассчитать переводы».
               </p>
             )}
           </>

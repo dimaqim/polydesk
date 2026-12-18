@@ -8,22 +8,31 @@ import "./globals.css";
 import "./redesign.css";
 import "./trade.css";
 import "./wallets.css";
+import "./workspace.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
-const montserrat = localFont({
-  src: "./fonts/montserrat-latin-wght-normal.woff2",
-  weight: "100 900",
+const plex = localFont({
+  src: "./fonts/ibm-plex-sans-latin-wght-normal.woff2",
+  weight: "100 700",
   style: "normal",
   variable: "--font-ui",
   display: "swap",
-  // A generated Arial fallback here would capture Cyrillic before the next face.
+  // Keep the Cyrillic face ahead of system fallbacks.
   adjustFontFallback: false,
 });
-const montserratCyrillic = localFont({
-  src: "./fonts/montserrat-cyrillic-wght-normal.woff2",
-  weight: "100 900",
+const plexCyrillic = localFont({
+  src: "./fonts/ibm-plex-sans-cyrillic-wght-normal.woff2",
+  weight: "100 700",
   style: "normal",
   variable: "--font-ui-cyrillic",
+  display: "swap",
+  adjustFontFallback: false,
+});
+const plexMono = localFont({
+  src: "./fonts/ibm-plex-mono-latin-400-normal.woff2",
+  weight: "400",
+  style: "normal",
+  variable: "--font-mono",
   display: "swap",
   adjustFontFallback: false,
 });
@@ -48,7 +57,7 @@ export default function RootLayout({
       lang="ru"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${montserrat.variable} ${montserratCyrillic.variable}`}
+      className={`${plex.variable} ${plexCyrillic.variable} ${plexMono.variable}`}
     >
       <body>
         <Providers>

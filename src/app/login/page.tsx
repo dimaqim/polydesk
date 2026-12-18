@@ -1,14 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ShieldCheck, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { browserSupabase } from "@/lib/supabase/client";
 import { Button, Input, Field, ErrorMessage } from "@/components/ui";
 export default function Login() {
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
   const [mode, setMode] = useState<"login" | "register" | "reset" | "recovery">(
     "login",
   );
@@ -91,14 +89,6 @@ export default function Login() {
       <div className="auth-brand">
         PolyDesk<span>Торговое пространство</span>
       </div>
-      <button
-        className="icon-button auth-theme"
-        aria-label="Переключить тему"
-        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-      >
-        <Sun size={18} className="theme-sun" />
-        <Moon size={18} className="theme-moon" />
-      </button>
       <section className="panel auth-panel">
         <div className="auth-symbol">
           <ShieldCheck size={26} />
