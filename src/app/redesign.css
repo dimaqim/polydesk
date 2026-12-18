@@ -2,18 +2,18 @@
 :root,
 [data-theme="dark"] {
   --panel-shadow: 0 3px 14px #222b3b03;
-  --panel-light-border: #e8eaf0;
+  --panel-light-border: var(--border);
   --nav-shadow: 0 2px 4px #0000000a;
   --capital-lighting: #49345966;
   --capital-cash: #b7a4db;
-  --capital-border: #e7e8ee;
+  --capital-border: var(--border);
   --capital-shadow: 0 4px 18px #222b3b04;
   --mobile-nav-shadow: 0 -4px 20px #00000009;
   --bg: #0d1015;
   --panel: #15191f;
   --elevated: #1d222b;
   --hover: #252b35;
-  --border: #2a303a;
+  --border: #36393f;
   --text: #f3f4f7;
   --muted: #a4a9b5;
   --subtle: #9299a7;
@@ -63,7 +63,7 @@
   --panel: #fff;
   --elevated: #f3f4f7;
   --hover: #eceef3;
-  --border: #e5e7ec;
+  --border: #d9dce1;
   --text: #171b25;
   --muted: #596170;
   --subtle: #626b79;
@@ -1195,7 +1195,7 @@ small {
   gap: 22px;
 }
 .transfer-route {
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-inset);
   padding: var(--space-5);
@@ -1382,7 +1382,7 @@ small {
   padding: var(--space-4);
   border-radius: 10px;
   background: var(--surface-inset);
-  border: 0;
+  border: 1px solid var(--border);
   font-size: 13px;
 }
 .preview-row p,
@@ -1392,7 +1392,7 @@ small {
 .preview-stats {
   padding: var(--space-4) var(--space-5);
   border-radius: 12px;
-  border: 0;
+  border: 1px solid var(--border);
   background: var(--surface-inset);
 }
 .dropdown {
@@ -3000,7 +3000,7 @@ body {
     #4c3565 46%,
     #30213f 100%
   );
-  border-color: #7e6495;
+  border-color: #818186;
   color: #fff;
 }
 .summary-card-featured .summary-card-heading > span:first-child,
