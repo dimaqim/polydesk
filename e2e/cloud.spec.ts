@@ -807,14 +807,12 @@ test("trade separates real events, exposes inline choices and keeps the layout r
     await expect(
       composer.getByRole("radiogroup", { name: label, exact: true }),
     ).toBeVisible();
-  await composer.locator("summary").click();
   await expect(
-    composer.getByRole("combobox", { name: "Срок действия", exact: true }),
+    composer.getByRole("radiogroup", { name: "Срок действия", exact: true }),
   ).toBeVisible();
   await expect(
-    composer.getByRole("combobox", { name: "Распределение", exact: true }),
+    composer.getByRole("radiogroup", { name: "Распределение", exact: true }),
   ).toBeVisible();
-  await composer.locator("summary").click();
   await composer.getByRole("radio", { name: "Продажа", exact: true }).click();
   await expect(
     composer.getByRole("radio", { name: "Продажа", exact: true }),
@@ -823,24 +821,10 @@ test("trade separates real events, exposes inline choices and keeps the layout r
   await expect(
     composer.getByRole("spinbutton", { name: "Лимитная цена", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".comparison-canvas, .order-book")).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: "Polymarket", exact: true }),
-  ).toHaveAttribute("href", /https:\/\/polymarket\.com\/event\/cs2-/);
-  await expect(page.locator(".comparison-legends button")).toHaveCount(2);
-  await expect(page.locator(".matchup-team img")).toHaveCount(2);
-  await expect
-    .poll(
-      () =>
-        page
-          .locator(".matchup-team img")
-          .evaluateAll((images) =>
-            images.every(
-              (image) => (image as HTMLImageElement).naturalWidth > 0,
-            ),
-          ),
-      { timeout: 25000 },
-    )
-    .toBe(true);
+    page.getByRole("region", { name: "Управление сделками", exact: true }),
+  ).toBeVisible();
   await composer
     .getByRole("radio", { name: "Лимитная", exact: true })
     .press("ArrowLeft");
@@ -992,13 +976,10 @@ test("live server fallback streams real books without resetting the order draft"
   await expect(page.locator(".wallet-choice[aria-checked='true']")).toHaveCount(
     chosen,
   );
-  const books = await page
-    .locator(".book-half")
-    .evaluateAll((elements) =>
-      elements.map((element) => element.getBoundingClientRect().height),
-    );
-  expect(books.length).toBe(2);
-  expect(books.every((height) => height <= 381)).toBe(true);
+  await expect(page.locator(".order-book")).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Управление сделками", exact: true }),
+  ).toBeVisible();
 });
 
 test("logout clears the previous workspace before a different account signs in", async ({
@@ -1576,6 +1557,22 @@ test("four-account trading management, card contrast and reversible finished-pos
   await expect(
     activity.getByRole("button", { name: /Отменить заявку/ }),
   ).toHaveCount(5);
+  await page.getByRole("radio", { name: "Вручную", exact: true }).click();
+  await page
+    .getByRole("spinbutton", { name: "Распределение Main", exact: true })
+    .fill("3");
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("3");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("3");
+  await page.getByRole("radio", { name: "На счёт", exact: true }).click();
   await page.getByRole("radio", { name: "Лимитная", exact: true }).click();
   await page.getByRole("radio", { name: "По очереди", exact: true }).click();
   await expect(page.getByLabel("Порядок аккаунтов")).toContainText("1. Main");

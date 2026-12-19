@@ -335,9 +335,13 @@ export function TradeComposer({
               label={
                 allocation === "% available"
                   ? "От доступного · %"
-                  : side === "Buy"
-                    ? "Сумма · pUSD"
-                    : "Количество долей"
+                  : allocation === "Custom"
+                    ? side === "Buy"
+                      ? "Всего · pUSD"
+                      : "Всего долей"
+                    : side === "Buy"
+                      ? "Сумма · pUSD"
+                      : "Количество долей"
               }
             >
               <Input
@@ -347,7 +351,13 @@ export function TradeComposer({
                 min="0"
                 max={allocation === "% available" ? 100 : undefined}
                 step="any"
-                value={amount}
+                value={
+                  allocation === "Custom"
+                    ? round(
+                        allocations.reduce((total, a) => total + a.amount, 0),
+                      )
+                    : amount
+                }
                 disabled={allocation === "Custom"}
                 onChange={(e) => updateDraft({ amount: e.target.value })}
               />
