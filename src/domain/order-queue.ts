@@ -97,6 +97,10 @@ export function observeQueueOrder(q: OrderQueue, order: OpenOrder) {
   )
     throw Error("Заявка Polymarket не совпадает с текущим шагом очереди.");
   const filled = parseUnits(order.sizeMatched, 8);
+  if (filled > parseUnits(step.size, 8))
+    throw Error(
+      "Заявка Polymarket вернула объём выше размера лимитной заявки. Очередь остановлена для проверки.",
+    );
   if (filled < parseUnits(step.filled ?? "0", 8))
     throw Error(
       "Заявка Polymarket вернула более старый объём исполнения. Повторите проверку.",

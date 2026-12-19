@@ -63,3 +63,15 @@ describe("concurrent metadata recovery", () => {
     ).toEqual({ updatedAt: 1, amount: "0" });
   });
 });
+it("merges independent position hiding and restoration across tabs without changing holdings", () => {
+  const original = emptyWorkspace();
+  original.settings.hiddenPositions = ["old"];
+  const base = workspaceDocument(original),
+    local = structuredClone(original),
+    remote = structuredClone(original);
+  local.settings.hiddenPositions = ["mine"];
+  remote.settings.hiddenPositions = ["old", "other"];
+  const merged = rebaseWorkspace(base, local, remote);
+  expect(merged.settings.hiddenPositions?.sort()).toEqual(["mine", "other"]);
+  expect(merged.positions).toEqual(remote.positions);
+});

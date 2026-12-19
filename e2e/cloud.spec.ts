@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createClient, type User } from "@supabase/supabase-js";
 import crypto from "node:crypto";
+import { seed as uiFixture } from "../tests/fixtures/workspace";
 import AxeBuilder from "@axe-core/playwright";
 import { ownerWallets } from "../src/domain/wallet-identity";
 import { workspaceFromCloud, workspaceDocument } from "../src/domain/cloud";
@@ -1147,7 +1148,9 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   for (const width of [1512, 1280, 1024]) {
     await page.setViewportSize({ width, height: 827 });
     await expect(page.locator(".composer-submit")).toBeInViewport();
-    await expect(page.locator(".comparison-canvas")).toBeInViewport();
+    await expect(page.locator(".comparison-canvas, .order-book")).toHaveCount(
+      0,
+    );
     const panels = page.locator(
       ".trade-layout > .market-catalog, .trade-layout > .composer",
     );
@@ -1195,11 +1198,11 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
       exact: true,
     }),
   ).toHaveValue(link);
-  await page.locator(".execution-settings summary").click();
+  await expect(page.locator(".execution-settings")).toBeVisible();
   await page
-    .getByRole("combobox", { name: "Распределение", exact: true })
+    .getByRole("radiogroup", { name: "Распределение", exact: true })
+    .getByRole("radio", { name: "Общий", exact: true })
     .click();
-  await page.getByRole("option", { name: "Общий бюджет", exact: true }).click();
   await page.keyboard.press("Tab");
   await page
     .getByRole("button", { name: "Срок и распределение", exact: true })
@@ -1207,7 +1210,7 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await page.locator(".execution-settings summary").click();
+  await expect(page.locator(".execution-settings")).toBeVisible();
   await page.screenshot({
     path: "qa/Торговля десктоп.png",
     animations: "disabled",
@@ -1227,56 +1230,48 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   expect(errors).toEqual([]);
 });
 
-test("desktop stream keeps its book through stale workspace reads and genuine empty snapshots", async ({
+test("compact trading keeps live quotes and exposes queue controls without charts", async ({
   page,
   context,
 }) => {
-  test.skip(
-    process.env.LIVE_MARKET_TEST !== "1",
-    "Uses real upstream market metadata and controlled public quote frames.",
-  );
+  test.skip(process.env.LIVE_MARKET_TEST !== "1", "Uses real event metadata.");
   test.setTimeout(120000);
   await login(page);
   const cookie = (await context.cookies())
-    .filter((item) => item.name.startsWith("sb-"))
-    .map((item) => `${item.name}=${item.value}`)
+    .filter((c) => c.name.startsWith("sb-"))
+    .map((c) => `${c.name}=${c.value}`)
     .join("; ");
-  const timestamp = Math.floor(Date.now() / 300000) * 300;
-  const link = `https://polymarket.com/event/btc-updown-5m-${timestamp}`;
-  const upstream = await page.request.get(
+  const timestamp = Math.floor(Date.now() / 300000) * 300,
+    link = `https://polymarket.com/event/btc-updown-5m-${timestamp}`;
+  const response = await page.request.get(
     `https://polydesk-ten.vercel.app/api/markets?details=0&url=${encodeURIComponent(link)}`,
     { headers: { cookie }, timeout: 45000 },
   );
-  expect(upstream.ok(), await upstream.text()).toBe(true);
-  const marketData = await upstream.json();
-  await context.route("**/api/markets?**", (route) =>
-    route.fulfill({ json: marketData }),
+  expect(response.ok()).toBe(true);
+  const metadata = await response.json();
+  await context.route("**/api/markets?**", (r) =>
+    r.fulfill({ json: metadata }),
   );
-  let stream: import("@playwright/test").WebSocketRoute | undefined;
-  let assets: string[] = [];
-  let time = Date.now();
-  const frame = (empty = false) =>
-    JSON.stringify(
-      assets.map((asset_id) => ({
-        event_type: "book",
-        asset_id,
-        timestamp: String(++time),
-        bids: empty ? [] : [{ price: "0.41", size: "12345" }],
-        asks: empty ? [] : [{ price: "0.43", size: "23456" }],
-      })),
-    );
   await context.routeWebSocket(
     "wss://ws-subscriptions-clob.polymarket.com/**",
     (socket) => {
-      stream = socket;
       socket.onMessage((message) => {
         if (message === "PING") {
           socket.send("PONG");
           return;
         }
-        const subscription = JSON.parse(String(message));
-        assets = subscription.assets_ids;
-        socket.send(frame());
+        const sub = JSON.parse(String(message));
+        socket.send(
+          JSON.stringify(
+            sub.assets_ids.map((asset_id: string) => ({
+              event_type: "book",
+              asset_id,
+              timestamp: String(Date.now()),
+              bids: [{ price: "0.41", size: "12345" }],
+              asks: [{ price: "0.43", size: "23456" }],
+            })),
+          ),
+        );
       });
     },
   );
@@ -1288,79 +1283,56 @@ test("desktop stream keeps its book through stale workspace reads and genuine em
     .getByRole("button", { name: "Открыть рынок", exact: true })
     .click();
   await expect(page.locator('[data-feed-status="live"]')).toBeVisible();
-  const bidQuantity = page
-    .locator(".book-row.bid")
-    .first()
-    .locator("span")
-    .nth(1);
-  await expect
-    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
-    .toBe("12345");
-  await expect(page.locator(".cloud-status")).toHaveAttribute(
-    "data-state",
-    "saved",
+  await expect(
+    page.locator(
+      ".comparison-canvas, .order-book, .execution-settings summary",
+    ),
+  ).toHaveCount(0);
+  await expect(page.locator(".market-reference-price strong")).toContainText(
+    "43¢",
   );
-  const initial = await page.locator(".order-book").boundingBox();
-  // Model an old database snapshot, keeping all financial records unchanged.
-  let reads = 0;
   await context.route("**/api/workspace", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    const response = await route.fetch();
-    const raw = await response.json();
-    for (const market of raw.markets)
-      for (const outcome of market.outcomes) {
-        outcome.bids = [];
-        outcome.asks = [];
-        outcome.history = [];
+    const r = await route.fetch(),
+      raw = await r.json();
+    for (const m of raw.markets)
+      for (const o of m.outcomes) {
+        o.bids = [];
+        o.asks = [];
+        o.history = [];
       }
-    reads++;
-    await route.fulfill({ response, json: raw });
+    return route.fulfill({ response: r, json: raw });
   });
+  const read = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/api/workspace" &&
+      r.request().method() === "GET",
+  );
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await expect.poll(() => reads).toBeGreaterThan(0);
-  await expect
-    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
-    .toBe("12345");
-  // A genuinely empty upstream snapshot must clear levels, not revive cached liquidity.
-  stream!.send(frame(true));
-  await expect(page.locator(".book-row")).toHaveCount(0);
+  await read;
+  await expect(page.locator(".market-reference-price strong")).toContainText(
+    "43¢",
+  );
+  await page.getByRole("radio", { name: "Лимитная", exact: true }).click();
+  await page.getByRole("radio", { name: "По очереди", exact: true }).click();
   await expect(
-    page.getByText("Нет заявок на покупку", { exact: true }),
+    page.getByRole("button", { name: "Проверить очередь", exact: true }),
   ).toBeVisible();
-  const empty = await page.locator(".order-book").boundingBox();
-  expect(empty?.height).toBe(initial?.height);
-  stream!.send(frame());
-  await expect
-    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
-    .toBe("12345");
-  const help = page.getByRole("button", {
-    name: "Ликвидность стакана",
-    exact: true,
-  });
-  await help.scrollIntoViewIfNeeded();
-  await help.hover();
-  const tip = page.getByRole("tooltip");
-  await expect(tip).toBeVisible();
-  const geometry = await help.evaluate((el) => {
-    const a = el.getBoundingClientRect(),
-      t = document.querySelector('[role="tooltip"]')!.getBoundingClientRect();
-    return {
-      gap: Math.min(Math.abs(t.top - a.bottom), Math.abs(a.top - t.bottom)),
-      left: t.left,
-      right: t.right,
-      bottom: t.bottom,
-      width: innerWidth,
-      height: innerHeight,
-    };
-  });
-  expect(geometry.gap).toBeLessThanOrEqual(9);
-  expect(geometry.left).toBeGreaterThanOrEqual(11);
-  expect(geometry.right).toBeLessThanOrEqual(geometry.width - 11);
-  expect(geometry.bottom).toBeLessThanOrEqual(geometry.height - 11);
+  await expect(page.getByLabel("Порядок аккаунтов")).toBeVisible();
+  for (const width of [1512, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 827 });
+    await expect(page.locator(".composer-submit")).toBeInViewport();
+    await expect(
+      page.getByRole("region", { name: "Управление сделками", exact: true }),
+    ).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
   await page.screenshot({
-    path: "qa/Поток стакана.png",
+    path: "qa/Торговля компактно.png",
     animations: "disabled",
   });
 });
@@ -1404,4 +1376,283 @@ test("workspace read errors stop the loading screen and can be retried without s
   await expect(page.locator(".page-content")).toBeVisible();
   await expect(page.locator(".workspace-error")).toHaveCount(0);
   expect(writes).toBe(0);
+});
+
+test("four-account trading management, card contrast and reversible finished-position hiding", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  // Financial fixtures exist only in mocked browser GET responses. No financial rows
+  // are written to Supabase, and the test never confirms a sale or cancellation.
+  const state = uiFixture();
+  state.wallets = state.wallets.slice(0, 4).map((w, i) => ({
+    ...w,
+    name: ["Main", "Slavik", "Стас", "Боба"][i],
+    walletType: "watch" as const,
+    signingMode: "none" as const,
+    connectionStatus: "Watching" as const,
+    signerAddress: `0x${String(i + 1).repeat(40)}`,
+    cash: 100,
+    realized: 5,
+    balanceKnown: true,
+  }));
+  state.groups = [];
+  state.selectedWallets = state.wallets.map((w) => w.id);
+  const m = {
+    ...state.markets[0],
+    source: "polymarket" as const,
+    version: "v2" as const,
+    status: "Open" as const,
+    acceptingOrders: true,
+    eventTitle: "Тестовый матч",
+    eventSlug: "cs2-ui-check",
+    slug: "cs2-ui-check",
+    name: "Тестовый матч",
+    category: "Киберспорт",
+    sportsMarketType: "moneyline",
+  };
+  m.outcomes[0] = {
+    ...m.outcomes[0],
+    name: "Команда A",
+    tokenId: "123",
+    price: 0.6,
+    bids: [{ price: 0.59, quantity: 100 }],
+    asks: [{ price: 0.61, quantity: 100 }],
+  };
+  m.outcomes[1] = {
+    ...m.outcomes[1],
+    name: "Команда B",
+    tokenId: "456",
+    price: 0.4,
+  };
+  const old = {
+    ...m,
+    id: "old-market",
+    slug: "btc-old",
+    eventSlug: "btc-old",
+    eventTitle: "Bitcoin · 30 ноября",
+    name: "Bitcoin · 30 ноября",
+    status: "Closed" as const,
+    acceptingOrders: false,
+    outcomes: m.outcomes.map((o) => ({
+      ...o,
+      tokenId: o.tokenId === "123" ? "789" : "790",
+      price: 0,
+      bids: [],
+      asks: [],
+    })),
+  };
+  state.markets = [m, old];
+  const template = state.positions[0];
+  state.positions = state.wallets.map((w, i) => ({
+    ...template,
+    id: `position-${i}`,
+    walletId: w.id,
+    marketId: m.id,
+    outcomeId: m.outcomes[0].id,
+    quantity: 10,
+    averageEntry: 0.9,
+    status: "Open" as const,
+  }));
+  state.positions.push({
+    ...template,
+    id: "old-position",
+    walletId: state.wallets[0].id,
+    marketId: old.id,
+    outcomeId: old.outcomes[0].id,
+    quantity: 36.36,
+    status: "Open",
+  });
+  const order = state.orders[0];
+  state.orders = state.wallets.map((w, i) => ({
+    ...order,
+    id: `order-${i}`,
+    batchId: "batch",
+    walletId: w.id,
+    marketId: m.id,
+    outcomeId: m.outcomes[0].id,
+    side: "Buy" as const,
+    type: "Limit" as const,
+    tif: "GTC" as const,
+    quantity: 10,
+    filled: 0,
+    remaining: 10,
+    status: "Open" as const,
+    active: true,
+    price: 0.5,
+    source: "Polymarket",
+  }));
+  state.orders.push({
+    ...state.orders[0],
+    id: "reserved-sale",
+    side: "Sell",
+    quantity: 2,
+    remaining: 2,
+  });
+  state.activity = [];
+  state.snapshots = [];
+  state.funding = [];
+  state.rules = [];
+  let revision = 1;
+  await context.route("**/api/workspace", async (route) => {
+    if (route.request().method() === "POST") {
+      const d = route.request().postDataJSON().document;
+      state.settings = { ...state.settings, ...d.preferences.settings };
+      state.selectedWallets = d.preferences.selectedWallets;
+      return route.fulfill({ json: { revision: ++revision } });
+    }
+    return route.fulfill({
+      json: {
+        ...state,
+        id: "88888888-8888-4888-8888-888888888888",
+        revision,
+        preferences: {
+          settings: state.settings,
+          selectedWallets: state.selectedWallets,
+          groups: [],
+        },
+      },
+    });
+  });
+  await context.route("**/api/markets?**", (r) =>
+    r.fulfill({ json: { markets: [m], selectedId: m.id } }),
+  );
+  await context.route("**/api/market-stream?**", (r) =>
+    r.fulfill({ status: 503, json: { error: "controlled quote test" } }),
+  );
+  await context.routeWebSocket(
+    "wss://ws-subscriptions-clob.polymarket.com/**",
+    (s) => s.close(),
+  );
+  await context.route("**/api/wallets/sync", (r) =>
+    r.fulfill({ status: 503, json: { error: "No financial test writes" } }),
+  );
+  await context.route("**/api/wallets/metamask-balances", (r) =>
+    r.fulfill({
+      json: {
+        wallets: state.wallets.map((w) => ({
+          walletId: w.id,
+          address: w.signerAddress,
+          balances: [
+            { chainId: 1, network: "Ethereum", symbol: "USDC", amount: 3.14 },
+          ],
+        })),
+      },
+    }),
+  );
+  let submissions = 0;
+  await context.route("**/api/trade-queues", (r) => {
+    if (r.request().method() === "POST") submissions++;
+    return r.fulfill({ json: { queues: [] } });
+  });
+  await login(page);
+  await page.goto("/trade");
+  const activity = page.getByRole("region", {
+    name: "Управление сделками",
+    exact: true,
+  });
+  await expect(
+    activity.getByRole("button", { name: "Продать", exact: true }),
+  ).toHaveCount(4);
+  for (const width of [1512, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 827 });
+    await expect(activity).toBeInViewport();
+    await expect(page.locator(".composer-submit")).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+  await page.setViewportSize({ width: 1512, height: 827 });
+  await activity
+    .getByRole("button", { name: "Продать", exact: true })
+    .first()
+    .click();
+  const sale = page.getByRole("dialog");
+  await expect(sale).toContainText("8");
+  await expect(sale).toContainText("4,72");
+  await sale.getByRole("button", { name: "Назад", exact: true }).click();
+  await activity.getByRole("button", { name: "Заявки", exact: true }).click();
+  await expect(
+    activity.getByRole("button", { name: /Отменить заявку/ }),
+  ).toHaveCount(5);
+  await page.getByRole("radio", { name: "Лимитная", exact: true }).click();
+  await page.getByRole("radio", { name: "По очереди", exact: true }).click();
+  await expect(page.getByLabel("Порядок аккаунтов")).toContainText("1. Main");
+  await page
+    .getByRole("button", { name: "Поднять Slavik в очереди", exact: true })
+    .click();
+  await expect(page.getByLabel("Порядок аккаунтов")).toContainText("1. Slavik");
+  for (const width of [1512, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 827 });
+    for (const name of [
+      "Покупка",
+      "Лимитная",
+      "До отмены",
+      "На счёт",
+      "Все сразу",
+      "По очереди",
+    ])
+      await expect(
+        page.getByRole("radio", { name, exact: true }),
+      ).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 1512, height: 827 });
+  await page.screenshot({
+    path: "qa/Торговля четыре аккаунта.png",
+    animations: "disabled",
+  });
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    audit.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([]);
+  await page.goto("/positions");
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(4);
+  const colors = await page
+    .locator(".metric-positive > strong, .metric-negative > strong")
+    .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color));
+  expect(colors.length).toBe(2);
+  expect(colors.every((c) => c === "rgb(255, 255, 255)")).toBe(true);
+  await page.getByRole("button", { name: "Завершённые", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Убрать позицию Bitcoin · 30 ноября",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Убрать из списка", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(state.settings.hiddenPositions).toContain("old-position");
+  expect(state.positions.find((p) => p.id === "old-position")?.quantity).toBe(
+    36.36,
+  );
+  await page.getByRole("button", { name: "Скрытые", exact: true }).click();
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
+  await page.reload();
+  await page.getByRole("button", { name: "Скрытые", exact: true }).click();
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
+  await page.screenshot({
+    path: "qa/Позиции контраст.png",
+    animations: "disabled",
+  });
+  await page.goto("/wallets");
+  await expect(page.getByText("3,14 USDC", { exact: true })).toHaveCount(4);
+  await expect(page.locator("th .provider-metamask")).toBeVisible();
+  await expect(page.locator("th .provider-polymarket")).toBeVisible();
+  await page.screenshot({
+    path: "qa/Кошельки два баланса.png",
+    animations: "disabled",
+  });
+  expect(submissions).toBe(0);
 });

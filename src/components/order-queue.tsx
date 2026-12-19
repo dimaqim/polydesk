@@ -74,7 +74,11 @@ export function QueueLaunch({
     setError("");
     try {
       // Wait for pending metadata edits before reading the authoritative watchlist.
-      await useWorkspace.getState().retrySave();
+      await useWorkspace.getState().flush();
+      if (useWorkspace.getState().syncStatus !== "saved")
+        throw Error(
+          "Не удалось сохранить изменения. Повторите проверку очереди.",
+        );
       const result = await queueApi({
         action: "preview",
         marketId,
@@ -126,7 +130,14 @@ export function QueueLaunch({
       <Button
         variant="buy"
         className="full"
-        disabled={busy || !allocations.length || !!unavailable}
+        disabled={
+          busy ||
+          !allocations.length ||
+          allocations.some(
+            (a) => !Number.isFinite(a.amount) || a.amount <= 0,
+          ) ||
+          !!unavailable
+        }
         onClick={() => void review()}
       >
         <ListOrdered size={17} />
@@ -179,10 +190,9 @@ export function QueueLaunch({
               ))}
             </ol>
             <p className="muted">
-              Следующий счёт отправляет заявку только после полного исполнения
-              предыдущей. Частичное исполнение ожидает остаток. Цена не следует
-              за рынком. Оставьте вкладку открытой; при закрытии новые заявки
-              остановятся, выставленная останется в Polymarket.
+              Следующий аккаунт — после полного исполнения предыдущего. Оставьте
+              вкладку открытой. При закрытии очередь остановится, уже
+              размещённая заявка останется на Polymarket.
             </p>
             <p className="muted">
               На каждом выбранном Deposit Wallet должен быть включён постоянный

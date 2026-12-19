@@ -988,7 +988,7 @@ export function SummaryCards({
               </InfoTip>
             )}
           </div>
-          <strong className={item.tone}>
+          <strong className="metric-value">
             <CounterText>{item.value}</CounterText>
           </strong>
           {item.detail && /\d/.test(item.detail) && (

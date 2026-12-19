@@ -874,3 +874,383 @@ body {
   margin: 0;
   color: var(--muted);
 }
+/* The execution controls are always visible, with the same interaction as side/type. */
+.composer .execution-settings {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.composer .execution-settings > .two-fields:first-child {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.composer .execution-settings .trade-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.composer .execution-settings .trade-choices > button {
+  flex: 1;
+  min-height: 28px;
+  padding: 4px 6px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.composer .execution-settings .settings-help-row {
+  position: absolute;
+  right: 16px;
+}
+.composer .execution-settings .field > span {
+  font-size: 0.75rem;
+}
+.composer .trade-calculation {
+  margin-top: 0;
+}
+.composer .trade-metric dt {
+  min-height: 28px;
+}
+.composer .trade-metric dd {
+  font-size: 1rem;
+}
+.composer .trade-metric {
+  padding: 6px;
+}
+.composer .composer-body {
+  gap: 8px;
+}
+.trade-activity {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.trade-activity-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.trade-activity-head .text-link {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.trade-activity-head > .button {
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.trade-activity-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.trade-deals-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.trade-deals-table th {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.trade-deals-table th,
+.trade-deals-table td {
+  padding: 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.trade-deals-table th:first-child,
+.trade-deals-table td:first-child {
+  text-align: left;
+}
+.trade-deals-table td:first-child {
+  max-width: 150px;
+}
+.trade-deals-table td > span,
+.trade-deals-table small {
+  display: block;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.trade-deals-table td > span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trade-deals-table .button {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+.trade-deals-table .badge {
+  font-size: 0.6875rem;
+}
+.trade-deals-empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.position-actions {
+  white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .page-trade .trade-center {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 12px;
+  }
+  .trade-market-scroll {
+    flex: 1;
+    min-height: 180px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .trade-market-scroll > .panel {
+    margin-bottom: 12px;
+  }
+  .trade-activity {
+    flex: 0 0 180px;
+    display: flex;
+    flex-direction: column;
+  }
+  .trade-activity-scroll {
+    min-height: 0;
+    flex: 1;
+  }
+}
+/* Trading: markets and deal management, without chart or order-book panels. */
+@media (min-width: 1024px) {
+  .page-trade .trade-layout {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-rows: minmax(180px, 240px) minmax(220px, 1fr);
+    gap: 12px;
+  }
+  .page-trade .trade-layout > .market-catalog {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .page-trade .trade-center {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .page-trade .trade-layout > .composer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .trade-activity {
+    flex: 1;
+    min-height: 0;
+  }
+  .market-catalog .panel-head {
+    padding: 8px 12px;
+  }
+  .market-catalog .search-box {
+    margin: 0 12px 8px;
+    min-height: 30px;
+  }
+  .market-catalog .event-catalog {
+    padding: 0 8px 8px;
+  }
+  .catalog-event-head {
+    min-height: 36px;
+  }
+  .catalog-event-toggle {
+    padding-block: 6px;
+  }
+  .catalog-event-toggle > .market-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .catalog-event-toggle small {
+    display: none;
+  }
+  .catalog-event-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+  }
+  .catalog-event-body .catalog-categories {
+    width: 100%;
+  }
+  .catalog-event-body .catalog-market {
+    flex: 1;
+    min-width: 160px;
+  }
+  .catalog-event-body .catalog-row {
+    min-width: 170px;
+    flex: 1;
+  }
+  .catalog-item {
+    padding: 6px 8px;
+    min-height: 38px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .page-trade .trade-layout {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+}
+.queue-order-inline {
+  display: grid;
+  gap: 4px;
+  max-height: 100px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.queue-order-inline > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.queue-order-inline > div > span {
+  flex: 1;
+}
+.queue-order-inline button {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-width: 24px;
+  min-height: 24px;
+}
+.provider-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+}
+.provider-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.account-guide h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.address-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metamask-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+  min-width: 100px;
+}
+.metamask-balance > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.metamask-balance strong {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.metamask-balance small {
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+.account-funding-flow .provider-brand {
+  font-size: 0.875rem;
+}
+.composer .execution-settings > .two-fields:first-child > .field {
+  position: relative;
+}
+.composer .execution-settings {
+  position: relative;
+}
+.composer .execution-settings .settings-help-row {
+  top: 4px;
+  right: 0;
+}
+.composer > .composer-pinned {
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--border);
+}
+.composer .ordered-wallets .wallet-selection-list {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 144px;
+}
+.composer .ordered-wallets .wallet-allocation-row {
+  min-height: 32px;
+  padding-block: 2px;
+}
+.composer .ordered-wallets .wallet-choice-name {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.wallet-order-buttons {
+  display: flex;
+  gap: 4px;
+}
+.wallet-order-buttons button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.composer .trade-metric dd {
+  margin: 4px 0 0;
+}
+.composer .execution-settings > .two-fields:first-child {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.composer .execution-settings > .two-fields:first-child .trade-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.composer
+  .execution-settings
+  > .two-fields:first-child
+  .trade-choices[aria-label="Срок действия"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer .ordered-wallets .wallet-allocation-row {
+  min-height: 28px;
+  padding-block: 0;
+}
+.composer .ordered-wallets .wallet-choice {
+  min-height: 26px;
+}
+.composer .ordered-wallets .wallet-inline-amount .input {
+  min-height: 26px;
+  height: 26px;
+}
+.composer .trade-access {
+  min-height: 28px;
+  padding-block: 4px;
+}
+.composer .composer-body {
+  gap: 6px;
+}

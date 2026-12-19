@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   previous: vi.fn(),
   pages: vi.fn(),
   warning: vi.fn(),
+  wallet: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../src/lib/supabase/server", () => ({
@@ -65,6 +66,7 @@ beforeEach(() => {
     address,
     signer_address: address,
   };
+  mocks.wallet.mockReturnValue(wallet);
   mocks.auth.mockResolvedValue({
     client: {
       from: (table: string) => ({
@@ -74,7 +76,7 @@ beforeEach(() => {
         eq() {
           return this;
         },
-        single: async () => ({ data: wallet }),
+        single: async () => ({ data: mocks.wallet() }),
         then(resolve: (value: unknown) => void) {
           resolve({
             data:
@@ -134,7 +136,7 @@ beforeEach(() => {
     },
   ]);
 });
-function request() {
+function request(walletId = "wallet", signer = address) {
   return new Request("https://polydesk.example/api/wallets/sync", {
     method: "POST",
     headers: {
@@ -142,8 +144,8 @@ function request() {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      walletId: "wallet",
-      signer: address,
+      walletId,
+      signer,
       credentials: { key: "test", secret: "test", passphrase: "test" },
     }),
   });
@@ -351,3 +353,80 @@ it("re-reads an older completed budget BUY whose estimated quantity is below its
     originalQuantity: 3.8947,
   });
 });
+for (const [i, name] of ["Main", "Slavik", "Stas", "Bob"].entries()) {
+  for (const side of ["BUY", "SELL"] as const)
+    for (const phase of ["LIVE", "PARTIAL", "MATCHED"] as const) {
+      it(`reconciles ${name} ${side} limit ${phase} without corrupting quantities or another wallet`, async () => {
+        const owner = `0x${String(i + 5).repeat(40)}`;
+        const wallet = {
+          id: `wallet-${name}`,
+          workspace_id: "workspace",
+          address: owner,
+          signer_address: owner,
+        };
+        mocks.wallet.mockReturnValue(wallet);
+        mocks.previous.mockReturnValue([]);
+        const filled = phase === "LIVE" ? "0" : phase === "PARTIAL" ? "2" : "5";
+        const o = {
+          ...venueOrder,
+          makerAddress: owner,
+          side,
+          orderType: "GTC",
+          originalSize: "5",
+          sizeMatched: filled,
+          status: phase === "PARTIAL" ? "LIVE" : phase,
+        };
+        mocks.pages.mockReturnValue([[o]]);
+        mocks.trades.mockResolvedValue(
+          Number(filled) > 0
+            ? [
+                {
+                  id: "trade",
+                  takerOrderId: orderId,
+                  assetId: "asset",
+                  side,
+                  price: "0.8",
+                  size: filled,
+                  status: "CONFIRMED",
+                  updatedAt: "2026-12-19T02:00:00Z",
+                  makerOrders: [],
+                },
+              ]
+            : [],
+        );
+        mocks.positions.mockReturnValue([
+          {
+            assetId: "asset",
+            status: "OPEN",
+            currentSize: side === "BUY" ? filled : String(5 - Number(filled)),
+            avgPrice: "0.7",
+            currentPrice: "0.8",
+            realizedPnl: "0",
+          },
+        ]);
+        expect((await POST(request(wallet.id, owner))).status).toBe(200);
+        const snapshot = mocks.snapshot.mock.calls[0][1],
+          result = snapshot.p_orders[0];
+        expect(snapshot.p_wallet).toBe(wallet.id);
+        expect(result).toMatchObject({
+          walletId: wallet.id,
+          quantity: 5,
+          filled: Number(filled),
+          remaining: 5 - Number(filled),
+          active: phase !== "MATCHED",
+          status:
+            phase === "LIVE"
+              ? "Open"
+              : phase === "PARTIAL"
+                ? "Partial"
+                : "Filled",
+        });
+        expect(result.quantity - result.filled - result.remaining).toBe(0);
+        expect(
+          snapshot.p_positions.every(
+            (p: { walletId: string }) => p.walletId === wallet.id,
+          ),
+        ).toBe(true);
+      });
+    }
+}

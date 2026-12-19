@@ -1,3 +1,4 @@
+import { assertOrderQuantities } from "@/domain/order-quantity";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { savedClobGrant } from "@/lib/trading-authority";
 import { z } from "zod";
@@ -504,6 +505,7 @@ export async function POST(request: Request) {
         history: [],
         fills: [],
       };
+      assertOrderQuantities(payload);
       return update(patch, payload);
     }
     throw new QueueError("Неизвестное действие.");

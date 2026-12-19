@@ -1,4 +1,5 @@
 "use client";
+import { ProviderBrand } from "./provider-brand";
 import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
 import { useTradeDraft } from "./use-trade-draft";
 import { useEffect, useState, type SetStateAction } from "react";
@@ -285,7 +286,7 @@ export function FundingPage() {
             badge: network.chain.name,
           },
           {
-            label: "На торговых счетах",
+            label: "На Polymarket",
             visual: "capital",
             value:
               wallets.length && wallets.every((w) => w.balanceKnown)
@@ -310,11 +311,13 @@ export function FundingPage() {
       <div className="bridge-workspace">
         <Panel className="bridge-form bridge-source">
           <div className="compact-section-heading">
-            <h2>Перевод средств</h2>
+            <h2>
+              <ProviderBrand provider="metamask" /> · Main
+            </h2>
             <InfoTip label="Как работает перевод">
               {withdrawal
-                ? "Вывод подтверждается владельцем торгового счёта. На Main поступает USDC в выбранной сети. Торговый ключ не разрешает вывод."
-                : `Main отправляет USDC или USDC.e через мост. На торговый счёт поступает pUSD в Polygon. Для комиссии нужен ${network.chain.nativeCurrency.symbol} в выбранной сети. Балансы USDC и USDC.e учитываются отдельно.`}
+                ? "Вывод подтверждается владельцем аккаунта Polymarket. На Main поступает USDC в выбранной сети. Торговый ключ не разрешает вывод."
+                : `Main отправляет USDC или USDC.e через мост. На аккаунт Polymarket поступает pUSD в Polygon. Для комиссии нужен ${network.chain.nativeCurrency.symbol} в выбранной сети. Балансы USDC и USDC.e учитываются отдельно.`}
             </InfoTip>
           </div>
           <div
@@ -348,8 +351,8 @@ export function FundingPage() {
                   <strong>{value}</strong>
                   <small>
                     {value === "Пополнение"
-                      ? "Main → торговые счета"
-                      : "Торговые счета → Main"}
+                      ? "Main → аккаунты Polymarket"
+                      : "Аккаунты Polymarket → Main"}
                   </small>
                 </span>
                 <span className="direction-radio" aria-hidden="true" />
@@ -497,7 +500,9 @@ export function FundingPage() {
         <Panel className="bridge-form bridge-recipients">
           <>
             <div className="compact-section-heading">
-              <h2>Счета и суммы</h2>
+              <h2>
+                <ProviderBrand provider="polymarket" />
+              </h2>
               {supportedAsset && (
                 <span className="funding-minimum">
                   От {money(supportedAsset.minCheckoutUsd)} на счёт
@@ -512,7 +517,7 @@ export function FundingPage() {
                 setPlans([]);
               }}
             >
-              Выбрать все торговые счета
+              Выбрать все аккаунты
             </Button>
             <div className="bridge-distribution">
               <Field
@@ -605,8 +610,8 @@ export function FundingPage() {
               </div>
             ) : (
               <Empty
-                title="Добавьте торговые счета"
-                description="На странице «Кошельки» укажите торговый адрес Polymarket и подтвердите владельца."
+                title="Добавьте аккаунты Polymarket"
+                description="На странице «Кошельки» укажите адрес Polymarket и подтвердите владельца."
               />
             )}
             <Button
@@ -685,7 +690,7 @@ export function FundingPage() {
           <>
             <DetailRow label="Источник">
               {withdrawal
-                ? "Торговый счёт · Polygon"
+                ? "Аккаунт Polymarket · Polygon"
                 : `Main · ${network.chain.name}`}
             </DetailRow>
             <DetailRow
@@ -735,7 +740,7 @@ export function FundingPage() {
                 <div className="bridge-plan" key={p.id}>
                   <h3>
                     {allWallets.find((w) => w.id === p.wallet_id)?.name ??
-                      "Торговый счёт"}
+                      "Аккаунт Polymarket"}
                   </h3>
                   <DetailRow
                     label={
@@ -777,7 +782,7 @@ export function FundingPage() {
                     <span className="muted">
                       {p.direction === "Withdrawal"
                         ? `Main · ${fundingNetwork(p.destination_chain_id ?? 137).chain.name}`
-                        : "Конечный торговый счёт · Polygon"}
+                        : "Конечный аккаунт Polymarket · Polygon"}
                     </span>
                     <code>{p.recipient_address ?? p.trading_address}</code>
                   </details>
@@ -789,7 +794,7 @@ export function FundingPage() {
                       onClick={() =>
                         run("Подтвердите перевод в MetaMask…", async () => {
                           const w = wallets.find((w) => w.id === p.wallet_id);
-                          if (!w) throw Error("Торговый счёт не найден.");
+                          if (!w) throw Error("Аккаунт Polymarket не найден.");
                           const r =
                             p.direction === "Withdrawal"
                               ? await sendBridgeWithdrawal(p, w)

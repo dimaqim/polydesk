@@ -1,4 +1,6 @@
 "use client";
+import { ProviderBrand } from "./provider-brand";
+import { MetaMaskBalance, useMetaMaskBalances } from "./metamask-balance";
 import { CounterText } from "./counter-text";
 import { WalletSetup } from "./wallet-setup";
 import { AccountRefresh } from "./account-refresh";
@@ -22,7 +24,13 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import {
+  positionGroup,
+  tradablePosition,
+  positionPerformance,
+  activePosition,
+} from "@/domain/position-management";
 import {
   Badge,
   Button,
@@ -78,6 +86,7 @@ function useFilters(key: string) {
   };
 }
 export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
+  const meta = useMetaMaskBalances();
   const store = useWorkspace();
   const [refreshing, setRefreshing] = useState(false);
   const s = store.data;
@@ -145,7 +154,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
       <SummaryCards
         items={[
           {
-            label: "Всего кошельков",
+            label: "Аккаунтов Polymarket",
             visual: "wallets",
             badge: "Счета",
             value: activeWallets.length,
@@ -154,25 +163,26 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
               activeWallets.filter((w) => w.enabled).length,
           },
           {
-            label: "Капитал выбранных",
+            label: "Всего на Polymarket",
             visual: "capital",
-            badge: "Выбрано",
+            badge: "Все аккаунты",
             value: money(
-              s.wallets
-                .filter((w) => selected.includes(w.id))
-                .reduce((n, w) => n + walletStats(s, w.id).equity, 0),
+              activeWallets.reduce(
+                (n, w) => n + walletStats(s, w.id).equity,
+                0,
+              ),
             ),
-            detail: "Выбрано кошельков: " + selected.length,
+            detail: "Свободные деньги плюс текущая стоимость ваших ставок",
           },
           {
-            label: "Доступно для торговли",
+            label: "Можно потратить",
             visual: "liquidity",
             badge: "pUSD",
             detail: "Свободный баланс всех кошельков",
             value: money(portfolio(s).available),
           },
           {
-            label: "В открытых позициях",
+            label: "В моих ставках",
             visual: "positions",
             value: money(portfolio(s).exposure),
             badge: "В работе",
@@ -204,7 +214,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
             onClick={async () => {
               setRefreshing(true);
               try {
-                await store.refreshBalances();
+                await Promise.all([store.refreshBalances(), meta.refresh()]);
               } catch (error) {
                 useWorkspace.setState({ toast: (error as Error).message });
               } finally {
@@ -326,13 +336,21 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                         setDescending(!descending);
                       }}
                     >
-                      {ru("Equity")}
+                      <ProviderBrand provider="polymarket" />
                       <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th>{ru("Available")}</th>
-                  <th>{ru("Reserved")}</th>
-                  <th>{ru("Total PnL")}</th>
+                  <th>
+                    <ProviderBrand provider="metamask" />
+                    <InfoTip label="Что показано в MetaMask">
+                      USDC и USDC.e на адресе владельца: Polygon, Ethereum,
+                      Arbitrum и Base. ETH, POL и другие токены сюда не входят.
+                      Это отдельные деньги, они ещё не на Polymarket.
+                    </InfoTip>
+                  </th>
+                  <th>Можно поставить</th>
+                  <th>В заявках</th>
+                  <th>Прибыль / убыток</th>
                   <th>{ru("Positions / orders")}</th>
                   <th>{ru("Status")}</th>
                   <th />
@@ -377,7 +395,14 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                       <td data-label={ru("Equity")}>
                         <CounterText>{ru(money(stat.equity))}</CounterText>
                       </td>
-                      <td data-label={ru("Available")}>
+                      <td data-label="MetaMask">
+                        <MetaMaskBalance
+                          entry={meta.balances.find((b) => b.walletId === w.id)}
+                          loading={meta.loading}
+                          error={meta.error}
+                        />
+                      </td>
+                      <td data-label="Можно поставить">
                         <CounterText>{ru(money(stat.available))}</CounterText>
                       </td>
                       <td data-label={ru("Reserved")}>
@@ -481,14 +506,14 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                 ? "Удалённых подключений нет"
                 : activeWallets.length
                   ? ru("No matching wallets")
-                  : "Подключите торговые счета Polymarket"
+                  : "Подключите аккаунты Polymarket"
             }
             description={
               archived
                 ? "Удаление подключения сохраняет историю и возможность восстановления."
                 : activeWallets.length
                   ? ru("Try a different name, address or group.")
-                  : "Добавьте торговый счёт по адресу кошелька Polymarket."
+                  : "Укажите адрес аккаунта Polymarket."
             }
             action={
               <Button
@@ -1342,6 +1367,9 @@ export function PositionsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [detail, setDetail] = useState<string | null>(null);
   const [closing, setClosing] = useState<string[]>([]);
+  const [hiding, setHiding] = useState<string | null>(null);
+  const [exitBusy, setExitBusy] = useState(false);
+  const exitLock = useRef(false);
   const [percent, setPercent] = useState("100");
   const [type, setType] = useState<OrderType>("Market");
   const [price, setPrice] = useState(".8");
@@ -1349,7 +1377,7 @@ export function PositionsPage() {
   const rows = s.positions
     .filter(
       (p) =>
-        p.status === tab &&
+        positionGroup(s, p) === tab &&
         (wallet === "All" || p.walletId === wallet) &&
         (market === "All" || p.marketId === market) &&
         ru(getOutcome(s, p.marketId, p.outcomeId).market.name)
@@ -1365,6 +1393,7 @@ export function PositionsPage() {
     );
   const pos = s.positions.find((p) => p.id === detail);
   const totals = portfolio(s);
+  const performance = positionPerformance(s);
   const close = (ids: string[]) => {
     setClosing(ids);
     setPercent("100");
@@ -1376,35 +1405,36 @@ export function PositionsPage() {
       <SummaryCards
         items={[
           {
-            label: "Открытые позиции",
+            label: "Сейчас в ставках",
             visual: "positions",
             value: money(totals.exposure),
             badge: "В работе",
-            detail: `${s.positions.filter((p) => p.status === "Open").length} открытых позиций`,
+            detail: `${s.positions.filter((p) => activePosition(s, p)).length} активных позиций`,
           },
           {
-            label: "Нереализованный результат",
+            label: "Открытые ставки · результат",
             visual: "trend",
             badge: "Открытые",
             detail: "Прибыль и убыток по текущим котировкам",
-            value: signed(totals.pnl - totals.realized),
+            value: signed(performance.open),
             tone:
-              totals.pnl - totals.realized === 0
+              performance.open === 0
                 ? undefined
-                : totals.pnl - totals.realized > 0
+                : performance.open > 0
                   ? "positive"
                   : "negative",
           },
           {
-            label: "Реализованный результат",
+            label: "Завершённые ставки · результат",
             visual: "trend",
             badge: "Закрытые",
-            detail: "Результат по закрытым позициям",
-            value: signed(totals.realized),
+            detail:
+              "Проданные доли и итог завершённых рынков. Скрытие записи не удаляет её финансовый результат.",
+            value: signed(performance.completed),
             tone:
-              totals.realized === 0
+              performance.completed === 0
                 ? undefined
-                : totals.realized > 0
+                : performance.completed > 0
                   ? "positive"
                   : "negative",
           },
@@ -1415,7 +1445,7 @@ export function PositionsPage() {
             detail: "События с открытыми позициями",
             value: new Set(
               s.positions
-                .filter((p) => p.status === "Open")
+                .filter((p) => tradablePosition(s, p))
                 .map((p) => p.marketId),
             ).size,
           },
@@ -1425,10 +1455,22 @@ export function PositionsPage() {
       <Panel>
         <div className="filter-bar">
           <Tabs
-            values={["Open", "Closed"]}
-            value={tab}
+            values={["Активные", "Завершённые", "Скрытые"]}
+            value={
+              tab === "Open"
+                ? "Активные"
+                : tab === "Closed"
+                  ? "Завершённые"
+                  : "Скрытые"
+            }
             onChange={(v) => {
-              setTab(v);
+              setTab(
+                v === "Активные"
+                  ? "Open"
+                  : v === "Завершённые"
+                    ? "Closed"
+                    : "Hidden",
+              );
               setSelected([]);
             }}
             label={ru("Position status")}
@@ -1473,7 +1515,12 @@ export function PositionsPage() {
         </div>
         <div className="selection-toolbar">
           <span>
-            <CounterText>{rows.length}</CounterText> {ru(tab.toLowerCase())}
+            <CounterText>{rows.length}</CounterText>{" "}
+            {tab === "Open"
+              ? "активных"
+              : tab === "Closed"
+                ? "завершённых"
+                : "скрытых"}
             {ru(" positions · ")}
             <CounterText>{selected.length}</CounterText>
             {ru(" ")}
@@ -1593,14 +1640,41 @@ export function PositionsPage() {
                         </CounterText>
                         %
                       </td>
-                      <td className="row-menu">
+                      <td className="row-menu position-actions">
+                        {!tradablePosition(s, p) &&
+                          (tab === "Hidden" ? (
+                            <Button
+                              variant="ghost"
+                              aria-label={`Вернуть позицию ${market.name}`}
+                              onClick={() =>
+                                store.settings({
+                                  hiddenPositions: (
+                                    s.settings.hiddenPositions ?? []
+                                  ).filter((id) => id !== p.id),
+                                })
+                              }
+                            >
+                              <RotateCcw size={15} />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              aria-label={`Убрать позицию ${market.name}`}
+                              onClick={() => {
+                                setError("");
+                                setHiding(p.id);
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </Button>
+                          ))}
                         <Menu
                           items={[
                             {
                               label: "Position details",
                               onClick: () => setDetail(p.id),
                             },
-                            ...(p.status === "Open"
+                            ...(positionGroup(s, p) === "Open"
                               ? [
                                   {
                                     label: "Close / reduce position",
@@ -1614,7 +1688,7 @@ export function PositionsPage() {
                                           .filter(
                                             (x) =>
                                               x.walletId === p.walletId &&
-                                              x.status === "Open",
+                                              tradablePosition(s, x),
                                           )
                                           .map((x) => x.id),
                                       ),
@@ -1627,7 +1701,7 @@ export function PositionsPage() {
                                           .filter(
                                             (x) =>
                                               x.marketId === p.marketId &&
-                                              x.status === "Open",
+                                              tradablePosition(s, x),
                                           )
                                           .map((x) => x.id),
                                       ),
@@ -1729,7 +1803,7 @@ export function PositionsPage() {
                   </DetailRow>
                 ))}
               <div className="dialog-actions">
-                {pos.status === "Open" && (
+                {tradablePosition(s, pos) && (
                   <Button variant="danger" onClick={() => close([pos.id])}>
                     {ru("Close / reduce")}
                   </Button>
@@ -1741,7 +1815,9 @@ export function PositionsPage() {
       </Modal>
       <Modal
         open={!!closing.length}
-        onClose={() => setClosing([])}
+        onClose={() => {
+          if (!exitBusy) setClosing([]);
+        }}
         title={ru("Review position exit")}
         description={ru(
           "Each wallet receives its own demo sell order. Existing reserved shares cannot be sold twice.",
@@ -1810,10 +1886,16 @@ export function PositionsPage() {
         </InfoTip>
         <ErrorMessage>{ru(error)}</ErrorMessage>
         <div className="dialog-actions">
-          <Button onClick={() => setClosing([])}>{ru("Back")}</Button>
+          <Button disabled={exitBusy} onClick={() => setClosing([])}>
+            {ru("Back")}
+          </Button>
           <Button
             variant="danger"
+            disabled={exitBusy}
             onClick={async () => {
+              if (exitLock.current) return;
+              exitLock.current = true;
+              setExitBusy(true);
               try {
                 await store.close(
                   closing,
@@ -1825,10 +1907,45 @@ export function PositionsPage() {
                 setSelected([]);
               } catch (e) {
                 setError((e as Error).message);
+              } finally {
+                exitLock.current = false;
+                setExitBusy(false);
               }
             }}
           >
-            {ru("Confirm Demo Exit")}
+            {exitBusy ? "Отправляем…" : "Подтвердить продажу"}
+          </Button>
+        </div>
+      </Modal>
+      <Modal
+        open={!!hiding}
+        onClose={() => setHiding(null)}
+        title="Убрать позицию из списка?"
+        description="Она останется в разделе «Скрытые». Данные и активы Polymarket сохранятся."
+      >
+        <ErrorMessage>{error}</ErrorMessage>
+        <div className="dialog-actions">
+          <Button onClick={() => setHiding(null)}>Назад</Button>
+          <Button
+            variant="danger"
+            onClick={async () => {
+              try {
+                store.settings({
+                  hiddenPositions: [
+                    ...new Set([
+                      ...(s.settings.hiddenPositions ?? []),
+                      hiding!,
+                    ]),
+                  ],
+                });
+                await store.flush();
+                setHiding(null);
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            Убрать из списка
           </Button>
         </div>
       </Modal>

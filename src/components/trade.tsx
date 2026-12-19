@@ -1,5 +1,6 @@
 "use client";
-import { TradeChoices } from "./trade-choices";
+import { TradeActivity } from "./trade-activity";
+import { ChoiceField, TradeChoices } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
 import { TradeAccess } from "./trade-access";
 import { useTradeDraft } from "./use-trade-draft";
@@ -7,19 +8,11 @@ import { marketArtwork } from "@/domain/market-artwork";
 import {
   eventKey,
   eventTitle,
-  marketHref,
-  marketLabel,
   isRequestedMarket,
 } from "@/domain/market-groups";
 import { CounterText } from "./counter-text";
 import { round, uid } from "@/domain/utils";
-import {
-  available,
-  execute,
-  findMarket,
-  getOutcome,
-  portfolio,
-} from "@/domain/engine";
+import { available, execute, findMarket, portfolio } from "@/domain/engine";
 import { parseMarketUrl } from "@/domain/market-url";
 import { useWorkspace } from "@/domain/store";
 import type {
@@ -30,14 +23,12 @@ import type {
   TIF,
 } from "@/domain/types";
 import { orderTypeName, ru } from "@/lib/locale";
-import { ArrowUpRight, ExternalLink, Link2, ShieldCheck } from "lucide-react";
-import dynamic from "next/dynamic";
+import { ArrowUpRight, Link2, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
   cents,
-  dateTime,
   DetailRow,
   Empty,
   ErrorMessage,
@@ -53,16 +44,11 @@ import {
   SearchBox,
   Select,
   Status,
-  Tabs,
 } from "./ui";
 import { useMobile } from "./use-mobile";
 import { useMarketStream } from "./use-market-stream";
 import { WalletSelector } from "./wallet-selector";
 import { QueueLaunch, OrderQueuePanel } from "./order-queue";
-const MarketComparison = dynamic(() => import("./market-comparison"), {
-  ssr: false,
-  loading: () => <div className="chart-skeleton" />,
-});
 async function requestPublicMarket(
   input: string,
   signal: AbortSignal,
@@ -147,7 +133,10 @@ export function TradeComposer({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const ids = s.selectedWallets;
-  const selected = s.wallets.filter((w) => !w.archived && ids.includes(w.id));
+  const selected = ids.flatMap((id) => {
+    const w = s.wallets.find((w) => w.id === id && !w.archived);
+    return w ? [w] : [];
+  });
   const amountNum = Number(amount);
   const allocations = selected.map((w) => ({
     walletId: w.id,
@@ -261,7 +250,7 @@ export function TradeComposer({
     <>
       <Panel className={`composer ${compact ? "quick-composer" : ""}`}>
         <PanelHead title={ru(compact ? "Quick trade" : "Place an order")} />
-        <div className="composer-body">
+        <div className="composer-pinned">
           {compact && (
             <Select
               aria-label="Рынок"
@@ -364,7 +353,10 @@ export function TradeComposer({
               />
             </Field>
           </div>
+        </div>
+        <div className="composer-body">
           <WalletSelector
+            ordered={sequential}
             ids={ids}
             onChange={act.select}
             compact
@@ -394,46 +386,39 @@ export function TradeComposer({
             }}
           />
           <TradeAccess wallets={selected} />
-          <details
-            className="advanced execution-settings"
-            onToggle={(event) => {
-              if (!event.currentTarget.open)
-                event.currentTarget
-                  .closest(".composer-body")
-                  ?.scrollTo({ top: 0, behavior: "instant" });
-            }}
-          >
-            <summary>Параметры заявки</summary>
+          <section className="execution-settings" aria-label="Параметры заявки">
             <div className="two-fields">
-              <Field label="Срок действия">
-                <Select
-                  aria-label="Срок действия"
+              <ChoiceField
+                label={type === "Market" ? "Как исполнить" : "Срок действия"}
+              >
+                <TradeChoices
+                  label="Срок действия"
                   value={tif}
-                  onChange={(e) => updateDraft({ tif: e.target.value as TIF })}
-                >
-                  {(type === "Market" ? ["FAK", "FOK"] : ["GTC", "GTD"]).map(
-                    (v) => (
-                      <option key={v} value={v}>
-                        {v === "FAK"
-                          ? "FAK · частично"
-                          : v === "FOK"
-                            ? "FOK · целиком"
-                            : v === "GTC"
-                              ? "GTC · до отмены"
-                              : "GTD · до даты"}
-                      </option>
-                    ),
-                  )}
-                </Select>
-              </Field>
-              <Field label="Распределение">
-                <Select
-                  aria-label="Распределение"
+                  onChange={(tif) => updateDraft({ tif })}
+                  options={(type === "Market"
+                    ? (["FAK", "FOK"] as TIF[])
+                    : (["GTC", "GTD"] as TIF[])
+                  ).map((value) => ({
+                    value,
+                    label:
+                      value === "FAK"
+                        ? "Частично · FAK"
+                        : value === "FOK"
+                          ? "Целиком · FOK"
+                          : value === "GTC"
+                            ? "До отмены"
+                            : "До даты",
+                  }))}
+                />
+              </ChoiceField>
+              <ChoiceField label="Распределение">
+                <TradeChoices
+                  label="Распределение"
                   value={allocation}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     updateDraft({
-                      allocation: e.target.value as typeof allocation,
-                      ...(e.target.value === "Custom"
+                      allocation: value as typeof allocation,
+                      ...(value === "Custom"
                         ? {
                             custom: Object.fromEntries(
                               allocations.map((a) => [
@@ -445,19 +430,24 @@ export function TradeComposer({
                         : {}),
                     })
                   }
-                >
-                  {(side === "Buy"
+                  options={(side === "Buy"
                     ? ["Per wallet", "Total budget", "% available", "Custom"]
                     : ["Per wallet", "Total budget", "Custom"]
-                  ).map((v) => (
-                    <option key={v} value={v}>
-                      {side === "Sell" && v === "Total budget"
-                        ? "Всего долей"
-                        : ru(v)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+                  ).map((value) => ({
+                    value,
+                    label:
+                      value === "Per wallet"
+                        ? "На счёт"
+                        : value === "Total budget"
+                          ? side === "Sell"
+                            ? "Всего долей"
+                            : "Общий"
+                          : value === "% available"
+                            ? "% баланса"
+                            : "Вручную",
+                  }))}
+                />
+              </ChoiceField>
             </div>
             <div className="settings-help-row">
               <InfoTip label="Срок и распределение">
@@ -479,36 +469,17 @@ export function TradeComposer({
               </Field>
             )}
             {side === "Buy" && type === "Limit" && tif === "GTC" && (
-              <Field label="Отправка по кошелькам">
-                <Select
-                  aria-label="Порядок отправки заявок"
+              <ChoiceField label="Когда ставить на аккаунтах">
+                <TradeChoices
+                  label="Порядок отправки заявок"
                   value={submissionMode}
-                  onChange={(e) =>
-                    updateDraft({
-                      submissionMode: e.target.value as typeof submissionMode,
-                    })
-                  }
-                >
-                  <option value="parallel">Сразу всем</option>
-                  <option value="sequential">По очереди</option>
-                </Select>
-              </Field>
-            )}
-            {sequential && (
-              <Field label="Коэффициент">
-                <Input
-                  aria-label="Коэффициент лимитной заявки"
-                  type="number"
-                  min="1.01"
-                  step="0.01"
-                  placeholder="0"
-                  onChange={(e) => {
-                    const odds = Number(e.target.value);
-                    if (Number.isFinite(odds) && odds > 1)
-                      setLimit((1 / odds).toFixed(8));
-                  }}
+                  onChange={(submissionMode) => updateDraft({ submissionMode })}
+                  options={[
+                    { value: "parallel", label: "Все сразу" },
+                    { value: "sequential", label: "По очереди" },
+                  ]}
                 />
-              </Field>
+              </ChoiceField>
             )}
             {type === "Market" && (
               <div className="two-fields">
@@ -541,60 +512,62 @@ export function TradeComposer({
                 </Field>
               </div>
             )}
-          </details>
-          <section className="trade-calculation" aria-label="Расчёт заявки">
-            <div className="trade-calculation-heading">
-              <strong>Расчёт заявки</strong>
-              <InfoTip label="О расчёте заявки">
-                Это оценка по текущему стакану. Доли, выручка и комиссия зависят
-                от ликвидности и фактического исполнения Polymarket.
-              </InfoTip>
-            </div>
-            <dl className="trade-estimate">
-              <div className="trade-metric">
-                <dt>
-                  {side === "Buy" ? "Доступный остаток" : "Доступно долей"}
-                </dt>
-                <dd>
-                  <CounterText>
-                    {fundsKnown
-                      ? side === "Buy"
-                        ? money(funds)
-                        : number(sharesAvailable)
-                      : "—"}
-                  </CounterText>
-                </dd>
-              </div>
-              <div className="trade-metric emphasized">
-                <dt>{side === "Buy" ? "Общий бюджет" : "Всего долей"}</dt>
-                <dd>
-                  <CounterText>
-                    {budgetKnown
-                      ? side === "Buy"
-                        ? money(budget)
-                        : number(budget)
-                      : "—"}
-                  </CounterText>
-                </dd>
-              </div>
-              <div className="trade-metric">
-                <dt>
-                  {side === "Buy" ? "Ожидаемые доли" : "Ожидаемая выручка"}
-                </dt>
-                <dd>
-                  <CounterText>
-                    {estimateKnown
-                      ? `≈ ${side === "Buy" ? number(quantity) : money(budget * price)}`
-                      : "—"}
-                  </CounterText>
-                </dd>
-              </div>
-              <div className="trade-metric">
-                <dt>Комиссия Polymarket</dt>
-                <dd className="trade-metric-pending">По сделке</dd>
-              </div>
-            </dl>
           </section>
+          {!sequential && (
+            <section className="trade-calculation" aria-label="Расчёт заявки">
+              <div className="trade-calculation-heading">
+                <strong>Расчёт заявки</strong>
+                <InfoTip label="О расчёте заявки">
+                  Это оценка по текущему стакану. Доли, выручка и комиссия
+                  зависят от ликвидности и фактического исполнения Polymarket.
+                </InfoTip>
+              </div>
+              <dl className="trade-estimate">
+                <div className="trade-metric">
+                  <dt>
+                    {side === "Buy" ? "Доступный остаток" : "Доступно долей"}
+                  </dt>
+                  <dd>
+                    <CounterText>
+                      {fundsKnown
+                        ? side === "Buy"
+                          ? money(funds)
+                          : number(sharesAvailable)
+                        : "—"}
+                    </CounterText>
+                  </dd>
+                </div>
+                <div className="trade-metric emphasized">
+                  <dt>{side === "Buy" ? "Общий бюджет" : "Всего долей"}</dt>
+                  <dd>
+                    <CounterText>
+                      {budgetKnown
+                        ? side === "Buy"
+                          ? money(budget)
+                          : number(budget)
+                        : "—"}
+                    </CounterText>
+                  </dd>
+                </div>
+                <div className="trade-metric">
+                  <dt>
+                    {side === "Buy" ? "Ожидаемые доли" : "Ожидаемая выручка"}
+                  </dt>
+                  <dd>
+                    <CounterText>
+                      {estimateKnown
+                        ? `≈ ${side === "Buy" ? number(quantity) : money(budget * price)}`
+                        : "—"}
+                    </CounterText>
+                  </dd>
+                </div>
+                <div className="trade-metric">
+                  <dt>Комиссия Polymarket</dt>
+                  <dd className="trade-metric-pending">По сделке</dd>
+                </div>
+              </dl>
+            </section>
+          )}
           {insufficient.length > 0 && (
             <div className="inline-warning">
               Недостаточно средств на кошельках:{" "}
@@ -953,21 +926,6 @@ function LoadedTradeWorkspace() {
       ? eventKey(item) === deleteTarget?.id
       : item.id === deleteTarget?.id,
   );
-  const [catalogWidth, setCatalogWidth] = useState(() =>
-    typeof window === "undefined"
-      ? 260
-      : Math.min(
-          440,
-          Math.max(
-            220,
-            Number(localStorage.getItem("pd-catalog-width")) || 260,
-          ),
-        ),
-  );
-  const drag = useRef<{ x: number; width: number } | null>(null);
-  useEffect(() => {
-    localStorage.setItem("pd-catalog-width", String(catalogWidth));
-  }, [catalogWidth]);
   const outcomeId =
     view.outcomeId ??
     s.settings.tradeDrafts?.[market.id]?.outcomeId ??
@@ -981,8 +939,6 @@ function LoadedTradeWorkspace() {
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const feed = useMarketStream(market);
-  const hasTokens = market.outcomes.every((o) => !!o.tokenId);
-  const [tab, setTab] = useState("Order book");
   const changeMarket = (m: Market) => {
     updateView({
       marketId: m.id,
@@ -1044,7 +1000,7 @@ function LoadedTradeWorkspace() {
           const result = await requestPublicMarket(
             `https://polymarket.com/event/${market.eventSlug ?? market.slug}/${market.slug}`,
             AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
-            true,
+            false,
           );
           if (controller.signal.aborted) return;
           // The store preserves stream books and catalog removals for every refresh path.
@@ -1100,17 +1056,28 @@ function LoadedTradeWorkspace() {
       <OrderQueuePanel />
       <CounterText>
         {visibleMarkets.length ? (
-          <div
-            className="trade-layout"
-            style={
-              { "--catalog-width": `${catalogWidth}px` } as React.CSSProperties
-            }
-          >
+          <div className="trade-layout">
             <Panel className="market-catalog">
               <PanelHead
-                title="Мои рынки"
+                title="Матчи и исходы"
                 action={
-                  <span className="market-count">{visibleMarkets.length}</span>
+                  <span
+                    className="market-count"
+                    role="status"
+                    aria-live="off"
+                    data-feed-status={
+                      market.status === "Closed" ? "closed" : feed.status
+                    }
+                    title={
+                      quoteError || "Цены исходов обновляются из Polymarket"
+                    }
+                  >
+                    {market.status === "Closed"
+                      ? "Завершён"
+                      : feed.status === "live"
+                        ? "Цены обновляются"
+                        : "Обновляем цены…"}
+                  </span>
                 }
               />
               <SearchBox
@@ -1126,358 +1093,9 @@ function LoadedTradeWorkspace() {
                 onDelete={(id) => setDeleteTarget({ kind: "market", id })}
                 onDeleteEvent={(id) => setDeleteTarget({ kind: "event", id })}
               />
-              <div
-                role="separator"
-                tabIndex={0}
-                aria-label="Ширина списка рынков"
-                aria-orientation="vertical"
-                aria-valuemin={220}
-                aria-valuemax={440}
-                aria-valuenow={catalogWidth}
-                className="catalog-resizer"
-                onPointerDown={(e) => {
-                  drag.current = { x: e.clientX, width: catalogWidth };
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                }}
-                onPointerMove={(e) => {
-                  if (drag.current)
-                    setCatalogWidth(
-                      Math.max(
-                        220,
-                        Math.min(
-                          440,
-                          drag.current.width + e.clientX - drag.current.x,
-                        ),
-                      ),
-                    );
-                }}
-                onPointerUp={(e) => {
-                  drag.current = null;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId))
-                    e.currentTarget.releasePointerCapture(e.pointerId);
-                }}
-                onPointerCancel={() => {
-                  drag.current = null;
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
-                  ) {
-                    e.preventDefault();
-                    setCatalogWidth((w) =>
-                      e.key === "Home"
-                        ? 220
-                        : e.key === "End"
-                          ? 440
-                          : Math.min(
-                              440,
-                              Math.max(
-                                220,
-                                w + (e.key === "ArrowRight" ? 16 : -16),
-                              ),
-                            ),
-                    );
-                  }
-                }}
-              />
             </Panel>
             <div className="trade-center">
-              <Panel>
-                <div className="market-header">
-                  <div className="row">
-                    <MarketMark
-                      symbol={market.symbol}
-                      image={marketArtwork(market.icon)}
-                      color={market.color}
-                    />
-                    <Badge>{ru(market.category)}</Badge>
-                    {market.eventState && (
-                      <Badge
-                        tone={
-                          market.eventState === "Live" ? "positive" : "neutral"
-                        }
-                      >
-                        {market.eventState === "Live"
-                          ? "В эфире"
-                          : market.eventState === "Upcoming"
-                            ? "Скоро"
-                            : "Событие завершено"}
-                      </Badge>
-                    )}
-                    {market.status === "Closed" ? (
-                      <Status status="Closed" />
-                    ) : market.acceptingOrders === false ? (
-                      <Badge tone="warning">Приём заявок приостановлен</Badge>
-                    ) : (
-                      <Status status="Open" />
-                    )}
-                  </div>
-                  <div className="trade-event-title">
-                    <h2>{eventTitle(market)}</h2>
-                    <a
-                      className="button button-secondary polymarket-link"
-                      href={marketHref(market)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Polymarket <ExternalLink size={15} />
-                    </a>
-                  </div>
-                  {marketLabel(market) !== eventTitle(market) && (
-                    <p className="trade-market-label">{marketLabel(market)}</p>
-                  )}
-                  {market.source === "polymarket" && (
-                    <div
-                      className="public-market-note"
-                      role="status"
-                      aria-live="off"
-                      data-feed-status={
-                        market.status === "Closed" ? "closed" : feed.status
-                      }
-                    >
-                      <span>
-                        {market.status === "Closed"
-                          ? "Рынок закрыт"
-                          : !hasTokens
-                            ? "Подключение потока котировок…"
-                            : feed.status === "live"
-                              ? feed.transport === "snapshot"
-                                ? "Резервный канал · стакан ≈ 1 с"
-                                : "Прямой поток Polymarket"
-                              : feed.status === "offline"
-                                ? "Нет подключения к интернету"
-                                : feed.status === "reconnecting"
-                                  ? "Восстанавливаем поток котировок…"
-                                  : "Подключение потока котировок…"}
-                        {feed.updated && (
-                          <>
-                            {" "}
-                            ·{" "}
-                            {new Date(feed.updated).toLocaleTimeString(
-                              "ru-RU",
-                              {
-                                timeZone: "Europe/Kyiv",
-                              },
-                            )}
-                          </>
-                        )}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          void openMarket(
-                            `https://polymarket.com/event/${market.eventSlug ?? market.slug}/${market.slug}`,
-                          )
-                        }
-                        disabled={loadingMarket}
-                      >
-                        Обновить
-                      </Button>
-                      <small>
-                        {market.status === "Closed"
-                          ? "Рынок завершён или закрыт. Новые заявки недоступны."
-                          : quoteError ||
-                            (feed.status === "live"
-                              ? feed.transport === "snapshot"
-                                ? "WebSocket недоступен. Получаем свежие снимки стакана без изменения вашей заявки."
-                                : "Котировки и стакан обновляются при каждом изменении рынка."
-                              : "Показаны последние полученные данные. Подключение восстановится автоматически.")}
-                      </small>
-                    </div>
-                  )}
-                  <p>
-                    {market.starts && <>Начало {dateTime(market.starts)} · </>}
-                    {ru("Ends")}
-                    {ru(" ")}
-                    {ru(
-                      new Date(market.ends).toLocaleDateString("ru-RU", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        timeZone: "Europe/Kyiv",
-                      }),
-                    )}
-                    {ru(" ")}
-                    <span>
-                      {ru("· Volume ")}
-                      {market.volumeKnown === false
-                        ? "—"
-                        : money(market.volume, 0)}
-                    </span>
-                  </p>
-                </div>
-                <MarketComparison
-                  market={market}
-                  selected={outcome.id}
-                  onSelect={setOutcomeId}
-                />
-                <div className="market-metrics">
-                  <DetailRow label={ru("Best bid")}>
-                    {outcome.bids.length ? cents(outcome.bids[0].price) : "—"}
-                  </DetailRow>
-                  <DetailRow label={ru("Best ask")}>
-                    {outcome.asks.length ? cents(outcome.asks[0].price) : "—"}
-                  </DetailRow>
-                  <DetailRow label={ru("Spread")}>
-                    {outcome.asks.length && outcome.bids.length
-                      ? cents(outcome.asks[0].price - outcome.bids[0].price)
-                      : "—"}
-                  </DetailRow>
-                </div>
-              </Panel>
-              <Panel>
-                <PanelHead
-                  title={ru(tab)}
-                  action={
-                    <Tabs
-                      values={["Order book", "Positions"]}
-                      value={tab}
-                      onChange={setTab}
-                      label={ru("Market details")}
-                      small
-                    />
-                  }
-                />
-                {tab === "Order book" ? (
-                  <div className="order-book">
-                    <div
-                      className="book-half"
-                      tabIndex={0}
-                      role="region"
-                      aria-label="Заявки на продажу"
-                    >
-                      <div className="book-label">
-                        <span>{ru("Price (USD)")}</span>
-                        <span>{ru("Shares")}</span>
-                        <span>{ru("Total")}</span>
-                      </div>
-                      {!outcome.asks.length && (
-                        <p className="book-empty">Нет заявок на продажу</p>
-                      )}
-                      {outcome.asks.map((l, i, ls) => (
-                        <div
-                          className="book-row ask"
-                          key={l.price}
-                          style={
-                            {
-                              "--depth": `${Math.min(100, l.quantity / 8)}%`,
-                            } as React.CSSProperties
-                          }
-                        >
-                          <span>{ru(cents(l.price))}</span>
-                          <span>{ru(number(l.quantity))}</span>
-                          <span>
-                            {ru(
-                              money(
-                                ls
-                                  .slice(0, i + 1)
-                                  .reduce(
-                                    (n, x) => n + x.price * x.quantity,
-                                    0,
-                                  ),
-                              ),
-                            )}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div
-                      className="book-half"
-                      tabIndex={0}
-                      role="region"
-                      aria-label="Заявки на покупку"
-                    >
-                      <div className="book-label">
-                        <span>{ru("Price (USD)")}</span>
-                        <span>{ru("Shares")}</span>
-                        <span>{ru("Total")}</span>
-                      </div>
-                      {!outcome.bids.length && (
-                        <p className="book-empty">Нет заявок на покупку</p>
-                      )}
-                      {outcome.bids.map((l, i, ls) => (
-                        <div
-                          className="book-row bid"
-                          key={l.price}
-                          style={
-                            {
-                              "--depth": `${Math.min(100, l.quantity / 8)}%`,
-                            } as React.CSSProperties
-                          }
-                        >
-                          <span>{ru(cents(l.price))}</span>
-                          <span>{ru(number(l.quantity))}</span>
-                          <span>
-                            {ru(
-                              money(
-                                ls
-                                  .slice(0, i + 1)
-                                  .reduce(
-                                    (n, x) => n + x.price * x.quantity,
-                                    0,
-                                  ),
-                              ),
-                            )}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="book-footer">
-                      <InfoTip label="Ликвидность стакана">
-                        Все счета используют общий стакан. Крупная заявка может
-                        исполниться по нескольким ценам.
-                      </InfoTip>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mini-positions">
-                    {s.positions
-                      .filter(
-                        (p) => p.marketId === market.id && p.status === "Open",
-                      )
-                      .map((p) => (
-                        <div className="detail-row" key={p.id}>
-                          <span>
-                            {ru(
-                              s.wallets.find((w) => w.id === p.walletId)?.name,
-                            )}{" "}
-                            ·{ru(" ")}
-                            {ru(
-                              getOutcome(s, p.marketId, p.outcomeId).outcome
-                                .name,
-                            )}
-                          </span>
-                          <strong>
-                            {ru(number(p.quantity))}
-                            {ru(" shares")}
-                          </strong>
-                        </div>
-                      ))}
-                    {!s.positions.some(
-                      (p) => p.marketId === market.id && p.status === "Open",
-                    ) && (
-                      <Empty
-                        title={ru("No positions in this market")}
-                        description={ru(
-                          "Buy an outcome to open a demo position.",
-                        )}
-                      />
-                    )}
-                  </div>
-                )}
-              </Panel>
-              <button
-                className="copy-url text-link"
-                onClick={() => {
-                  setUrl(marketHref(market));
-                  navigator.clipboard?.writeText(marketHref(market));
-                }}
-              >
-                {market.source === "polymarket"
-                  ? "Копировать ссылку на рынок"
-                  : ru("Copy demo market URL")}
-                <ExternalLink size={13} />
-              </button>
+              <TradeActivity market={market} />
             </div>
             {!mobile && (
               <TradeComposer

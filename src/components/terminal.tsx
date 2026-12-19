@@ -43,7 +43,7 @@ const nav = [
   { id: "accounts", label: "Схема счетов", icon: Network },
   { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
   { id: "orders", label: "Orders", icon: ClipboardList },
-  { id: "positions", label: "Positions", icon: Layers3 },
+  { id: "positions", label: "Мои ставки", icon: Layers3 },
   { id: "funding", label: "Funding", icon: ArrowDownUp },
   { id: "activity", label: "Activity", icon: Activity },
 ];

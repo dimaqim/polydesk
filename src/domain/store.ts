@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
+import { pendingOrderReads } from "./order-observations";
+import { sellableShares, tradablePosition } from "./position-management";
 import type { TradeDraft } from "./trade-draft";
 import { rebaseWorkspace } from "./workspace-merge";
 import { preserveLiveMarkets } from "./live-market";
@@ -77,6 +79,7 @@ interface Store {
 export const useWorkspace = create<Store>((set, get) => {
   let revision = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const closingPositions = new Set<string>();
   let pending: State | undefined;
   let flushing = false;
   let flushPromise: Promise<void> | undefined;
@@ -506,13 +509,11 @@ export const useWorkspace = create<Store>((set, get) => {
         throw Error("Сначала сохраните рабочее пространство.");
       const { placeLiveOrders } = await import("./live-wallet");
       const results = await placeLiveOrders(get().data, request);
+      let readDelayed = false;
       await get()
         .refresh()
         .catch(() => {
-          set({
-            toast:
-              "Заявка принята Polymarket. Обновление статуса задержалось; проверьте «Заявки» перед повтором.",
-          });
+          readDelayed = true;
         });
       const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
       set({
@@ -522,9 +523,11 @@ export const useWorkspace = create<Store>((set, get) => {
             accepted.has(o.id) ? { ...o, batchId: request.id } : o,
           ),
         },
-        toast: results.some((r) => r.error)
-          ? "Часть заявок не отправлена. Проверьте результаты по кошелькам."
-          : "Заявки отправлены в Polymarket.",
+        toast: results.some((r) => !r.orderId)
+          ? `Принято: ${results.filter((r) => r.orderId).length}. Не отправлено: ${results.filter((r) => !r.orderId).length}. Проверьте результаты по счетам.`
+          : readDelayed || results.some((r) => r.error)
+            ? "Polymarket принял заявки. Синхронизация задерживается; повторно отправлять их не нужно."
+            : "Заявки приняты Polymarket.",
       });
       return results;
     },
@@ -562,29 +565,74 @@ export const useWorkspace = create<Store>((set, get) => {
     async close(ids, percentage, type, price) {
       if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100)
         throw Error("Укажите долю закрытия от 1 до 100%.");
-      const { placeLiveOrders } = await import("./live-wallet");
-      for (const position of get().data.positions.filter(
-        (p) => ids.includes(p.id) && p.status === "Open",
-      )) {
-        await placeLiveOrders(get().data, {
+      if (ids.some((id) => closingPositions.has(id)))
+        throw Error("Продажа уже отправляется. Дождитесь результата.");
+      const state = get().data;
+      const positions = state.positions.filter(
+        (p) => ids.includes(p.id) && tradablePosition(state, p),
+      );
+      if (!positions.length)
+        throw Error(
+          "Нет позиций, доступных для продажи. Завершённый рынок можно убрать из списка.",
+        );
+      const groups = new Map<string, OrderRequest>();
+      for (const position of positions) {
+        if (pendingOrderReads(position.walletId).length)
+          throw Error(
+            "Polymarket уже принял предыдущую заявку. Дождитесь обновления её статуса перед новой продажей.",
+          );
+        const shares =
+          Math.floor(sellableShares(state, position) * percentage + 1e-8) / 100;
+        if (!shares)
+          throw Error(
+            "Доли уже зарезервированы в заявках либо остаток меньше 0,01 доли.",
+          );
+        const key = `${position.marketId}:${position.outcomeId}`;
+        const request = groups.get(key) ?? {
           id: uid(),
           marketId: position.marketId,
           outcomeId: position.outcomeId,
-          side: "Sell",
+          side: "Sell" as const,
           type,
-          tif: type === "Market" ? "FAK" : "GTC",
+          tif: type === "Market" ? ("FAK" as const) : ("GTC" as const),
           limitPrice: price,
           maxPrice: 0.01,
-          slippage: get().data.settings.slippage,
-          allocations: [
-            {
-              walletId: position.walletId,
-              amount: (position.quantity * percentage) / 100,
-            },
-          ],
+          slippage: state.settings.slippage,
+          allocations: [],
+        };
+        request.allocations.push({
+          walletId: position.walletId,
+          amount: shares,
         });
+        groups.set(key, request);
       }
-      await get().refresh();
+      positions.forEach((p) => closingPositions.add(p.id));
+      let accepted = 0;
+      const failures: string[] = [];
+      try {
+        for (const request of groups.values()) {
+          try {
+            const results = await get().execute(request);
+            accepted += results.filter((r) => r.orderId).length;
+            failures.push(
+              ...results
+                .filter((r) => !r.orderId)
+                .map(
+                  (r) =>
+                    `${state.wallets.find((w) => w.id === r.walletId)?.name}: ${r.error}`,
+                ),
+            );
+          } catch (error) {
+            failures.push((error as Error).message);
+          }
+        }
+      } finally {
+        positions.forEach((p) => closingPositions.delete(p.id));
+      }
+      if (failures.length)
+        throw Error(
+          `${accepted ? `Принято заявок: ${accepted}. Не отправляйте их повторно. ` : ""}${failures.join(" ")}`,
+        );
     },
     async cancel(ids) {
       const { cancelLiveOrders } = await import("./live-wallet");

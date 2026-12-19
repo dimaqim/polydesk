@@ -229,6 +229,7 @@ const schema = z.object({
     .max(100000),
   selectedWallets: z.array(id),
   settings: z.object({
+    hiddenPositions: z.array(id).max(50000).optional(),
     tradeDrafts: z
       .record(z.string().max(200), tradeDraftSchema)
       .refine((value) => Object.keys(value).length <= 101)
@@ -274,7 +275,18 @@ export function migrate(
     const reserve = s.orders
       .filter((o) => o.active && o.side === "Buy" && o.walletId === w.id)
       .reduce((n, o) => n + o.remaining * o.price * (1 + o.feeBps / 10000), 0);
-    if (reserve > w.cash + 0.001)
+    // Venue order status and on-chain cash are asynchronous reads. An unfunded or
+    // just-filled live order is not corrupt workspace data; keep strict demo checks.
+    if (
+      reserve > w.cash + 0.001 &&
+      s.orders.some(
+        (o) =>
+          o.walletId === w.id &&
+          o.active &&
+          o.side === "Buy" &&
+          o.source !== "Polymarket",
+      )
+    )
       throw Error("Reserved funds exceed wallet balance.");
   }
   if (

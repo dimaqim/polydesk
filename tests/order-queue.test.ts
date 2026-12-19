@@ -181,3 +181,51 @@ describe("Frozen sequential limits", () => {
     ).toThrow("не совпадает");
   });
 });
+it("runs twenty distinct accounts in order and never advances on a partial execution", () => {
+  let q = queue();
+  q.steps = Array.from({ length: 20 }, (_, i) => ({
+    ...q.steps[0],
+    walletId: `wallet-${i}`,
+    address: `0x${String(i + 1).padStart(40, "0")}`,
+    owner: `0x${String(i + 1).padStart(40, "0")}`,
+    name: `Account ${i + 1}`,
+    orderId: `order-${i}`,
+    status: i === 0 ? ("Open" as const) : ("Ready" as const),
+  }));
+  q.plan.steps = structuredClone(q.steps);
+  for (let i = 0; i < 20; i++) {
+    q.steps[i] = {
+      ...q.steps[i],
+      status: "Open",
+      attempt: crypto.randomUUID(),
+      claimedAt: "2026-11-29T10:00:00.000Z",
+    };
+    const current = order({
+      id: `order-${i}`,
+      makerAddress: q.steps[i].address,
+      sizeMatched: "45",
+      status: "MATCHED",
+    });
+    const partial = observeQueueOrder(q, current);
+    expect(partial.cursor).toBe(i);
+    q = { ...q, ...partial };
+    const next = observeQueueOrder(
+      q,
+      order({
+        id: `order-${i}`,
+        makerAddress: q.steps[i].address,
+        sizeMatched: "90.9",
+        status: "MATCHED",
+      }),
+    );
+    expect(next.cursor).toBe(i + 1);
+    q = { ...q, ...next };
+    expect(q.steps.filter((s) => s.status === "Filled")).toHaveLength(i + 1);
+  }
+  expect(q.status).toBe("Completed");
+});
+it("rejects an impossible limit overfill before it can advance or produce an invalid stored order", () => {
+  expect(() =>
+    observeQueueOrder(queue(), order({ status: "MATCHED", sizeMatched: "91" })),
+  ).toThrow("объём выше");
+});

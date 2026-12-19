@@ -1,3 +1,4 @@
+import { activePosition } from "./position-management";
 import { parseMarketUrl } from "./market-url";
 import { levels, round, uid } from "./utils";
 import type {
@@ -24,8 +25,11 @@ export function reserved(s: State, walletId: string) {
 }
 export function available(s: State, walletId: string) {
   return round(
-    (s.wallets.find((w) => w.id === walletId)?.cash ?? 0) -
-      reserved(s, walletId),
+    Math.max(
+      0,
+      (s.wallets.find((w) => w.id === walletId)?.cash ?? 0) -
+        reserved(s, walletId),
+    ),
   );
 }
 export function positionValue(s: State, p: Position) {
@@ -54,7 +58,7 @@ export function walletStats(s: State, id: string) {
     equity: round(w.cash + exposure),
     available: available(s, id),
     reserved: reserved(s, id),
-    positions: positions.length,
+    positions: positions.filter((p) => activePosition(s, p)).length,
     orders: s.orders.filter((o) => o.walletId === id && o.active).length,
   };
 }
@@ -67,7 +71,7 @@ export function portfolio(s: State) {
     exposure: round(stats.reduce((a, w) => a + w.exposure, 0)),
     pnl: round(stats.reduce((a, w) => a + w.pnl, 0)),
     realized: round(wallets.reduce((a, w) => a + w.realized, 0)),
-    positions: s.positions.filter((p) => p.status === "Open").length,
+    positions: s.positions.filter((p) => activePosition(s, p)).length,
     orders: s.orders.filter((o) => o.active).length,
   };
 }

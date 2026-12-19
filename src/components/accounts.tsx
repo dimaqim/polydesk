@@ -1,4 +1,5 @@
 "use client";
+import { ProviderBrand, ProviderLogo } from "./provider-brand";
 import { InfoTip } from "./ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -29,7 +30,11 @@ function Address({ label, value }: { label: string; value: string }) {
   const [error, setError] = useState("");
   return (
     <div className="account-address">
-      <span>{label}</span>
+      <span className="address-label">
+        {label.includes("MetaMask") && <ProviderLogo provider="metamask" />}
+        {label.includes("Polymarket") && <ProviderLogo provider="polymarket" />}
+        {label}
+      </span>
       <div>
         <code>{value}</code>
         <Button
@@ -121,15 +126,20 @@ export function AccountsPage() {
     <div className="accounts-page">
       <Panel className="account-guide">
         <h2>
-          MetaMask и Polymarket{" "}
+          <ProviderBrand provider="metamask" /> и{" "}
+          <ProviderBrand provider="polymarket" />{" "}
           <InfoTip label="Почему адреса отличаются">
-            MetaMask — владелец и подпись. Polymarket — отдельный торговый счёт
-            с балансом pUSD и позициями. Их адреса различаются — это нормально.
+            MetaMask — владелец и подпись. Polymarket — отдельный аккаунт
+            Polymarket с балансом pUSD и позициями. Их адреса различаются — это
+            нормально.
           </InfoTip>
         </h2>
         <div className="account-funding-flow">
           <span>
-            <strong>Main</strong>USDC / USDC.e · выбранная сеть
+            <strong>
+              <ProviderBrand provider="metamask" /> · Main
+            </strong>
+            USDC / USDC.e · выбранная сеть
           </span>
           <ArrowRight size={18} aria-hidden="true" />
           <span>
@@ -137,7 +147,10 @@ export function AccountsPage() {
           </span>
           <ArrowRight size={18} aria-hidden="true" />
           <span>
-            <strong>Торговый счёт</strong>pUSD · Polygon
+            <strong>
+              <ProviderBrand provider="polymarket" />
+            </strong>
+            pUSD · Polygon
           </span>
         </div>
         <InfoTip label="Сети и балансы">
@@ -163,7 +176,7 @@ export function AccountsPage() {
                 {group.main
                   ? "Источник средств"
                   : group.trading.length
-                    ? "Торговый счёт добавлен"
+                    ? "Аккаунт Polymarket добавлен"
                     : "Не настроен в PolyDesk"}
               </Badge>
             </div>
@@ -178,8 +191,8 @@ export function AccountsPage() {
             {group.main && (
               <>
                 <InfoTip label="Для чего нужен Main">
-                  Пополняет торговые счета. Подпись Main не заменяет разрешения
-                  Бобы, Стаса или Славика.
+                  Пополняет аккаунты Polymarket. Подпись Main не заменяет
+                  разрешения Бобы, Стаса или Славика.
                 </InfoTip>
                 {source && (
                   <p>
@@ -200,7 +213,7 @@ export function AccountsPage() {
               return (
                 <div className="account-trading-link" key={wallet.id}>
                   <Address
-                    label={`${wallet.name} · торговый адрес Polymarket`}
+                    label={`${wallet.name} · адрес Polymarket`}
                     value={wallet.tradingWalletAddress}
                   />
                   <div className="account-access-status">
@@ -256,7 +269,7 @@ export function AccountsPage() {
                         void attach(account.address, group.owner, group.name)
                       }
                     >
-                      Добавить этот торговый счёт
+                      Добавить этот аккаунт Polymarket
                     </Button>
                   </div>
                 ))}
@@ -289,8 +302,8 @@ export function AccountsPage() {
       {!groups.length && (
         <Panel className="account-guide">
           <p>
-            Добавьте торговый счёт в «Кошельках» или выберите Main в «Переводах»
-            — связи появятся здесь.
+            Добавьте аккаунт Polymarket в «Кошельках» или выберите Main в
+            «Переводах» — связи появятся здесь.
           </p>
           <Link className="button primary" href="/wallets">
             Открыть кошельки

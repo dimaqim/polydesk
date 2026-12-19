@@ -457,7 +457,8 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
     );
   for (const allocation of request.allocations) {
     const wallet = state.wallets.find((w) => w.id === allocation.walletId);
-    if (!wallet || !wallet.enabled) throw Error("Выберите активный кошелёк.");
+    if (!wallet || wallet.archived || !wallet.enabled)
+      throw Error("Выберите активный кошелёк.");
     if (!Number.isFinite(allocation.amount) || allocation.amount <= 0)
       throw Error("Введите положительную сумму для каждого кошелька.");
     if (allocation.amount > state.settings.maxOrder)

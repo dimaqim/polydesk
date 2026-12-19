@@ -20,10 +20,19 @@ export function rebaseWorkspace(
   for (const key of Object.keys(
     next.preferences.settings,
   ) as (keyof State["settings"])[]) {
-    if (key === "tradeDrafts") continue;
+    if (key === "tradeDrafts" || key === "hiddenPositions") continue;
     if (!same(base.preferences.settings[key], next.preferences.settings[key]))
       Object.assign(settings, { [key]: next.preferences.settings[key] });
   }
+  const hiddenPositions = new Set(remote.settings.hiddenPositions ?? []);
+  for (const id of local.settings.hiddenPositions ?? [])
+    if (!base.preferences.settings.hiddenPositions?.includes(id))
+      hiddenPositions.add(id);
+  for (const id of base.preferences.settings.hiddenPositions ?? [])
+    if (!local.settings.hiddenPositions?.includes(id))
+      hiddenPositions.delete(id);
+  if (remote.settings.hiddenPositions || local.settings.hiddenPositions)
+    settings.hiddenPositions = [...hiddenPositions];
   const drafts = { ...remote.settings.tradeDrafts };
   for (const [id, draft] of Object.entries(local.settings.tradeDrafts ?? {}))
     if (!same(base.preferences.settings.tradeDrafts?.[id], draft))

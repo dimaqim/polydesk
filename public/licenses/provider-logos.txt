@@ -1,0 +1,3 @@
+MetaMask logo: official favicon from https://metamask.io/assets and https://metamask.io/favicons/default/favicon.svg
+Polymarket logos: official brand pack linked by https://polymarket.com/brand, https://polymarket-upload.s3.us-east-2.amazonaws.com/polymarket-logos.zip
+Brand names and marks identify the user's existing external wallet and exchange; PolyDesk is an independent application. No endorsement is implied. All marks belong to their respective owners.

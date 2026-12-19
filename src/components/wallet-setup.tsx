@@ -191,7 +191,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
             {ready?.approved ? "Выданы" : "Не подтверждены"}
           </DetailRow>
           <div className="address-box">
-            <span>Торговый адрес Polymarket</span>
+            <span>Адрес Polymarket</span>
             <code>{wallet.tradingWalletAddress}</code>
             <span>Владелец MetaMask</span>
             <code>{wallet.signerAddress || "Не подключён"}</code>
@@ -254,7 +254,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                 средств в «Переводах».
               </p>
               <Button onClick={() => setAdd(true)}>
-                Добавить правильный торговый счёт
+                Добавить правильный аккаунт Polymarket
               </Button>
             </>
           ) : (

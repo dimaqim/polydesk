@@ -78,7 +78,7 @@ export function ConnectWallet({
         await import("@/domain/injected-wallet");
       if (!address.trim())
         throw Error(
-          "Скопируйте торговый адрес из профиля Polymarket. Для пополнения с Main используйте страницу «Переводы».",
+          "Скопируйте адрес Polymarket из профиля Polymarket. Для пополнения с Main используйте страницу «Переводы».",
         );
       const result = await connectInjectedWallet(address.trim());
       const { ownerWalletType } = await import("@/domain/wallet-identity");
@@ -132,7 +132,7 @@ export function ConnectWallet({
             value={role}
             onChange={setRole}
             options={[
-              { value: "trading", label: "Торговый счёт" },
+              { value: "trading", label: "Аккаунт Polymarket" },
               { value: "main", label: "Main · источник USDC" },
             ]}
           />
@@ -141,9 +141,9 @@ export function ConnectWallet({
           <div className="wallet-role-help">
             <h3>Main подключается в «Переводах»</h3>
             <p>
-              Ему не нужен торговый счёт Polymarket или Relayer API Key.
-              Выберите Main в MetaMask, чтобы видеть USDC и отправлять
-              пополнения на торговые счета.
+              Ему не нужен аккаунт Polymarket или Relayer API Key. Выберите Main
+              в MetaMask, чтобы видеть USDC и отправлять пополнения на аккаунты
+              Polymarket.
             </p>
             <Link
               className="button button-primary"
@@ -215,7 +215,9 @@ export function ConnectWallet({
                       .finally(() => setBusy(false));
                   }}
                 >
-                  <option value="">Выберите владельца торгового счёта</option>
+                  <option value="">
+                    Выберите владельца аккаунта Polymarket
+                  </option>
                   {owners.map((owner) => (
                     <option key={owner} value={owner}>
                       {owner}
@@ -232,13 +234,13 @@ export function ConnectWallet({
             {notFound && (
               <div className="wallet-role-help" role="status">
                 <strong>
-                  У этого адреса пока нет активированного торгового счёта
+                  У этого адреса пока нет активированного аккаунта Polymarket
                 </strong>
                 <p>
                   Если выбран Main — подключите его как источник USDC в
                   «Переводах». Если это Боба, Славик или Стас, выберите тот
                   адрес MetaMask, которым входили в Polymarket. Для нового
-                  аккаунта сначала завершите активацию торгового счёта на
+                  аккаунта сначала завершите активацию аккаунта Polymarket на
                   Polymarket.
                 </p>
                 <Button onClick={() => setRole("main")}>Это мой Main</Button>
@@ -253,9 +255,9 @@ export function ConnectWallet({
               </div>
             )}
             {found.length > 1 && (
-              <Field label="Найденные торговые счета">
+              <Field label="Найденные аккаунты Polymarket">
                 <Select
-                  aria-label="Найденные торговые счета"
+                  aria-label="Найденные аккаунты Polymarket"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                 >
@@ -278,10 +280,10 @@ export function ConnectWallet({
               />
             </Field>
             <InfoTip label="О подключении счёта">
-              Укажите торговый адрес из меню профиля Polymarket. Затем выберите
-              его владельца в MetaMask. Адрес пополнения через мост сюда
-              вставлять не нужно. Название задаётся один раз и сохраняется в
-              PolyDesk.
+              Укажите адрес Polymarket из меню профиля Polymarket. Затем
+              выберите его владельца в MetaMask. Адрес пополнения через мост
+              сюда вставлять не нужно. Название задаётся один раз и сохраняется
+              в PolyDesk.
             </InfoTip>
             <ErrorMessage>{error}</ErrorMessage>
             <Button variant="primary" onClick={connect} disabled={busy}>

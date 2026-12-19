@@ -170,6 +170,7 @@ export interface Snapshot {
   pnl: number;
 }
 export interface Settings {
+  hiddenPositions?: string[];
   tradeDrafts?: Record<string, import("./trade-draft").TradeDraft>;
   fundingSource?: { address: string; chainId: number; token: string };
   defaultAmount: number;
