@@ -471,7 +471,10 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                           <CounterText>{stat.positions}</CounterText> /{" "}
                           <CounterText>{stat.orders}</CounterText>
                         </td>
-                        <td data-label={ru("Status")}>
+                        <td
+                          data-label={ru("Status")}
+                          title={w.syncError || undefined}
+                        >
                           {w.archived ? (
                             <Status status="Удалён" />
                           ) : (
@@ -480,7 +483,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                                 !w.enabled
                                   ? "Disabled"
                                   : w.syncError
-                                    ? "Ошибка синхронизации"
+                                    ? "Данные задерживаются"
                                     : w.balanceKnown === false
                                       ? "Обновляем данные"
                                       : w.walletType === "watch"
@@ -650,7 +653,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                   w.archived
                     ? "Удалён"
                     : w.syncError
-                      ? "Ошибка синхронизации"
+                      ? "Данные задерживаются"
                       : w.enabled
                         ? "Подключён"
                         : "Disabled"

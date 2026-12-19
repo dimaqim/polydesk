@@ -12,7 +12,8 @@ vi.mock("../src/domain/wallet-sessions", async (load) => ({
   ...(await load<typeof import("../src/domain/wallet-sessions")>()),
   activeTradingSession: mock.session,
 }));
-import { placeLiveOrders } from "../src/domain/live-wallet";
+import { ownerClients } from "../src/domain/wallet-sessions";
+import { placeLiveOrders, syncWallet } from "../src/domain/live-wallet";
 import { seed } from "./fixtures/workspace";
 import type { OrderRequest } from "../src/domain/types";
 let state: ReturnType<typeof seed>;
@@ -60,7 +61,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  ownerClients.clear();
+  vi.unstubAllGlobals();
+});
 function request(side: "Buy" | "Sell" = "Buy"): OrderRequest {
   return {
     id: "test",
@@ -101,6 +105,61 @@ it("does not submit a market order into an empty book", async () => {
   mock.book.mockResolvedValue({ tickSize: 0.01, asks: [], bids: [] });
   await expect(placeLiveOrders(state, request())).rejects.toThrow(
     "нет встречных заявок",
+  );
+  expect(mock.place).not.toHaveBeenCalled();
+});
+
+it("does not overwrite a successful snapshot by trying another signer and deduplicates overlapping refreshes", async () => {
+  ownerClients.set(state.wallets[0].tradingWalletAddress.toLowerCase(), {
+    credentials: {},
+    account: { signer: "owner" },
+  } as never);
+  const a = syncWallet(state.wallets[0]);
+  const b = syncWallet(state.wallets[0]);
+  expect(a).toBe(b);
+  await Promise.all([a, b]);
+  const requests = vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => url === "/api/wallets/sync");
+  expect(requests).toHaveLength(1);
+});
+it("starts independent preflight reads together but never submits while a check is pending", async () => {
+  let release!: (response: Response) => void;
+  const original = fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, options?: RequestInit) =>
+      url.startsWith("/api/markets")
+        ? new Promise<Response>((resolve) => {
+            release = resolve;
+          })
+        : original(url, options),
+    ),
+  );
+  const pending = placeLiveOrders(state, request());
+  expect(mock.book).toHaveBeenCalled();
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.some(([url]) => String(url).includes("geoblock")),
+  ).toBe(true);
+  expect(mock.place).not.toHaveBeenCalled();
+  release(Response.json({ markets: state.markets }));
+  await pending;
+  expect(mock.place).toHaveBeenCalledTimes(1);
+});
+it("still rejects blocked trading after parallel preflight reads", async () => {
+  const original = fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, options?: RequestInit) =>
+      String(url).includes("geoblock")
+        ? Promise.resolve(Response.json({ blocked: true }))
+        : original(url, options),
+    ),
+  );
+  await expect(placeLiveOrders(state, request())).rejects.toThrow(
+    "ограничивает торговлю",
   );
   expect(mock.place).not.toHaveBeenCalled();
 });

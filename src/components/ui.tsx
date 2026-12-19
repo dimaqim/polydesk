@@ -491,7 +491,13 @@ export function Status({ status }: { status: string }) {
     : ["Rejected", "Failed"].includes(status) ||
         /ошиб|отклон|error|fail/i.test(status)
       ? "negative"
-      : ["Partial", "Pending", "Triggered"].includes(status)
+      : [
+            "Partial",
+            "Pending",
+            "Triggered",
+            "Данные задерживаются",
+            "Обновляем данные",
+          ].includes(status)
         ? "warning"
         : "neutral";
   const Icon =

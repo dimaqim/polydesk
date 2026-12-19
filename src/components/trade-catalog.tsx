@@ -1,14 +1,7 @@
 "use client";
 import { useState } from "react";
-import { SegmentedControl } from "./segmented-control";
 import { ChevronDown, Layers3, Trash2 } from "lucide-react";
-import {
-  eventKey,
-  groupMarkets,
-  marketLabel,
-  marketSection,
-  marketSections,
-} from "@/domain/market-groups";
+import { eventKey, groupMarkets, marketLabel } from "@/domain/market-groups";
 import type { Market } from "@/domain/types";
 import { marketArtwork } from "@/domain/market-artwork";
 import { cents, IconButton, MarketMark } from "./ui";
@@ -26,7 +19,6 @@ export function TradeCatalog({
   onDeleteEvent: (key: string) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [sections, setSections] = useState<Record<string, string>>({});
   const groups = groupMarkets(markets);
   return (
     <div className="catalog-items event-catalog">
@@ -34,13 +26,7 @@ export function TradeCatalog({
       {groups.map((group) => {
         const active = group.key === eventKey(selected);
         const open = expanded[group.key] ?? active;
-        const section = sections[group.key] ?? "Все";
-        const available = marketSections.filter((section) =>
-          group.markets.some((market) => marketSection(market) === section),
-        );
-        const rows = group.markets.filter(
-          (market) => section === "Все" || marketSection(market) === section,
-        );
+        const rows = group.markets;
         const representative = group.markets[0];
         return (
           <section
@@ -90,34 +76,8 @@ export function TradeCatalog({
             </div>
             {open && (
               <div className="catalog-event-body">
-                {available.length > 1 && (
-                  <SegmentedControl
-                    className="catalog-categories small"
-                    label={`Категории события ${group.title}`}
-                    value={section}
-                    options={["Все", ...available].map((value) => ({
-                      value,
-                      label: value,
-                    }))}
-                    onChange={(item) =>
-                      setSections((previous) => ({
-                        ...previous,
-                        [group.key]: item,
-                      }))
-                    }
-                  />
-                )}
-                {rows.map((market, index) => (
+                {rows.map((market) => (
                   <div key={market.id}>
-                    {group.markets.length > 1 &&
-                      section === "Все" &&
-                      (index === 0 ||
-                        marketSection(rows[index - 1]) !==
-                          marketSection(market)) && (
-                        <div className="catalog-section-label">
-                          {marketSection(market)}
-                        </div>
-                      )}
                     <div
                       className={`catalog-row ${market.id === selected.id ? "active" : ""}`}
                     >

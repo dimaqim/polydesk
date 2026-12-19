@@ -82,7 +82,9 @@ export function Terminal() {
     if (!header.current) return;
     const measure = () =>
       setHeaderHeight(
-        Math.ceil(header.current!.getBoundingClientRect().height),
+        getComputedStyle(header.current!).position === "fixed"
+          ? 0
+          : Math.ceil(header.current!.getBoundingClientRect().height),
       );
     measure();
     const observer = new ResizeObserver(measure);
@@ -235,28 +237,17 @@ export function Terminal() {
         {ru("Skip to content")}
       </a>
       <header className="topbar" ref={header}>
-        <Link href="/" className="brand" aria-label={ru("PolyDesk overview")}>
-          <svg
-            className="brand-monogram"
-            viewBox="0 0 36 36"
-            aria-hidden="true"
-          >
-            <path d="M6 29V7h12a7 7 0 0 1 0 14H6" />
-            <path d="M16 29V15h8a7 7 0 0 1 0 14h-8" />
-          </svg>
-          <span>{ru("PolyDesk")}</span>
-        </Link>
-        <div className="topbar-divider" />
         <nav className="desktop-nav" aria-label={ru("Main navigation")}>
           {nav.map((n) => (
             <Link
               href={n.id === "overview" ? "/" : `/${n.id}`}
               key={n.id}
               className={current === n.id ? "active" : ""}
+              aria-label={ru(n.label)}
               aria-current={current === n.id ? "page" : undefined}
             >
               <n.icon size={16} strokeWidth={1.75} aria-hidden="true" />
-              {ru(n.label)}
+              <span className="nav-label">{ru(n.label)}</span>
             </Link>
           ))}
         </nav>
@@ -264,7 +255,13 @@ export function Terminal() {
           <span
             className="cloud-status"
             data-state={store.syncStatus}
-            title="Синхронизация Supabase"
+            title={
+              store.syncStatus === "error"
+                ? "Не сохранено — проверьте подключение"
+                : store.syncStatus === "saving"
+                  ? "Сохраняем изменения"
+                  : "Изменения сохранены"
+            }
           >
             <Cloud size={15} />
             <span>

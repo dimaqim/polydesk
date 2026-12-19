@@ -73,8 +73,28 @@ export async function POST(request: Request) {
       );
     const wallet = own.data;
     const publicClient = createPublicClient({
-      fetch: (url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(20000) }),
+      fetch: async (url, init) => {
+        // Public read endpoints may briefly throttle several accounts. Retry reads only.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const response = await fetch(url, {
+              ...init,
+              signal: AbortSignal.timeout(20000),
+            });
+            if (
+              attempt === 0 &&
+              (response.status === 429 || response.status >= 500)
+            ) {
+              await response.body?.cancel();
+              await new Promise((resolve) => setTimeout(resolve, 250));
+              continue;
+            }
+            return response;
+          } catch (error) {
+            if (attempt > 0) throw error;
+          }
+        }
+      },
     });
     async function readPositions(status: PositionStatus) {
       const items: VenuePosition[] = [];

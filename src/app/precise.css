@@ -1162,3 +1162,184 @@ td small,
   border-radius: 12px;
   background: var(--panel);
 }
+/* Explicit selection colours keep every order parameter distinguishable. */
+.segmented-control > button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+.trade-choices.tone-buy > button.active {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.trade-choices.tone-sell > button.active {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.trade-choices[aria-label="Направление сделки"] > button:first-child.active {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.trade-choices[aria-label="Направление сделки"] > button:last-child.active {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.trade-choices[aria-label="Тип заявки"] > button:last-child.active {
+  background: #f0ebfa;
+  color: #6940aa;
+}
+.wallets-table .status-badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.status-badge svg {
+  flex: none;
+}
+.catalog-event-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px;
+}
+.catalog-market-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.catalog-row {
+  margin: 0;
+  min-height: 52px;
+}
+@media (min-width: 1024px) {
+  .app-shell {
+    padding-left: 72px;
+  }
+  .topbar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 72px;
+    height: 100dvh;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 16px;
+    border: 0;
+    border-right: 1px solid var(--border);
+    z-index: 80;
+  }
+  .topbar-divider {
+    display: none;
+  }
+  .desktop-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 48px;
+    gap: 10px;
+    padding: 0;
+    overflow: visible;
+    flex: none;
+  }
+  .desktop-nav a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 13px;
+    border-radius: 24px;
+    white-space: nowrap;
+    background: var(--surface-inset);
+    overflow: visible;
+  }
+  .desktop-nav a:nth-child(n) {
+    display: flex;
+  }
+  .desktop-nav a > svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .desktop-nav .nav-label {
+    position: absolute;
+    left: 36px;
+    top: 0;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 18px 0 12px;
+    border-radius: 0 24px 24px 0;
+    background: var(--panel);
+    box-shadow: 8px 3px 12px #17244812;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 100ms;
+  }
+  .desktop-nav a:hover .nav-label,
+  .desktop-nav a:focus-visible .nav-label {
+    opacity: 1;
+    visibility: visible;
+  }
+  .desktop-nav a.active .nav-label {
+    background: var(--accent-soft);
+  }
+  .topbar-actions {
+    margin: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 44px;
+  }
+  .cloud-status {
+    justify-content: center;
+    width: 44px;
+    height: 32px;
+  }
+  .cloud-status > span {
+    display: none;
+  }
+  .page-container {
+    padding: 20px 24px;
+  }
+  .page-trade {
+    height: 100dvh;
+    padding-block: 12px;
+  }
+  .mobile-nav {
+    display: none;
+  }
+}
+.sync-warning {
+  color: var(--warning);
+}
+@media (min-width: 1024px) {
+  .desktop-nav a:hover .nav-label,
+  .desktop-nav a:focus-visible .nav-label {
+    pointer-events: auto;
+  }
+}
+.market-catalog > .panel-head {
+  padding: 8px 12px;
+}
+.catalog-row > .catalog-item {
+  padding: 5px 6px;
+  min-height: 0;
+}
+.catalog-event-toggle {
+  padding-block: 6px;
+}
+.trade-deals-table .button {
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.trade-deals-table th,
+.trade-deals-table td {
+  padding: 6px;
+}

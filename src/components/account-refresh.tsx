@@ -41,9 +41,13 @@ export function AccountRefresh() {
             : " Доступ к выбранным счетам включён."}
         </InfoTip>
         {active.some((wallet) => wallet.syncError) && (
-          <p className="negative">
-            Часть данных не обновлена. Проверьте доступ к счетам и повторите
-            синхронизацию.
+          <p className="sync-warning">
+            Не удалось обновить:{" "}
+            {active
+              .filter((wallet) => wallet.syncError)
+              .map((wallet) => wallet.name)
+              .join(", ")}
+            . Показаны последние проверенные данные.
           </p>
         )}
         <ErrorMessage>{error}</ErrorMessage>

@@ -320,7 +320,7 @@ export async function connectQueueOwner(wallet: Wallet) {
   await requireReady(wallet);
   return ownerClient(wallet);
 }
-export async function syncWallet(
+async function readWalletSnapshot(
   wallet: Wallet,
   authenticated = false,
   orderIds: string[] = [],
@@ -332,8 +332,8 @@ export async function syncWallet(
     : [
         ...new Set(
           [
-            clients.get(wallet.tradingWalletAddress.toLowerCase()),
             activeTradingSession(wallet.tradingWalletAddress)?.client,
+            clients.get(wallet.tradingWalletAddress.toLowerCase()),
           ].filter((client): client is SecureClient => !!client),
         ),
       ];
@@ -342,7 +342,6 @@ export async function syncWallet(
   const readers: (SecureClient | undefined)[] = candidates.length
     ? candidates
     : [undefined];
-  let succeeded = false;
   let failure: unknown;
   for (const client of readers) {
     try {
@@ -372,21 +371,71 @@ export async function syncWallet(
             (id: unknown): id is string => typeof id === "string",
           ),
         );
-      succeeded = true;
+      return;
     } catch (error) {
       failure = error;
     }
   }
-  if (!succeeded) throw failure;
+  throw failure;
+}
+// Collapse overlapping foreground/stream refreshes for one wallet, never order-specific reads.
+const backgroundReads = new Map<string, Promise<void>>();
+export function syncWallet(
+  wallet: Wallet,
+  authenticated = false,
+  orderIds: string[] = [],
+  operationId?: string,
+  preferredClient?: SecureClient,
+) {
+  if (authenticated || orderIds.length || operationId)
+    return readWalletSnapshot(
+      wallet,
+      authenticated,
+      orderIds,
+      operationId,
+      preferredClient,
+    );
+  const key = `${walletSessionEpoch()}:${wallet.id}`;
+  const previous = backgroundReads.get(key);
+  if (previous) return previous;
+  const pending = readWalletSnapshot(
+    wallet,
+    false,
+    [],
+    undefined,
+    preferredClient,
+  ).finally(() => {
+    if (backgroundReads.get(key) === pending) backgroundReads.delete(key);
+  });
+  backgroundReads.set(key, pending);
+  return pending;
 }
 export async function placeLiveOrders(state: State, request: OrderRequest) {
   const saved = state.markets.find((m) => m.id === request.marketId);
   if (!saved || saved.source !== "polymarket")
     throw Error("Откройте рынок Polymarket.");
-  const fresh = await fetch(
-    `/api/markets?details=0&url=${encodeURIComponent(`https://polymarket.com/event/${saved.eventSlug ?? saved.slug}/${saved.slug}`)}`,
-    { cache: "no-store", signal: AbortSignal.timeout(25000) },
-  );
+  const tokenId = saved.outcomes.find(
+    (o) => o.id === request.outcomeId,
+  )?.tokenId;
+  if (!tokenId) throw Error("Откройте действующий рынок Polymarket.");
+  // Independent read-only checks run together. All must pass before any order is sent.
+  const [fresh, geoResponse, limitBook] = await Promise.all([
+    fetch(
+      `/api/markets?details=0&url=${encodeURIComponent(`https://polymarket.com/event/${saved.eventSlug ?? saved.slug}/${saved.slug}`)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(25000) },
+    ),
+    fetch("https://polymarket.com/api/geoblock", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    }).catch(() => {
+      throw Error(
+        "Не удалось проверить доступность торговли в вашем регионе. Повторите позже.",
+      );
+    }),
+    createPublicClient({ environment: polymarketEnvironment }).fetchOrderBook({
+      assetId: tokenId,
+    }),
+  ]);
   const catalog = await fresh.json();
   if (!fresh.ok)
     throw Error(catalog.error ?? "Не удалось проверить рынок перед заявкой.");
@@ -406,27 +455,16 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
     );
   if (!request.allocations.length)
     throw Error("Выберите хотя бы один кошелёк.");
-  let geo: { blocked?: boolean };
-  try {
-    const geoResponse = await fetch("https://polymarket.com/api/geoblock", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!geoResponse.ok) throw Error();
-    geo = await geoResponse.json();
-  } catch {
+  if (!geoResponse.ok)
     throw Error(
       "Не удалось проверить доступность торговли в вашем регионе. Повторите позже.",
     );
-  }
+  const geo = await geoResponse.json();
   if (typeof geo.blocked !== "boolean" || geo.blocked)
     throw Error(
       "Polymarket ограничивает торговлю для текущего местоположения. Заявки не отправлены.",
     );
   const results: { walletId: string; orderId?: string; error?: string }[] = [];
-  const limitBook = await createPublicClient({
-    environment: polymarketEnvironment,
-  }).fetchOrderBook({ assetId: outcome.tokenId });
   const levels = request.side === "Buy" ? limitBook.asks : limitBook.bids;
   const prices = levels
     .map((level) => Number(level.price))
@@ -483,8 +521,10 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
         throw Error(
           `Укажите минимум ${limitBook!.minOrderSize} долей с точностью до 2 знаков.`,
         );
-      await requireReady(wallet);
-      const client = await forWallet(wallet);
+      const [, client] = await Promise.all([
+        requireReady(wallet),
+        forWallet(wallet),
+      ]);
       if (request.side === "Buy" && (await client.fetchClosedOnlyMode()))
         throw Error(
           "Polymarket разрешает этому счёту только закрытие позиций.",

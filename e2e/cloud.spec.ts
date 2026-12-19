@@ -53,6 +53,8 @@ async function expectRenderedProductFonts(
   selectors: string[],
   families = ["Onest"],
 ) {
+  if (selectors.some((selector) => selector.startsWith(".desktop-nav")))
+    await page.locator(".desktop-nav a").first().hover();
   await page.evaluate(() => document.fonts.ready);
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -245,7 +247,7 @@ test("empty accounts render the selected light kit with either saved theme witho
             page,
             section === "trade"
               ? [".empty-trade-panel h2"]
-              : [".desktop-nav a"],
+              : [".desktop-nav a .nav-label"],
           );
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
@@ -798,13 +800,12 @@ test("trade separates real events, exposes inline choices and keeps the layout r
       await current.locator(".catalog-market-text strong").allTextContents()
     ).every((name) => /^Победитель матча|^Карта \d+ · Победитель/.test(name)),
   ).toBe(true);
-  await current.getByRole("button", { name: "Карты", exact: true }).click();
-  const mapNames = await current
-    .locator(".catalog-market-text strong")
-    .allTextContents();
-  expect(mapNames.length).toBeGreaterThan(0);
-  expect(mapNames.every((name) => name.startsWith("Карта"))).toBe(true);
-  await current.getByRole("button", { name: "Все", exact: true }).click();
+  await expect(current.locator(".catalog-categories")).toHaveCount(0);
+  expect(
+    (
+      await current.locator(".catalog-market-text strong").allTextContents()
+    ).some((name) => name.startsWith("Карта")),
+  ).toBe(true);
   const composer = page.locator(".trade-layout > .composer");
   for (const label of ["Исход", "Тип заявки"])
     await expect(
@@ -1382,6 +1383,7 @@ test("four-account trading management and unified bets stay aligned across deskt
     realized: 5,
     balanceKnown: true,
   }));
+  state.wallets[2].syncError = "Сервис данных временно недоступен.";
   state.groups = [];
   state.selectedWallets = state.wallets.map((w) => w.id);
   const m = {
@@ -1428,7 +1430,21 @@ test("four-account trading management and unified bets stay aligned across deskt
       asks: [],
     })),
   };
-  state.markets = [m, old];
+  state.markets = [
+    m,
+    ...[1, 2].map((n) => ({
+      ...m,
+      id: `${m.id}-map-${n}`,
+      slug: `${m.eventSlug}-map-${n}`,
+      name: `Тестовый матч карта ${n}`,
+      sportsMarketType: "map_winner",
+      outcomes: m.outcomes.map((o, i) => ({
+        ...o,
+        tokenId: String(1000 + n * 2 + i),
+      })),
+    })),
+    old,
+  ];
   const template = state.positions[0];
   state.positions = state.wallets.map((w, i) => ({
     ...template,
@@ -1546,9 +1562,29 @@ test("four-account trading management and unified bets stay aligned across deskt
   });
   await login(page);
   await page.goto("/trade");
+  await expect(page.locator(".brand")).toHaveCount(0);
+  const nav = page.locator(".desktop-nav");
+  expect(
+    await nav.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeLessThanOrEqual(50);
+  const tradeLink = nav.getByRole("link", { name: "Торговля", exact: true });
+  await tradeLink.hover();
+  await expect(tradeLink.locator(".nav-label")).toBeVisible();
+  await page.mouse.move(500, 10);
+  await expect(tradeLink.locator(".nav-label")).toBeHidden();
   await expect(
     page.locator(".market-catalog .search-box, .market-catalog input"),
   ).toHaveCount(0);
+  await expect(page.locator(".catalog-categories")).toHaveCount(0);
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    const markets = page.locator(".catalog-event.current-event .catalog-item");
+    await expect(markets).toHaveCount(3);
+    for (const button of await markets.all())
+      await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.getByRole("radio", { name: "Рыночная", exact: true }).click();
   await expect(
     page.getByRole("radio", { name: "Частично", exact: true }),
@@ -1859,6 +1895,19 @@ test("four-account trading management and unified bets stay aligned across deskt
         font: c.fontFamily,
       };
     });
+  const delayed = page
+    .locator(".wallets-table .status-badge")
+    .filter({ hasText: "Данные задерживаются" });
+  await expect(delayed).toHaveCount(1);
+  expect(
+    await delayed.evaluate((el) => {
+      const r = el.getBoundingClientRect(),
+        cell = el.closest("td")!.getBoundingClientRect();
+      return (
+        r.left >= cell.left && r.right <= cell.right && r.bottom <= cell.bottom
+      );
+    }),
+  ).toBe(true);
   const tableTop = await page.locator(".wallet-table-slot").boundingBox();
   await page.getByRole("button", { name: "Удалённые", exact: true }).click();
   await expect(page.locator(".wallet-restore-action")).toHaveCount(5);
