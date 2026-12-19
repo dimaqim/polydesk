@@ -1603,3 +1603,384 @@ td small,
 .liquid-metal-background[data-state="loading"] canvas {
   opacity: 0;
 }
+
+/* One continuous navigation capsule, rather than two overlapping shapes. */
+@media (min-width: 1024px) {
+  .desktop-nav a {
+    gap: 0;
+    overflow: hidden;
+  }
+  .desktop-nav a:hover,
+  .desktop-nav a:focus-visible {
+    width: max-content;
+    gap: 12px;
+    padding-right: 18px;
+  }
+  .desktop-nav a .nav-label {
+    position: static;
+    left: auto;
+    top: auto;
+    height: auto;
+    max-width: 0;
+    padding: 0;
+    border-radius: 0;
+    flex: none;
+    overflow: hidden;
+    background: transparent !important;
+    box-shadow: none;
+    transition: opacity 100ms;
+  }
+  .desktop-nav a:hover .nav-label,
+  .desktop-nav a:focus-visible .nav-label {
+    max-width: 220px;
+  }
+}
+/* Identical, legible connections on both sides of the bridge. */
+.account-funding-flow > .account-flow-connection {
+  height: 40px;
+  justify-content: center;
+}
+.account-flow-connection > svg {
+  width: 64px;
+  height: 36px;
+  color: var(--accent);
+  stroke-width: 1.5;
+}
+.account-flow-connection > i {
+  left: 8px;
+  right: 20px;
+  height: 2px;
+  background: transparent;
+}
+.account-flow-connection > i:after {
+  top: 0;
+  width: 12px;
+  height: 2px;
+  background: var(--accent);
+  animation: account-connection-flow 2.4s ease-in-out infinite;
+}
+.account-flow-connection:nth-of-type(4) > i:after {
+  animation-delay: -1.2s;
+}
+@keyframes account-connection-flow {
+  0% {
+    transform: translateX(-4px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.8;
+  }
+  85%,
+  100% {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-flow-connection > i:after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Three clearly separated jobs: instructions, holdings and execution receipts. */
+.bets-page {
+  gap: 12px;
+}
+.account-refresh.account-refresh-compact {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 32px;
+  margin: 0;
+}
+.account-refresh-compact > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-refresh-compact strong,
+.account-refresh-compact .account-refresh-time {
+  font-size: 12px;
+  font-weight: 400;
+  margin: 0;
+  color: var(--muted);
+}
+.account-refresh-compact > .button {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.account-refresh-compact .sync-warning {
+  flex-basis: 100%;
+  font-size: 12px;
+  margin: 0;
+}
+.trade-activity {
+  container-type: inline-size;
+}
+.trade-activity.deals-board {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.deals-board > .trade-activity-scroll {
+  overflow: visible;
+}
+.trade-activity-head {
+  padding: 12px 16px;
+}
+.trade-activity-head h2 {
+  margin: 0;
+}
+.deal-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.trade-activity.panel .deal-columns {
+  padding: 16px;
+  gap: 12px;
+  background: var(--surface-inset);
+}
+.deal-lane {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.deal-lane-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 72px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.deal-lane-heading h3 {
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0;
+  font-weight: 650;
+}
+.deal-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--surface-inset);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.deal-lane-body {
+  min-height: 120px;
+}
+.deal-card {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.deal-card:last-child {
+  border-bottom: 0;
+}
+.deal-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.deal-card-top > strong {
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deal-quantity {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.deal-market {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+.deal-order-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.deal-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+  margin: 0;
+}
+.deal-stat {
+  min-width: 0;
+}
+.deal-stat dt {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  margin-bottom: 4px;
+}
+.deal-stat dd {
+  font-family: var(--font-numeric), sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.deal-stat:nth-child(even) {
+  text-align: right;
+}
+.deal-execution-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.deal-execution-stats .deal-stat {
+  text-align: left;
+}
+.deal-execution-stats .deal-stat:last-child {
+  text-align: right;
+}
+.deal-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  min-height: 32px;
+}
+.deal-card-footer > span,
+.deal-card-footer time {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.deal-card-footer time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.deal-card-footer .button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.deal-holdings .deal-card-footer .button {
+  color: var(--negative);
+  border-color: #e4b8bf;
+  background: var(--panel);
+}
+.deal-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+  padding: 24px 16px;
+  margin: 0;
+}
+.sale-identity {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sale-identity strong {
+  font-size: 16px;
+}
+.sale-identity span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.sale-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 24px 0 12px;
+}
+.sale-facts .deal-stat dt {
+  font-size: 12px;
+}
+.sale-facts .deal-stat dd {
+  font-size: 24px;
+  line-height: 32px;
+}
+.sale-note {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 16px 0 0;
+}
+@container (max-width: 680px) {
+  .trade-activity.panel .deal-columns {
+    grid-template-columns: 1fr;
+  }
+  .trade-activity.panel .deal-lane-heading {
+    min-height: 52px;
+  }
+}
+.account-refresh-compact > .button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.account-refresh-compact .sync-warning {
+  flex-basis: auto;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.deal-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+@media (min-width: 1024px) {
+  .deals-board .deal-columns {
+    align-items: stretch;
+  }
+  .deals-board .deal-lane {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 84px);
+  }
+  .deals-board .deal-lane-heading {
+    flex: none;
+  }
+  .deals-board .deal-lane-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+}

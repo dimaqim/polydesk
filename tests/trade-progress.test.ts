@@ -46,3 +46,60 @@ it("blocks a second submission on the same account while an accepted request awa
   ).rejects.toThrow("Предыдущая заявка ещё проверяется");
   expect(tradeProgressSnapshot()).toHaveLength(1);
 });
+it("keeps a filled sale locked while the upstream holdings index still reports the old quantity", async () => {
+  const { seed } = await import("./fixtures/workspace");
+  const state = seed(),
+    position = state.positions[0];
+  position.quantity = 10;
+  const sale = {
+    ...request,
+    side: "Sell" as const,
+    marketId: position.marketId,
+    outcomeId: position.outcomeId,
+    allocations: [{ walletId: position.walletId, amount: 4 }],
+  };
+  beginTradeProgress(sale, state);
+  updateTradeProgress(sale.id, position.walletId, "Принято", "sale");
+  state.orders = [
+    {
+      ...state.orders[0],
+      id: "sale",
+      active: false,
+      filled: 4,
+      side: "Sell",
+      status: "Filled",
+    },
+  ];
+  clearVerifiedTradeProgress(["sale"], state);
+  expect(tradeProgressSnapshot()[0].message).toContain("обновляем остаток");
+  expect(position.quantity).toBe(10);
+  position.quantity = 6;
+  clearVerifiedTradeProgress(["sale"], state);
+  expect(tradeProgressSnapshot()).toEqual([]);
+});
+it("releases an accepted unfilled limit sale once its verified open order reserves the shares", async () => {
+  const { seed } = await import("./fixtures/workspace");
+  const state = seed(),
+    p = state.positions[0];
+  const sale = {
+    ...request,
+    side: "Sell" as const,
+    marketId: p.marketId,
+    outcomeId: p.outcomeId,
+    allocations: [{ walletId: p.walletId, amount: 4 }],
+  };
+  beginTradeProgress(sale, state);
+  updateTradeProgress(sale.id, p.walletId, "Принято", "sale");
+  state.orders = [
+    {
+      ...state.orders[0],
+      id: "sale",
+      active: true,
+      filled: 0,
+      side: "Sell",
+      status: "Open",
+    },
+  ];
+  clearVerifiedTradeProgress(["sale"], state);
+  expect(tradeProgressSnapshot()).toEqual([]);
+});

@@ -151,8 +151,8 @@ export function AccountsPage() {
             </span>
           </span>
           <span className="account-flow-connection" aria-hidden="true">
+            <ArrowRight size={52} strokeWidth={1.5} />
             <i />
-            <ArrowRight size={15} />
           </span>
           <span>
             <strong>Мост Polymarket</strong>
@@ -164,7 +164,10 @@ export function AccountsPage() {
               </InfoTip>
             </span>
           </span>
-          <ArrowRight size={18} aria-hidden="true" />
+          <span className="account-flow-connection" aria-hidden="true">
+            <ArrowRight size={52} strokeWidth={1.5} />
+            <i />
+          </span>
           <span>
             <strong>
               <ProviderBrand provider="polymarket" />

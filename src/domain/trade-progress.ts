@@ -1,10 +1,12 @@
-import type { OrderRequest, Side } from "./types";
+import type { OrderRequest, Side, State } from "./types";
 export interface TradeProgressEntry {
   id: string;
   requestId: string;
   walletId: string;
   marketId: string;
   side: Side;
+  outcomeId?: string;
+  startingShares?: number;
   message: string;
   orderId?: string;
   failed?: boolean;
@@ -24,7 +26,10 @@ export const subscribeTradeProgress = (fn: () => void) => {
     listeners.delete(fn);
   };
 };
-export function beginTradeProgress(request: OrderRequest) {
+export function beginTradeProgress(
+  request: OrderRequest,
+  state?: Pick<State, "positions">,
+) {
   emit([
     ...snapshot.filter((e) => e.requestId !== request.id),
     ...request.allocations.map((a) => ({
@@ -33,6 +38,17 @@ export function beginTradeProgress(request: OrderRequest) {
       walletId: a.walletId,
       marketId: request.marketId,
       side: request.side,
+      outcomeId: request.outcomeId,
+      startingShares:
+        request.side === "Sell"
+          ? state?.positions.find(
+              (p) =>
+                p.walletId === a.walletId &&
+                p.marketId === request.marketId &&
+                p.outcomeId === request.outcomeId &&
+                p.status === "Open",
+            )?.quantity
+          : undefined,
       message: "Проверяем рынок и доступ",
     })),
   ]);
@@ -63,9 +79,40 @@ export function failTradeProgress(requestId: string, message: string) {
 export function dismissTradeProgress(id: string) {
   emit(snapshot.filter((e) => e.id !== id));
 }
-export function clearVerifiedTradeProgress(ids: string[]) {
+export function clearVerifiedTradeProgress(
+  ids: string[],
+  state?: Pick<State, "orders" | "positions">,
+) {
   const set = new Set(ids);
-  emit(snapshot.filter((e) => !e.orderId || !set.has(e.orderId)));
+  emit(
+    snapshot.flatMap((e) => {
+      if (!e.orderId || !set.has(e.orderId)) return [e];
+      const order = state?.orders.find((o) => o.id === e.orderId);
+      if (
+        e.side === "Sell" &&
+        e.startingShares !== undefined &&
+        order &&
+        !order.active &&
+        order.filled > 0
+      ) {
+        const current =
+          state?.positions.find(
+            (p) =>
+              p.walletId === e.walletId &&
+              p.marketId === e.marketId &&
+              p.outcomeId === e.outcomeId &&
+              p.status === "Open",
+          )?.quantity ?? 0;
+        // A fill receipt can precede the holdings index. Keep the action locked until
+        // the server supplies the reduced balance; never invent the new financial state.
+        if (current > Math.max(0, e.startingShares - order.filled) + 0.000001)
+          return [
+            { ...e, message: "Продажа исполнена — обновляем остаток долей" },
+          ];
+      }
+      return [];
+    }),
+  );
 }
 export function clearTradeProgress() {
   emit(empty);

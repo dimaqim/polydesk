@@ -291,6 +291,7 @@ export const useWorkspace = create<Store>((set, get) => {
         });
         clearVerifiedTradeProgress(
           workspace.data.orders.map((order) => order.id),
+          workspace.data,
         );
       })().finally(() => {
         if (epoch === session) refreshPromise = undefined;
@@ -526,7 +527,7 @@ export const useWorkspace = create<Store>((set, get) => {
         throw Error(
           "Предыдущая заявка ещё проверяется. Дождитесь обновления статуса — повторная отправка не нужна.",
         );
-      beginTradeProgress(request);
+      beginTradeProgress(request, get().data);
       try {
         await flush();
         if (get().syncStatus !== "saved")

@@ -182,3 +182,12 @@ Wallet avatars use a curated library of 50 Lucide icons and a stable assignment 
 Latest background selection: the supplied Liquid Metal shader replaces the earlier ambient treatment. One persistent, decorative canvas renders in an OffscreenCanvas worker, at most 64,000 pixels and ten frames per second. Light silver colours and opaque panels preserve readability. Hidden tabs stop rendering; reduced motion gets a still frame; unavailable WebGL gets a CSS fallback. No pointer tracking or per-frame React updates.
 
 Account updates retain confirmed data while reconciling verified upstream snapshots. Accounts without an in-memory signer use authenticated server reads without opening MetaMask. Visible-tab execution history refreshes every five seconds and on return to the tab; external sales appear as separate executions. Accepted instructions and executions remain distinct: a successful submission alone does not mean a fill.
+
+
+## Deal management clarity
+
+User correction: keep navigation icon and label inside a single rounded element; overlapping circle and label backgrounds produce a visible seam. Both account-map connections use the same large arrow and a restrained travelling highlight, disabled for reduced motion.
+
+My bets has no summary cards: only a compact upper-right venue timestamp/refresh and three equal columns for working orders, current holdings and verified execution receipts. Trade reuses the same lanes and card anatomy. Numeric definitions share alignment, cards have 16px inner padding, and only current holdings offer a sale. Filled orders no longer duplicate holdings or carry sell buttons. Historical fills retain their record even after the holdings are sold. The sale review shows account/market, shares and estimated proceeds, without a detached information icon.
+
+An accepted sale remains transiently locked when its verified fill arrives before the holdings index catches up. Show “Продажа исполнена — обновляем остаток долей” and suppress the sell action until a verified snapshot contains the reduced quantity. Never manufacture a new holding quantity from the submission response.
