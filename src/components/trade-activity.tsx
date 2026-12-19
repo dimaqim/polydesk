@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
+import { VenueExecutions } from "./venue-executions";
+import { TradeProgress } from "./trade-progress";
 import { RefreshCw, X } from "lucide-react";
 import { useWorkspace } from "@/domain/store";
 import type { Market } from "@/domain/types";
@@ -18,18 +20,10 @@ import {
   money,
   number,
   Status,
-  Tabs,
 } from "./ui";
 export function TradeActivity({ market }: { market: Market }) {
   const store = useWorkspace(),
     s = store.data;
-  const [tab, setTab] = useState(() =>
-    s.positions.some(
-      (p) => positionGroup(s, p) === "Open" && p.marketId === market.id,
-    )
-      ? "Positions"
-      : "Orders",
-  );
   const [all, setAll] = useState(false);
   const [sale, setSale] = useState<string | null>(null);
   const [cancel, setCancel] = useState<string | null>(null);
@@ -75,13 +69,7 @@ export function TradeActivity({ market }: { market: Market }) {
   return (
     <section className="trade-activity panel" aria-label="Управление сделками">
       <header className="trade-activity-head">
-        <Tabs
-          values={["Мои ставки", "Заявки"]}
-          value={tab === "Positions" ? "Мои ставки" : "Заявки"}
-          onChange={(v) => setTab(v === "Мои ставки" ? "Positions" : "Orders")}
-          label="Мои сделки"
-          small
-        />
+        <h2>Мои сделки</h2>
         <button
           className="text-link"
           type="button"
@@ -107,80 +95,78 @@ export function TradeActivity({ market }: { market: Market }) {
         className="trade-activity-scroll"
         tabIndex={0}
         role="region"
-        aria-label={
-          tab === "Positions" ? "Позиции для продажи" : "Заявки по счетам"
-        }
+        aria-label="Доли и заявки по счетам"
       >
-        {tab === "Positions" ? (
-          positions.length ? (
-            <table className="trade-deals-table">
-              <thead>
-                <tr>
-                  <th>Счёт / исход</th>
-                  <th>Доли</th>
-                  <th>Вход / сейчас</th>
-                  <th>Результат</th>
-                  <th>Продажа ≈</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {positions.map((p) => {
-                  const { outcome, market: m } = getOutcome(
-                      s,
-                      p.marketId,
-                      p.outcomeId,
-                    ),
-                    q = sellQuote(s, p),
-                    pnl = p.quantity * (outcome.price - p.averageEntry);
-                  return (
-                    <tr key={p.id}>
-                      <td>
-                        <strong>
-                          {s.wallets.find((w) => w.id === p.walletId)?.name}
-                        </strong>
-                        <span title={all ? m.name : outcome.name}>
-                          {all ? m.shortName : outcome.name}
-                        </span>
-                      </td>
-                      <td>
-                        {number(p.quantity)}
-                        <small>Доступно {number(sellableShares(s, p))}</small>
-                      </td>
-                      <td>
-                        {cents(p.averageEntry)} / {cents(outcome.price)}
-                      </td>
-                      <td className={pnl >= 0 ? "positive" : "negative"}>
-                        {pnl >= 0 ? "+" : "−"}
-                        {money(Math.abs(pnl))}
-                      </td>
-                      <td>
-                        {q.matched > 0 ? money(q.proceeds) : "Нет покупателей"}
-                      </td>
-                      <td>
-                        <Button
-                          disabled={busy || !q.shares || !q.matched}
-                          onClick={() => {
-                            setError("");
-                            setSale(p.id);
-                          }}
-                        >
-                          Продать
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <p className="trade-deals-empty">
-              {all
-                ? "Нет активных позиций"
-                : "В этом рынке нет активных позиций"}
-            </p>
-          )
-        ) : orders.length ? (
+        <TradeProgress marketId={all ? undefined : market.id} />
+        <h3 className="deals-section-heading">Купленные доли</h3>
+        {positions.length ? (
+          <table className="trade-deals-table">
+            <thead>
+              <tr>
+                <th>Счёт / исход</th>
+                <th>Доли</th>
+                <th>Вход / сейчас</th>
+                <th>Результат</th>
+                <th>Продажа ≈</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {positions.map((p) => {
+                const { outcome, market: m } = getOutcome(
+                    s,
+                    p.marketId,
+                    p.outcomeId,
+                  ),
+                  q = sellQuote(s, p),
+                  pnl = p.quantity * (outcome.price - p.averageEntry);
+                return (
+                  <tr key={p.id}>
+                    <td>
+                      <strong>
+                        {s.wallets.find((w) => w.id === p.walletId)?.name}
+                      </strong>
+                      <span title={all ? m.name : outcome.name}>
+                        {all ? m.shortName : outcome.name}
+                      </span>
+                    </td>
+                    <td>
+                      {number(p.quantity)}
+                      <small>Доступно {number(sellableShares(s, p))}</small>
+                    </td>
+                    <td>
+                      {cents(p.averageEntry)} / {cents(outcome.price)}
+                    </td>
+                    <td className={pnl >= 0 ? "positive" : "negative"}>
+                      {pnl >= 0 ? "+" : "−"}
+                      {money(Math.abs(pnl))}
+                    </td>
+                    <td>
+                      {q.matched > 0 ? money(q.proceeds) : "Нет покупателей"}
+                    </td>
+                    <td>
+                      <Button
+                        disabled={busy || !q.shares || !q.matched}
+                        onClick={() => {
+                          setError("");
+                          setSale(p.id);
+                        }}
+                      >
+                        Продать
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="trade-deals-empty">
+            {all ? "Нет активных позиций" : "В этом рынке нет активных позиций"}
+          </p>
+        )}
+        <h3 className="deals-section-heading">Заявки и их статус</h3>
+        {orders.length ? (
           <table className="trade-deals-table">
             <thead>
               <tr>
@@ -214,7 +200,11 @@ export function TradeActivity({ market }: { market: Market }) {
                       <span>{outcome.name}</span>
                     </td>
                     <td>
-                      {o.side === "Buy" ? "Покупка" : "Продажа"}
+                      <span
+                        className={`order-direction ${o.side === "Buy" ? "buy" : "sell"}`}
+                      >
+                        {o.side === "Buy" ? "Покупка" : "Продажа"}
+                      </span>
                       <small>
                         {o.type === "Limit" ? "Лимитная" : "Рыночная"}
                       </small>
@@ -233,7 +223,13 @@ export function TradeActivity({ market }: { market: Market }) {
                           : "Уточняется"}
                     </td>
                     <td>
-                      <Status status={o.status} />
+                      <Status
+                        status={
+                          o.active && o.type === "Market"
+                            ? "Исполняется"
+                            : o.status
+                        }
+                      />
                     </td>
                     <td>
                       {held && (
@@ -270,6 +266,9 @@ export function TradeActivity({ market }: { market: Market }) {
         ) : (
           <p className="trade-deals-empty">В этом рынке пока нет заявок</p>
         )}
+        <VenueExecutions
+          eventSlug={all ? undefined : (market.eventSlug ?? market.slug)}
+        />
       </div>
       <ErrorMessage>{!sale && !cancel ? error : ""}</ErrorMessage>
       <Modal

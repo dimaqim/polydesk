@@ -410,7 +410,15 @@ export function syncWallet(
   backgroundReads.set(key, pending);
   return pending;
 }
-export async function placeLiveOrders(state: State, request: OrderRequest) {
+export async function placeLiveOrders(
+  state: State,
+  request: OrderRequest,
+  progress: (
+    walletId: string,
+    message: string,
+    orderId?: string,
+  ) => void = () => {},
+) {
   const saved = state.markets.find((m) => m.id === request.marketId);
   if (!saved || saved.source !== "polymarket")
     throw Error("Откройте рынок Polymarket.");
@@ -530,6 +538,7 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
           "Polymarket разрешает этому счёту только закрытие позиций.",
         );
       const orderType = request.tif === "FOK" ? OrderType.FOK : OrderType.FAK;
+      progress(wallet.id, "Отправляем в Polymarket");
       const response =
         request.type === "Limit"
           ? await client.placeLimitOrder({
@@ -559,6 +568,11 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
               });
       if (!response.ok) throw Error(response.message);
       rememberOrderRead(wallet.id, response.orderId);
+      progress(
+        wallet.id,
+        "Принято Polymarket — проверяем исполнение",
+        response.orderId,
+      );
       const receipt = {
         walletId: wallet.id,
         orderId: response.orderId,
@@ -569,6 +583,11 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
       try {
         await syncWallet(wallet, true, [response.orderId], request.id, client);
       } catch {
+        progress(
+          wallet.id,
+          "Статус уточняется — повторять заявку не нужно",
+          response.orderId,
+        );
         receipt.error =
           "Polymarket принял заявку. Статус ещё обновляется — не отправляйте её повторно. Проверьте раздел «Заявки».";
       }

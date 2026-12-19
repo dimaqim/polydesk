@@ -1,4 +1,5 @@
 "use client";
+import { TradeProgress } from "./trade-progress";
 import { TradeActivity } from "./trade-activity";
 import { ChoiceField, TradeChoices } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
@@ -640,7 +641,11 @@ export function TradeComposer({
           if (!busy) setPreview(null);
         }}
         title={ru("Order preview")}
-        description="Предварительный расчёт по кошелькам. Заявки ещё не отправлены; результат подтвердит Polymarket после размещения."
+        description={
+          busy
+            ? "Показываем этап отправки. Не закрывайте окно до получения ответа."
+            : "Заявки ещё не отправлены. Проверьте цену и сумму."
+        }
         wide
       >
         <CounterText>
@@ -731,6 +736,7 @@ export function TradeComposer({
               </InfoTip>
               <ErrorMessage>{ru(error)}</ErrorMessage>
               <div className="dialog-actions">
+                {busy && <TradeProgress requestId={preview.request.id} />}
                 <Button onClick={() => setPreview(null)} disabled={busy}>
                   {ru("Back")}
                 </Button>

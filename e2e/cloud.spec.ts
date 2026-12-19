@@ -1555,6 +1555,29 @@ test("four-account trading management and unified bets stay aligned across deskt
       },
     }),
   );
+  await context.route("**/api/wallets/executions", (r) =>
+    r.fulfill({
+      json: {
+        trades: [
+          {
+            id: "external-sale",
+            walletId: state.wallets[0].id,
+            walletName: "Main",
+            assetId: "123",
+            market: "Тестовый матч",
+            eventSlug: m.eventSlug,
+            outcome: "Команда A",
+            side: "SELL",
+            quantity: 2,
+            price: 0.63,
+            time: Date.now(),
+            transactionHash: "0xexternal",
+          },
+        ],
+        unavailable: [],
+      },
+    }),
+  );
   let submissions = 0;
   await context.route("**/api/trade-queues", (r) => {
     if (r.request().method() === "POST") submissions++;
@@ -1641,10 +1664,33 @@ test("four-account trading management and unified bets stay aligned across deskt
   await expect(sale).toContainText("8");
   await expect(sale).toContainText("4,72");
   await sale.getByRole("button", { name: "Назад", exact: true }).click();
-  await activity.getByRole("button", { name: "Заявки", exact: true }).click();
+  await expect(
+    activity.getByRole("heading", { name: "Заявки и их статус", exact: true }),
+  ).toBeVisible();
   await expect(
     activity.getByRole("button", { name: /Отменить заявку/ }),
   ).toHaveCount(5);
+  await expect(activity.locator(".venue-executions tbody tr")).toHaveCount(1);
+  await expect(activity.locator(".venue-executions tbody tr")).toContainText(
+    "Продажа",
+  );
+  await page.setViewportSize({ width: 1440, height: 600 });
+  const composer = page.locator(".trade-layout > .composer");
+  await page.locator(".composer .wallet-selection-list").hover();
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => composer.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  expect(
+    await page
+      .locator(".composer .wallet-selection-list")
+      .evaluate((el) => el.scrollTop),
+  ).toBe(0);
+  await composer.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.setViewportSize({ width: 1512, height: 827 });
+
   await page.getByRole("radio", { name: "Вручную", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Распределение Main", exact: true })

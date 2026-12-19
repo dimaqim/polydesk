@@ -16,6 +16,7 @@ import {
   CircleCheck,
   CircleAlert,
   Clock3,
+  LoaderCircle,
   CloudSnow,
   Gamepad2,
   Info,
@@ -494,6 +495,7 @@ export function Status({ status }: { status: string }) {
       : [
             "Partial",
             "Pending",
+            "Исполняется",
             "Triggered",
             "Данные задерживаются",
             "Обновляем данные",
@@ -501,15 +503,17 @@ export function Status({ status }: { status: string }) {
         ? "warning"
         : "neutral";
   const Icon =
-    tone === "positive"
-      ? CircleCheck
-      : tone === "negative"
-        ? CircleAlert
-        : tone === "warning"
-          ? Clock3
-          : CircleDot;
+    status === "Исполняется"
+      ? LoaderCircle
+      : tone === "positive"
+        ? CircleCheck
+        : tone === "negative"
+          ? CircleAlert
+          : tone === "warning"
+            ? Clock3
+            : CircleDot;
   return (
-    <span className={`badge status-badge status-${tone}`}>
+    <span data-status={status} className={`badge status-badge status-${tone}`}>
       <Icon size={13} aria-hidden="true" />
       {ru(status === "Partial" ? "Partially filled" : status)}
     </span>

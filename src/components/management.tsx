@@ -916,8 +916,8 @@ export function OrdersPage({ embedded = false }: { embedded?: boolean }) {
                             <span
                               className={
                                 o.side === "Buy"
-                                  ? "order-side positive"
-                                  : "order-side negative"
+                                  ? "order-side order-direction buy"
+                                  : "order-side order-direction sell"
                               }
                             >
                               {o.side === "Buy" ? (
@@ -962,7 +962,13 @@ export function OrdersPage({ embedded = false }: { embedded?: boolean }) {
                             </small>
                           </td>
                           <td data-label={ru("Status")}>
-                            <Status status={o.status} />
+                            <Status
+                              status={
+                                o.active && o.type === "Market"
+                                  ? "Исполняется"
+                                  : o.status
+                              }
+                            />
                           </td>
                           <td data-label={ru("Created")} className="muted">
                             <time dateTime={o.created}>
@@ -1618,7 +1624,13 @@ export function PositionsPage({ embedded = false }: { embedded?: boolean }) {
                     key={o.id}
                     label={ru(`${o.side} ${number(o.quantity)}`)}
                   >
-                    <Status status={o.status} />
+                    <Status
+                      status={
+                        o.active && o.type === "Market"
+                          ? "Исполняется"
+                          : o.status
+                      }
+                    />
                   </DetailRow>
                 ))}
               <div className="dialog-actions">

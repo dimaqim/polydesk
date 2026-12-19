@@ -1,4 +1,6 @@
 "use client";
+import { VenueExecutions } from "./venue-executions";
+import { TradeProgress } from "./trade-progress";
 import { useWorkspace } from "@/domain/store";
 import { portfolio } from "@/domain/engine";
 import { positionPerformance } from "@/domain/position-management";
@@ -42,7 +44,9 @@ export function BetsPage() {
           },
         ]}
       />
+      <TradeProgress />
       <AccountRefresh />
+      <VenueExecutions />
       <section className="bets-section" aria-labelledby="bets-orders">
         <header className="bets-section-heading">
           <h2 id="bets-orders">Заявки</h2>

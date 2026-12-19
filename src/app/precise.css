@@ -1343,3 +1343,240 @@ td small,
 .trade-deals-table td {
   padding: 6px;
 }
+/* Strong selection colours and one scroll owner for the complete order form. */
+.segmented-control > button.active,
+.trade-choices[aria-label="Исход"] > button.active {
+  background: var(--accent);
+  color: #fff;
+}
+.trade-choices[aria-label="Направление сделки"] > button:first-child.active {
+  background: var(--positive);
+  color: #fff;
+}
+.trade-choices[aria-label="Направление сделки"] > button:last-child.active {
+  background: var(--negative);
+  color: #fff;
+}
+.trade-choices[aria-label="Тип заявки"] > button:last-child.active {
+  background: #6940aa;
+  color: #fff;
+}
+.button.buy {
+  background: var(--positive);
+  border-color: var(--positive);
+  color: #fff;
+}
+.button.danger {
+  background: var(--negative);
+  border-color: var(--negative);
+  color: #fff;
+}
+@media (hover: hover) {
+  .button.buy:hover:not(:disabled) {
+    background: #17573f;
+    border-color: #17573f;
+  }
+  .button.danger:hover:not(:disabled) {
+    background: #922735;
+    color: #fff;
+  }
+}
+.order-direction {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.order-direction.buy {
+  background: var(--positive);
+  color: #fff;
+}
+.order-direction.sell {
+  background: var(--negative);
+  color: #fff;
+}
+.order-side {
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+.order-side.positive {
+  background: var(--positive-soft);
+}
+.order-side.negative {
+  background: var(--negative-soft);
+}
+.orders-clean .orders-table th:nth-child(7),
+.orders-clean .orders-table td:nth-child(7) {
+  text-align: left;
+  vertical-align: middle;
+}
+.trade-progress-list {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.trade-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.trade-progress-row > span:last-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.trade-progress-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.progress-spinner {
+  flex: none;
+  animation: execution-spin 900ms linear infinite;
+  color: var(--accent);
+}
+@keyframes execution-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-spinner {
+    animation: none;
+  }
+}
+.deals-section-heading,
+.venue-executions > h3 {
+  padding: 10px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.venue-executions > p {
+  padding: 8px 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.venue-executions {
+  min-width: 0;
+  background: var(--panel);
+}
+.bets-page > .venue-executions {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.composer .wallet-selection-list,
+.composer .ordered-wallets .wallet-selection-list {
+  max-height: none;
+  overflow: visible;
+}
+@media (min-width: 1024px) {
+  .topbar {
+    background: transparent;
+    border-right: 0;
+  }
+  .desktop-nav a,
+  .desktop-nav .nav-label {
+    background: var(--panel);
+  }
+  .desktop-nav a.active,
+  .desktop-nav a.active .nav-label {
+    background: var(--accent);
+    color: #fff;
+  }
+  .desktop-nav a:hover,
+  .desktop-nav a:hover .nav-label {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .desktop-nav a.active:hover,
+  .desktop-nav a.active:hover .nav-label {
+    background: var(--accent);
+    color: #fff;
+  }
+  .desktop-nav .nav-label {
+    box-shadow: none;
+    left: 32px;
+    padding-left: 14px;
+  }
+  .page-trade .trade-layout > .composer {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .trade-layout > .composer > .composer-body {
+    flex: 0 0 auto;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  .composer > .composer-submit {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--panel);
+    margin-top: auto;
+  }
+}
+.trade-progress-row small {
+  color: #586579;
+}
+.trade-choices[aria-label="Направление сделки"]
+  > button:first-child:not(.active) {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.trade-choices[aria-label="Направление сделки"]
+  > button:last-child:not(.active) {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.status-badge[data-status="Исполняется"] > svg {
+  animation: execution-spin 900ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-badge[data-status="Исполняется"] > svg {
+    animation: none;
+  }
+}
+.bets-page > .venue-executions {
+  order: 5;
+}
+.bets-page > .venue-executions > .table-wrap {
+  max-height: 260px;
+  overflow: auto;
+}
+.dialog-actions:has(> .trade-progress-list) {
+  flex-wrap: wrap;
+}
+.dialog-actions > .trade-progress-list {
+  flex-basis: 100%;
+  padding: 0;
+}
+.venue-executions .trade-deals-table {
+  table-layout: fixed;
+}
+.venue-executions .trade-deals-table th:first-child {
+  width: 32%;
+}
+.venue-executions .trade-deals-table td:first-child > span {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.venue-executions .trade-deals-table th:last-child {
+  width: 18%;
+}
+.trade-activity .trade-deals-table:has(.status-badge) th:nth-child(5),
+.trade-activity .trade-deals-table:has(.status-badge) td:nth-child(5) {
+  text-align: left;
+}

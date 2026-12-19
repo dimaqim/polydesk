@@ -1,5 +1,13 @@
 "use client";
 import { create } from "zustand";
+import {
+  beginTradeProgress,
+  updateTradeProgress,
+  failTradeProgress,
+  clearTradeProgress,
+  clearVerifiedTradeProgress,
+  tradeProgressSnapshot,
+} from "./trade-progress";
 import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
 import { pendingOrderReads } from "./order-observations";
@@ -186,6 +194,7 @@ export const useWorkspace = create<Store>((set, get) => {
     },
     resetSession() {
       clearWalletSessions();
+      clearTradeProgress();
       session++;
       mutation++;
       pending = undefined;
@@ -280,6 +289,9 @@ export const useWorkspace = create<Store>((set, get) => {
           syncStatus: "saved",
           error: "",
         });
+        clearVerifiedTradeProgress(
+          workspace.data.orders.map((order) => order.id),
+        );
       })().finally(() => {
         if (epoch === session) refreshPromise = undefined;
       });
@@ -504,32 +516,62 @@ export const useWorkspace = create<Store>((set, get) => {
       set({ data: { ...current, markets } });
     },
     async execute(request) {
-      await flush();
-      if (get().syncStatus !== "saved")
-        throw Error("Сначала сохраните рабочее пространство.");
-      const { placeLiveOrders } = await import("./live-wallet");
-      const results = await placeLiveOrders(get().data, request);
-      let readDelayed = false;
-      await get()
-        .refresh()
-        .catch(() => {
-          readDelayed = true;
+      if (
+        tradeProgressSnapshot().some(
+          (entry) =>
+            !entry.failed &&
+            request.allocations.some((a) => a.walletId === entry.walletId),
+        )
+      )
+        throw Error(
+          "Предыдущая заявка ещё проверяется. Дождитесь обновления статуса — повторная отправка не нужна.",
+        );
+      beginTradeProgress(request);
+      try {
+        await flush();
+        if (get().syncStatus !== "saved")
+          throw Error("Сначала сохраните рабочее пространство.");
+        const { placeLiveOrders } = await import("./live-wallet");
+        const results = await placeLiveOrders(
+          get().data,
+          request,
+          (walletId, message, orderId) =>
+            updateTradeProgress(request.id, walletId, message, orderId),
+        );
+        let readDelayed = false;
+        await get()
+          .refresh()
+          .catch(() => {
+            readDelayed = true;
+          });
+        const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
+        set({
+          data: {
+            ...get().data,
+            orders: get().data.orders.map((o) =>
+              accepted.has(o.id) ? { ...o, batchId: request.id } : o,
+            ),
+          },
+          toast: results.some((r) => !r.orderId)
+            ? `Принято: ${results.filter((r) => r.orderId).length}. Не отправлено: ${results.filter((r) => !r.orderId).length}. Проверьте результаты по счетам.`
+            : readDelayed || results.some((r) => r.error)
+              ? "Polymarket принял заявки. Синхронизация задерживается; повторно отправлять их не нужно."
+              : "Заявки приняты Polymarket.",
         });
-      const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
-      set({
-        data: {
-          ...get().data,
-          orders: get().data.orders.map((o) =>
-            accepted.has(o.id) ? { ...o, batchId: request.id } : o,
-          ),
-        },
-        toast: results.some((r) => !r.orderId)
-          ? `Принято: ${results.filter((r) => r.orderId).length}. Не отправлено: ${results.filter((r) => !r.orderId).length}. Проверьте результаты по счетам.`
-          : readDelayed || results.some((r) => r.error)
-            ? "Polymarket принял заявки. Синхронизация задерживается; повторно отправлять их не нужно."
-            : "Заявки приняты Polymarket.",
-      });
-      return results;
+        for (const result of results)
+          if (!result.orderId)
+            failTradeProgress(
+              request.id,
+              result.error ?? "Заявка не отправлена",
+            );
+        return results;
+      } catch (error) {
+        failTradeProgress(
+          request.id,
+          error instanceof Error ? error.message : "Отправка не завершена",
+        );
+        throw error;
+      }
     },
     async amend(id, price) {
       if (!Number.isFinite(price) || price <= 0 || price >= 1)

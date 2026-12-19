@@ -3,16 +3,20 @@ import { createPublicClient, http, fallback } from "viem";
 import { polygon } from "viem/chains";
 export function polygonClient() {
   const custom = process.env.POLYGON_RPC_URL;
+  // Read-only RPCs fail over promptly; a stalled provider must not hold every wallet refresh.
+  const endpoints = [
+    ...new Set([
+      ...(custom ? [custom] : []),
+      "https://polygon.gateway.tenderly.co",
+      "https://polygon.drpc.org",
+      "https://polygon-bor-rpc.publicnode.com",
+    ]),
+  ];
   return createPublicClient({
     chain: polygon,
-    transport: custom
-      ? http(custom, { timeout: 10000, retryCount: 1 })
-      : fallback([
-          http("https://polygon-bor-rpc.publicnode.com", {
-            timeout: 10000,
-            retryCount: 1,
-          }),
-          http("https://polygon-rpc.com", { timeout: 10000, retryCount: 1 }),
-        ]),
+    transport: fallback(
+      endpoints.map((url) => http(url, { timeout: 4000, retryCount: 0 })),
+      { retryCount: 1 },
+    ),
   });
 }
