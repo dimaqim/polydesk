@@ -1,6 +1,5 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { useWorkspace } from "@/domain/store";
 import {
@@ -9,7 +8,7 @@ import {
   subscribeWalletSessions,
   walletSessionsVersion,
 } from "@/domain/wallet-sessions";
-import { Button, dateTime, ErrorMessage } from "./ui";
+import { Button, dateTime, ErrorMessage, InfoTip } from "./ui";
 
 export function AccountRefresh() {
   const wallets = useWorkspace((state) => state.data.wallets);
@@ -30,19 +29,17 @@ export function AccountRefresh() {
     <div className="account-refresh">
       <div>
         <strong>Данные Polymarket</strong>
-        <p>
+        <span className="account-refresh-time">
           {last && Number.isFinite(last)
-            ? `Проверены ${dateTime(last)}`
-            : "Ожидаем первую проверку балансов и позиций"}
-          .
-          {needsAccess && (
-            <>
-              {" "}
-              Для полной истории и управления заявками{" "}
-              <Link href="/wallets">подключите торговый доступ</Link>.
-            </>
-          )}
-        </p>
+            ? dateTime(last)
+            : "Ещё не обновлялись"}
+        </span>
+        <InfoTip label="Синхронизация с Polymarket">
+          Баланс и позиции проверяются по данным Polymarket.
+          {needsAccess
+            ? " Для управления заявками включите торговый доступ в кошельке."
+            : " Доступ к выбранным счетам включён."}
+        </InfoTip>
         {active.some((wallet) => wallet.syncError) && (
           <p className="negative">
             Часть данных не обновлена. Проверьте доступ к счетам и повторите

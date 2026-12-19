@@ -31,7 +31,7 @@ it("keeps settled losing tokens out of active bets, while preserving the financi
   expect(positionGroup(s, p)).toBe("Closed");
   expect(p.quantity).toBe(12.3456);
   s.settings.hiddenPositions = [p.id];
-  expect(positionGroup(s, p)).toBe("Hidden");
+  expect(positionGroup(s, p)).toBe("Closed");
   expect(s.positions).toContain(p);
 });
 it("excludes reserved sell shares and rounds a sale down instead of overselling", () => {
@@ -68,7 +68,7 @@ it("estimates proceeds from actual available bids within price protection, not t
     unfilled: expect.closeTo(7.34),
   });
 });
-it("persists hidden positions as a reversible preference without deleting holdings or history", () => {
+it("reads legacy preferences without hiding current holdings", () => {
   const s = state();
   s.settings.hiddenPositions = [s.positions[0].id];
   const doc = workspaceDocument(s);
@@ -80,6 +80,7 @@ it("persists hidden positions as a reversible preference without deleting holdin
   }).data;
   expect(restored.settings.hiddenPositions).toEqual(s.settings.hiddenPositions);
   expect(restored.positions).toEqual(s.positions);
+  expect(positionGroup(restored, restored.positions[0])).toBe("Open");
 });
 it("keeps asynchronous live order/cash snapshots loadable, with spendable funds floored at zero", () => {
   const s = state();

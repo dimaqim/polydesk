@@ -1,4 +1,5 @@
 "use client";
+import { WalletAvatar } from "./wallet-avatar";
 import { ru } from "@/lib/locale";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -47,7 +48,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { fastSpring, surfaceSpring } from "./motion-tokens";
+import { surfaceSpring } from "./motion-tokens";
 import { useMobile } from "./use-mobile";
 import { CounterText } from "./counter-text";
 const currencyFormats = new Map<number, Intl.NumberFormat>();
@@ -446,13 +447,7 @@ export function Tabs<T extends string>({
             className={v === value ? "active" : ""}
             onClick={() => onChange(v)}
           >
-            {v === value && (
-              <motion.span
-                className="tab-lens"
-                layoutId="active-tab"
-                transition={fastSpring}
-              />
-            )}
+            {v === value && <span className="tab-lens" aria-hidden="true" />}
             {ru(v)}
           </button>
         ))}
@@ -496,11 +491,19 @@ export function Badge({
   return <span className={`badge ${tone}`}>{ru(children)}</span>;
 }
 export function Status({ status }: { status: string }) {
-  const tone = ["Filled", "Completed", "Enabled", "Open", "Demo"].includes(
-    status,
-  )
+  const tone = [
+    "Filled",
+    "Completed",
+    "Enabled",
+    "Open",
+    "Demo",
+    "Connected",
+    "Подключён",
+    "Подключен",
+  ].includes(status)
     ? "positive"
-    : ["Rejected", "Failed"].includes(status)
+    : ["Rejected", "Failed"].includes(status) ||
+        /ошиб|отклон|error|fail/i.test(status)
       ? "negative"
       : ["Partial", "Pending", "Triggered"].includes(status)
         ? "warning"
@@ -765,13 +768,22 @@ export function DetailRow({
     </div>
   );
 }
-export function WalletMark({ name, color }: { name: string; color: string }) {
+export function WalletMark({
+  name,
+  color,
+  identity,
+}: {
+  name: string;
+  color: string;
+  identity?: string;
+}) {
   return (
     <span
       className="wallet-mark"
+      aria-hidden="true"
       style={{ "--wallet-color": color } as React.CSSProperties}
     >
-      {ru(name.replace("PM-", "").slice(0, 2))}
+      <WalletAvatar identity={identity ?? color ?? name} />
     </span>
   );
 }
@@ -982,7 +994,7 @@ export function SummaryCards({
         >
           <div className="summary-card-heading">
             <span>{item.label}</span>
-            {item.detail && !/\d/.test(item.detail) && (
+            {item.detail && (
               <InfoTip label={`О показателе «${item.label}»`}>
                 {item.detail}
               </InfoTip>
@@ -991,11 +1003,6 @@ export function SummaryCards({
           <strong className="metric-value">
             <CounterText>{item.value}</CounterText>
           </strong>
-          {item.detail && /\d/.test(item.detail) && (
-            <small>
-              <CounterText>{item.detail}</CounterText>
-            </small>
-          )}
           {item.visual && (
             <MetricDiagram visual={item.visual} tone={item.tone} />
           )}

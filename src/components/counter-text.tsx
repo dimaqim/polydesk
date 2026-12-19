@@ -4,11 +4,9 @@ import {
   createContext,
   memo,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
 } from "react";
 
@@ -22,21 +20,9 @@ const numberFormat = new Intl.NumberFormat("ru-RU", {
 });
 export function CounterScope({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    if (reduced) return;
-    let next = 0;
-    const first = requestAnimationFrame(() => {
-      next = requestAnimationFrame(() => setEntered(true));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(next);
-    };
-  }, [reduced]);
   const value = useMemo(
-    () => ({ entered: !!reduced || entered, animate: !reduced }),
-    [entered, reduced],
+    () => ({ entered: true, animate: !reduced }),
+    [reduced],
   );
   return (
     <CounterEntry.Provider value={value}>{children}</CounterEntry.Provider>
@@ -64,6 +50,7 @@ const RollingDigits = memo(function RollingDigits({ text }: { text: string }) {
     const before = last.current;
     last.current = entered ? text : null;
     if (
+      before === null ||
       !entered ||
       !animate ||
       before === text ||

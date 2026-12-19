@@ -124,3 +124,18 @@ Production backend correction: new accounts start empty, with no localStorage fi
 Очередь поддерживает точные предварительные подписи через SDK createLimitOrder для Safe/Proxy и владельцев без CLOB-сессии. До завершения подготовки всех счетов ордера не публикуются; позднее SDK postOrder отправляет по одному уже подписанному ордеру, после полного подтверждённого исполнения предыдущего. Подписи и credentials — только RAM, очистка при выходе/удалении подключения/завершении очереди. После перезагрузки — явная подготовка оставшихся Ready шагов; существующий Open/Partial ордер не подписывается и не отправляется заново. CLOB-сессии Deposit Wallet сохраняются как быстрый вариант. В расчёте 10 минут на подтверждения MetaMask, шаг цены перепроверяется перед реальной отправкой.
 
 Funding token identity: show native USDC and Polygon USDC.e as separate asset/network choices with separate balances, contract-bound quotes and reviewed plan labels. Never substitute one token during send or reuse a plan ID with a different asset. Withdrawal destination remains native USDC.
+
+## Account management cleanup
+
+The only navigation entry for orders and holdings is **Мои ставки** (`/positions`). Both tables are visible on that page; `/orders` redirects there. Settings has no UI or navigation entry; `/settings` redirects to the overview, with saved execution preferences retained.
+
+| Before | After | Reason |
+| --- | --- | --- |
+| Separate order and position pages | One page with order execution and purchased shares | Manage an order and sell holdings in one place |
+| Legacy hidden-position controls | No hidden section or hide actions | Completed positions have their own explicit state |
+| Resolved zero-value token residue | Pruned from verified snapshots, remaining loss moved into completed PnL | Remove untradeable remnants without altering the financial result |
+| Initial rolling-number animation | Stable initial values; changes animate only after data updates | Avoid flicker on route changes |
+| Token list changed table row heights | One primary token/network with remaining balances in a tooltip | Keep wallet rows stable during refresh |
+| API setup button repeated per wallet | Wallet name opens a structured modal; aligned menu and removal controls | Keep daily actions compact |
+
+Wallet avatars use a curated library of 50 Lucide icons and a stable assignment by wallet identity. No external image requests. Metric cards share a compact height and fixed help-icon placement. Account connections have a subtle three-second line pulse, disabled with reduced motion. Funding and activity use the same borders, typography and spacing as account management.

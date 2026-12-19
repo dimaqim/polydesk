@@ -1,4 +1,5 @@
 "use client";
+import { activePosition } from "@/domain/position-management";
 import { CounterText } from "./counter-text";
 import {
   getOutcome,
@@ -72,15 +73,6 @@ export function Overview() {
   );
   const unknownBalances = wallets.some((w) => w.balanceKnown === false);
   const [ledger, setLedger] = useState("Positions");
-  const exposure = s.markets
-    .map((m) => ({
-      market: m,
-      value: s.positions
-        .filter((pos) => pos.marketId === m.id && pos.status === "Open")
-        .reduce((n, pos) => n + positionValue(s, pos), 0),
-    }))
-    .filter((x) => x.value > 0)
-    .sort((a, b) => b.value - a.value);
   const reserved = wallets.reduce(
     (n, w) => n + walletStats(s, w.id).reserved,
     0,
@@ -169,63 +161,6 @@ export function Overview() {
             </Link>
           </div>
         </section>
-        <Panel className="portfolio-allocation">
-          <PanelHead
-            title={ru("Open exposure")}
-            action={
-              <Link href="/positions" className="text-link">
-                <CounterText>{p.positions}</CounterText>
-                {ru(" positions")}
-                <ChevronRight size={13} />
-              </Link>
-            }
-          />
-          <div className="allocation-total">
-            <strong>
-              <FinancialValue value={p.exposure} />
-            </strong>
-            <span>
-              <CounterText>
-                {ru(
-                  number(p.equity > 0 ? (p.exposure / p.equity) * 100 : 0, 1),
-                )}
-              </CounterText>
-              {ru("% of total equity")}
-            </span>
-          </div>
-          <div className="allocation-bar">
-            {exposure.map((x) => (
-              <span
-                key={x.market.id}
-                title={ru(`${x.market.shortName}: ${money(x.value)}`)}
-                style={{
-                  width: `${(x.value / p.exposure) * 100}%`,
-                  background: x.market.color,
-                }}
-              />
-            ))}
-          </div>
-          <div className="allocation-ranking">
-            {!exposure.length && (
-              <p className="muted">Открытых позиций пока нет.</p>
-            )}
-            {exposure.map((x) => (
-              <Link href="/positions" key={x.market.id}>
-                <i style={{ background: x.market.color }} />
-                <span>{ru(x.market.shortName)}</span>
-                <strong>
-                  <CounterText>{ru(money(x.value, 0))}</CounterText>
-                </strong>
-                <small>
-                  <CounterText>
-                    {ru(number((x.value / p.exposure) * 100, 1))}
-                  </CounterText>
-                  %
-                </small>
-              </Link>
-            ))}
-          </div>
-        </Panel>
       </div>
       <div className="overview-main">
         <Panel className="wallet-performance">
@@ -260,7 +195,11 @@ export function Overview() {
                     <tr key={w.id}>
                       <td>
                         <Link href="/wallets" className="wallet-cell">
-                          <WalletMark name={w.name} color={w.color} />
+                          <WalletMark
+                            name={w.name}
+                            color={w.color}
+                            identity={w.id}
+                          />
                           <span>
                             {ru(w.name)}
                             <small>
@@ -365,7 +304,7 @@ export function Overview() {
                 </thead>
                 <tbody>
                   {s.positions
-                    .filter((pos) => pos.status === "Open")
+                    .filter((pos) => activePosition(s, pos))
                     .slice(0, 5)
                     .map((pos) => {
                       const { market, outcome } = getOutcome(

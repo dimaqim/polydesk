@@ -114,7 +114,7 @@ export function WalletSelector({
               <span className="wallet-choice-check" aria-hidden="true">
                 {ids.includes(w.id) && <Check size={14} />}
               </span>
-              <WalletMark name={w.name} color={w.color} />
+              <WalletMark name={w.name} color={w.color} identity={w.id} />
               <span className="wallet-choice-name">
                 <strong>
                   {ordered && ids.includes(w.id)

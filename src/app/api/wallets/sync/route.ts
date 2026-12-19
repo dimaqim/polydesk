@@ -1,3 +1,4 @@
+import { settledHoldingAdjustment } from "@/domain/settled-holding";
 import { sameOrigin } from "@/lib/request-origin";
 import { authenticatedSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
@@ -128,6 +129,7 @@ export async function POST(request: Request) {
         if (!markets.some((m) => m.id === market.id)) markets.push(market);
     }
     const positions: Position[] = [];
+    let completedResidualPnl = 0;
     for (const position of positionsPage.items) {
       const market = markets.find((m) =>
         m.outcomes.some((o) => o.tokenId === position.assetId),
@@ -138,6 +140,14 @@ export async function POST(request: Request) {
       if (!market || !outcome)
         throw Error("Не удалось сопоставить позицию с рынком Polymarket.");
       outcome.price = Number(position.currentPrice);
+      const settled = settledHoldingAdjustment(
+        position,
+        market.status === "Closed",
+      );
+      if (settled !== null) {
+        completedResidualPnl += settled;
+        continue;
+      }
       positions.push({
         id: `${wallet.id}:${position.assetId}`,
         walletId: wallet.id,
@@ -424,10 +434,9 @@ export async function POST(request: Request) {
       p_workspace: wallet.workspace_id,
       p_wallet: wallet.id,
       p_cash: Number(formatUnits(balance, 6)),
-      p_realized: positionsPage.items.reduce(
-        (sum, p) => sum + Number(p.realizedPnl),
-        0,
-      ),
+      p_realized:
+        completedResidualPnl +
+        positionsPage.items.reduce((sum, p) => sum + Number(p.realizedPnl), 0),
       p_positions: positions,
       p_orders: orders,
       p_markets: markets,

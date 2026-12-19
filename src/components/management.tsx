@@ -21,6 +21,8 @@ import type { OrderType } from "@/domain/types";
 import { orderTypeName, ru } from "@/lib/locale";
 import {
   ArrowUpDown,
+  ArrowDownLeft,
+  ArrowUpRight,
   X,
   Copy,
   Plus,
@@ -33,6 +35,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import {
   positionGroup,
+  sellableShares,
   tradablePosition,
   positionPerformance,
   activePosition,
@@ -194,7 +197,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           },
         ]}
       />
-      <Panel>
+      <Panel className="wallets-panel">
         <div className="wallet-connections-head">
           <Tabs
             values={["Активные", "Удалённые"]}
@@ -292,258 +295,259 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
             </Link>
           </div>
         </div>
-        {rows.length ? (
-          <div className="table-wrap">
-            <table className="data-table wallets-table">
-              <thead>
-                <tr>
-                  <th className="check-cell">
-                    <CheckBox
-                      checked={
-                        rows.length > 0 &&
-                        rows.every((w) => selected.includes(w.id))
-                      }
-                      onChange={() =>
-                        store.select(
+        <div
+          className="wallet-table-slot"
+          style={{
+            minHeight:
+              54 +
+              Math.max(
+                activeWallets.length,
+                s.wallets.filter((w) => w.archived).length,
+              ) *
+                64,
+          }}
+        >
+          {rows.length ? (
+            <div className="table-wrap">
+              <table className="data-table wallets-table">
+                <thead>
+                  <tr>
+                    <th className="check-cell">
+                      <CheckBox
+                        checked={
+                          rows.length > 0 &&
                           rows.every((w) => selected.includes(w.id))
-                            ? selected.filter(
-                                (id) => !rows.some((w) => w.id === id),
-                              )
-                            : [
-                                ...new Set([
-                                  ...selected,
-                                  ...rows
-                                    .filter((w) => w.enabled)
-                                    .map((w) => w.id),
-                                ]),
-                              ],
-                        )
-                      }
-                      label={ru("Select all visible wallets")}
-                    />
-                  </th>
-                  <th>
-                    <button
-                      onClick={() => {
-                        setSort("name");
-                        setDescending(!descending);
-                      }}
-                    >
-                      {ru("Wallet")}
-                      <ArrowUpDown size={12} />
-                    </button>
-                  </th>
-                  <th>
-                    <button
-                      onClick={() => {
-                        setSort("equity");
-                        setDescending(!descending);
-                      }}
-                    >
-                      <ProviderBrand provider="polymarket" iconOnly />
-                      <ArrowUpDown size={12} />
-                    </button>
-                  </th>
-                  <th>
-                    <ProviderBrand provider="metamask" iconOnly />
-                    <InfoTip label="Что показано в MetaMask">
-                      USDC и USDC.e на адресе владельца: Polygon, Ethereum,
-                      Arbitrum и Base. ETH, POL и другие токены сюда не входят.
-                      Это отдельные деньги, они ещё не на Polymarket.
-                    </InfoTip>
-                  </th>
-                  <th>Можно поставить</th>
-                  <th>В заявках</th>
-                  <th>Прибыль / убыток</th>
-                  <th>{ru("Positions / orders")}</th>
-                  <th>{ru("Status")}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((w) => {
-                  const stat = walletStats(s, w.id);
-                  return (
-                    <tr
-                      key={w.id}
-                      className={selected.includes(w.id) ? "selected" : ""}
-                    >
-                      <td className="check-cell">
-                        <CheckBox
-                          checked={selected.includes(w.id)}
-                          onChange={() =>
-                            store.select(
-                              selected.includes(w.id)
-                                ? selected.filter((id) => id !== w.id)
-                                : [...selected, w.id],
-                            )
-                          }
-                          label={ru(`Select ${w.name}`)}
-                          disabled={!w.enabled}
-                        />
-                      </td>
-                      <td className="primary-cell">
-                        <button
-                          className="wallet-cell"
-                          onClick={() => open(w.id)}
-                        >
-                          <WalletMark name={w.name} color={w.color} />
-                          <span>
-                            {ru(w.name)}
-                            <small>
-                              {ru(shortAddress(w.tradingWalletAddress))}
-                            </small>
-                          </span>
-                        </button>
-                      </td>
-                      <td data-label={ru("Equity")}>
-                        <CounterText>{ru(money(stat.equity))}</CounterText>
-                      </td>
-                      <td data-label="MetaMask">
-                        <MetaMaskBalance
-                          entry={meta.balances.find((b) => b.walletId === w.id)}
-                          loading={meta.loading}
-                          error={meta.error}
-                        />
-                      </td>
-                      <td data-label="Можно поставить">
-                        <CounterText>{ru(money(stat.available))}</CounterText>
-                      </td>
-                      <td data-label={ru("Reserved")}>
-                        <CounterText>{ru(money(stat.reserved))}</CounterText>
-                      </td>
-                      <td
-                        data-label={ru("PnL")}
-                        className={stat.pnl >= 0 ? "positive" : "negative"}
+                        }
+                        onChange={() =>
+                          store.select(
+                            rows.every((w) => selected.includes(w.id))
+                              ? selected.filter(
+                                  (id) => !rows.some((w) => w.id === id),
+                                )
+                              : [
+                                  ...new Set([
+                                    ...selected,
+                                    ...rows
+                                      .filter((w) => w.enabled)
+                                      .map((w) => w.id),
+                                  ]),
+                                ],
+                          )
+                        }
+                        label={ru("Select all visible wallets")}
+                      />
+                    </th>
+                    <th>
+                      <button
+                        onClick={() => {
+                          setSort("name");
+                          setDescending(!descending);
+                        }}
                       >
-                        <CounterText>{ru(signed(stat.pnl))}</CounterText>
-                      </td>
-                      <td data-label={ru("Positions / orders")}>
-                        <CounterText>{stat.positions}</CounterText> /{" "}
-                        <CounterText>{stat.orders}</CounterText>
-                      </td>
-                      <td data-label={ru("Status")}>
-                        {w.archived ? (
-                          <Badge>Удалён</Badge>
-                        ) : (
-                          <Status
-                            status={
-                              !w.enabled
-                                ? "Disabled"
-                                : w.syncError
-                                  ? "Ошибка синхронизации"
-                                  : w.balanceKnown === false
-                                    ? "Обновляем данные"
-                                    : w.walletType === "watch"
-                                      ? "Просмотр"
-                                      : "Подключён"
+                        {ru("Wallet")}
+                        <ArrowUpDown size={12} />
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        onClick={() => {
+                          setSort("equity");
+                          setDescending(!descending);
+                        }}
+                      >
+                        <ProviderBrand provider="polymarket" iconOnly />
+                        <ArrowUpDown size={12} />
+                      </button>
+                    </th>
+                    <th>
+                      <ProviderBrand provider="metamask" iconOnly />
+                      <InfoTip label="Что показано в MetaMask">
+                        USDC и USDC.e на адресе владельца: Polygon, Ethereum,
+                        Arbitrum и Base. ETH, POL и другие токены сюда не
+                        входят. Это отдельные деньги, они ещё не на Polymarket.
+                      </InfoTip>
+                    </th>
+                    <th>Можно поставить</th>
+                    <th>В заявках</th>
+                    <th>Прибыль / убыток</th>
+                    <th>{ru("Positions / orders")}</th>
+                    <th>{ru("Status")}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((w) => {
+                    const stat = walletStats(s, w.id);
+                    return (
+                      <tr
+                        key={w.id}
+                        className={selected.includes(w.id) ? "selected" : ""}
+                      >
+                        <td className="check-cell">
+                          <CheckBox
+                            checked={selected.includes(w.id)}
+                            onChange={() =>
+                              store.select(
+                                selected.includes(w.id)
+                                  ? selected.filter((id) => id !== w.id)
+                                  : [...selected, w.id],
+                              )
                             }
+                            label={ru(`Select ${w.name}`)}
+                            disabled={!w.enabled}
                           />
-                        )}
-                      </td>
-                      <td className="row-menu">
-                        {w.archived ? (
-                          <Button
-                            disabled={connectionBusy}
-                            onClick={() => void restore(w.id)}
+                        </td>
+                        <td className="primary-cell">
+                          <button
+                            className="wallet-cell"
+                            onClick={() => open(w.id)}
                           >
-                            <RotateCcw size={15} />
-                            Восстановить
-                          </Button>
-                        ) : (
-                          <>
-                            <Button
-                              onClick={() => open(w.id)}
-                              aria-label={`Настроить API ${w.name}`}
-                            >
-                              Настроить API
-                            </Button>
-                            <Button
-                              aria-label={`Удалить подключение ${w.name}`}
-                              disabled={connectionBusy}
-                              onClick={() => {
-                                setConnectionError("");
-                                setDeleteIds([w.id]);
-                              }}
-                            >
-                              <Trash2 size={16} />
-                            </Button>
-                            <Menu
-                              items={[
-                                {
-                                  label: "Wallet details",
-                                  onClick: () => open(w.id),
-                                },
-                                {
-                                  label: "Copy demo address",
-                                  onClick: () =>
-                                    navigator.clipboard?.writeText(
-                                      w.tradingWalletAddress,
-                                    ),
-                                },
-                                {
-                                  label: w.enabled
-                                    ? "Disable trading"
-                                    : "Enable trading",
-                                  onClick: () =>
-                                    store.updateWallet(
-                                      w.id,
-                                      w.name,
-                                      !w.enabled,
-                                    ),
-                                },
-                              ]}
+                            <WalletMark
+                              name={w.name}
+                              color={w.color}
+                              identity={w.id}
                             />
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty
-            title={
-              archived
-                ? "Удалённых подключений нет"
-                : activeWallets.length
-                  ? ru("No matching wallets")
-                  : "Подключите аккаунты Polymarket"
-            }
-            description={
-              archived
-                ? "Удаление подключения сохраняет историю и возможность восстановления."
-                : activeWallets.length
-                  ? ru("Try a different name, address or group.")
-                  : "Укажите адрес аккаунта Polymarket."
-            }
-            action={
-              <Button
-                onClick={() => {
-                  setSearch("");
-                  setFilter("All");
-                }}
-              >
-                {ru("Clear filters")}
-              </Button>
-            }
-          />
-        )}
-        <div className="table-foot">
-          <span>
-            <CounterText>{rows.length}</CounterText>
-            {ru(" of ")}
-            <CounterText>
-              {
-                s.wallets.filter((w) => (archived ? !!w.archived : !w.archived))
-                  .length
+                            <span>
+                              {ru(w.name)}
+                              <small>
+                                {ru(shortAddress(w.tradingWalletAddress))}
+                              </small>
+                            </span>
+                          </button>
+                        </td>
+                        <td data-label={ru("Equity")}>
+                          <CounterText>{ru(money(stat.equity))}</CounterText>
+                        </td>
+                        <td data-label="MetaMask">
+                          <MetaMaskBalance
+                            entry={meta.balances.find(
+                              (b) => b.walletId === w.id,
+                            )}
+                            loading={meta.loading}
+                            error={meta.error}
+                          />
+                        </td>
+                        <td data-label="Можно поставить">
+                          <CounterText>{ru(money(stat.available))}</CounterText>
+                        </td>
+                        <td data-label={ru("Reserved")}>
+                          <CounterText>{ru(money(stat.reserved))}</CounterText>
+                        </td>
+                        <td
+                          data-label={ru("PnL")}
+                          className={stat.pnl >= 0 ? "positive" : "negative"}
+                        >
+                          <CounterText>{ru(signed(stat.pnl))}</CounterText>
+                        </td>
+                        <td data-label={ru("Positions / orders")}>
+                          <CounterText>{stat.positions}</CounterText> /{" "}
+                          <CounterText>{stat.orders}</CounterText>
+                        </td>
+                        <td data-label={ru("Status")}>
+                          {w.archived ? (
+                            <Badge>Удалён</Badge>
+                          ) : (
+                            <Status
+                              status={
+                                !w.enabled
+                                  ? "Disabled"
+                                  : w.syncError
+                                    ? "Ошибка синхронизации"
+                                    : w.balanceKnown === false
+                                      ? "Обновляем данные"
+                                      : w.walletType === "watch"
+                                        ? "Просмотр"
+                                        : "Подключён"
+                              }
+                            />
+                          )}
+                        </td>
+                        <td className="row-menu">
+                          {w.archived ? (
+                            <Button
+                              disabled={connectionBusy}
+                              onClick={() => void restore(w.id)}
+                            >
+                              <RotateCcw size={15} />
+                              Вернуть
+                            </Button>
+                          ) : (
+                            <div className="wallet-row-actions">
+                              <Button
+                                variant="ghost"
+                                className="wallet-remove-action"
+                                aria-label={`Удалить подключение ${w.name}`}
+                                disabled={connectionBusy}
+                                onClick={() => {
+                                  setConnectionError("");
+                                  setDeleteIds([w.id]);
+                                }}
+                              >
+                                <Trash2 size={16} />
+                              </Button>
+                              <Menu
+                                items={[
+                                  {
+                                    label: "Wallet details",
+                                    onClick: () => open(w.id),
+                                  },
+                                  {
+                                    label: "Copy demo address",
+                                    onClick: () =>
+                                      navigator.clipboard?.writeText(
+                                        w.tradingWalletAddress,
+                                      ),
+                                  },
+                                  {
+                                    label: w.enabled
+                                      ? "Disable trading"
+                                      : "Enable trading",
+                                    onClick: () =>
+                                      store.updateWallet(
+                                        w.id,
+                                        w.name,
+                                        !w.enabled,
+                                      ),
+                                  },
+                                ]}
+                              />
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty
+              title={
+                archived
+                  ? "Удалённых подключений нет"
+                  : activeWallets.length
+                    ? ru("No matching wallets")
+                    : "Подключите аккаунты Polymarket"
               }
-            </CounterText>
-            {ru(" wallets")}
-          </span>
-          <span>{ru("Demo addresses · Virtual balances")}</span>
+              description={
+                archived
+                  ? "Удаление подключения сохраняет историю и возможность восстановления."
+                  : activeWallets.length
+                    ? ru("Try a different name, address or group.")
+                    : "Укажите адрес аккаунта Polymarket."
+              }
+              action={
+                <Button
+                  onClick={() => {
+                    setSearch("");
+                    setFilter("All");
+                  }}
+                >
+                  {ru("Clear filters")}
+                </Button>
+              }
+            />
+          )}
         </div>
       </Panel>
       <Modal
@@ -602,31 +606,48 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
         open={!!w}
         onClose={() => setDetail(null)}
         title={w ? `Счёт «${w.name}»` : "Сведения о счёте"}
-        description="Подключение владельца и разрешения Polymarket."
-        drawer
+        className="wallet-detail-dialog"
       >
-        <CounterText>
-          {w && stats && (
-            <>
-              {w.archived ? (
-                <p className="muted">
-                  Подключение удалено. История доступна ниже; для операций
-                  сначала восстановите счёт.
-                </p>
-              ) : (
-                <WalletSetup key={w.id} wallet={w} />
-              )}
-              <div className="wallet-detail-hero">
-                <WalletMark name={w.name} color={w.color} />
-                <div>
-                  <span>{ru("Wallet equity")}</span>
-                  <strong>
-                    {w.balanceKnown ? ru(money(stats.equity)) : "—"}
-                  </strong>
-                </div>
-                <Status status="Enabled" />
+        {w && stats && (
+          <div className="wallet-details-content">
+            <div className="wallet-detail-hero">
+              <WalletMark name={w.name} color={w.color} identity={w.id} />
+              <div>
+                <strong>{w.name}</strong>
+                <span>Аккаунт Polymarket</span>
               </div>
-              <Field label={ru("Wallet name")}>
+              <Status
+                status={
+                  w.archived
+                    ? "Удалён"
+                    : w.syncError
+                      ? "Ошибка синхронизации"
+                      : w.enabled
+                        ? "Подключён"
+                        : "Disabled"
+                }
+              />
+            </div>
+            <div className="wallet-detail-metrics">
+              <div>
+                <span>Можно поставить</span>
+                <strong>
+                  {w.balanceKnown === false ? "—" : money(stats.available)}
+                </strong>
+              </div>
+              <div>
+                <span>В купленных долях</span>
+                <strong>{money(stats.exposure)}</strong>
+              </div>
+              <div>
+                <span>Прибыль / убыток</span>
+                <strong className={stats.pnl >= 0 ? "positive" : "negative"}>
+                  {signed(stats.pnl)}
+                </strong>
+              </div>
+            </div>
+            <div className="wallet-detail-edit">
+              <Field label="Название кошелька">
                 <Input
                   value={name}
                   maxLength={40}
@@ -634,7 +655,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                 />
               </Field>
               <label className="toggle-row">
-                <span>Использовать счёт в терминале</span>
+                <span>Торговля включена</span>
                 <input
                   type="checkbox"
                   role="switch"
@@ -643,107 +664,53 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                   onChange={(e) => setEnabled(e.target.checked)}
                 />
               </label>
-              <div className="address-box">
-                <span>{ru("Trading wallet address")}</span>
-                <code>{ru(w.tradingWalletAddress)}</code>
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    navigator.clipboard?.writeText(w.tradingWalletAddress)
+            </div>
+            <div className="wallet-detail-addresses">
+              {[
+                ["metamask", "Адрес MetaMask", w.signerAddress],
+                ["polymarket", "Адрес Polymarket", w.tradingWalletAddress],
+              ].map(([provider, label, address]) => (
+                <div className="account-address" key={provider}>
+                  <span className="address-label">
+                    <ProviderBrand
+                      provider={provider as "metamask" | "polymarket"}
+                    />
+                  </span>
+                  <div>
+                    <code>{address || "Не указан"}</code>
+                    <Button
+                      variant="ghost"
+                      aria-label={"Копировать: " + label}
+                      disabled={!address}
+                      onClick={() => navigator.clipboard?.writeText(address)}
+                    >
+                      <Copy size={15} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {!w.archived && <WalletSetup key={w.id} wallet={w} />}
+            <ErrorMessage>{error}</ErrorMessage>
+            <div className="dialog-actions">
+              <Button onClick={() => setDetail(null)}>Закрыть</Button>
+              <Button
+                variant="primary"
+                disabled={w.archived}
+                onClick={() => {
+                  try {
+                    store.updateWallet(w.id, name, enabled);
+                    setDetail(null);
+                  } catch (e) {
+                    setError((e as Error).message);
                   }
-                >
-                  <Copy size={14} />
-                  {ru("Copy")}
-                </Button>
-              </div>
-              <DetailRow label={ru("Signer address")}>
-                {ru(shortAddress(w.signerAddress))}
-              </DetailRow>
-              <DetailRow label={ru("Wallet type")}>
-                {w.walletType === "injected" ? "MetaMask" : "Просмотр"}
-              </DetailRow>
-              <DetailRow label={ru("Authorization")}>
-                {w.signerAddress
-                  ? "Адрес владельца указан"
-                  : "Владелец не указан"}
-              </DetailRow>
-              <DetailRow label={ru("Available")}>
-                {ru(money(stats.available))}
-              </DetailRow>
-              <DetailRow label={ru("Open exposure")}>
-                {ru(money(stats.exposure))}
-              </DetailRow>
-              <DetailRow label={ru("Total PnL")}>
-                <span className={stats.pnl >= 0 ? "positive" : "negative"}>
-                  {ru(signed(stats.pnl))}
-                </span>
-              </DetailRow>
-              <h3 className="section-title">{ru("Open positions")}</h3>
-              {s.positions
-                .filter((p) => p.walletId === w.id && p.status === "Open")
-                .map((p) => (
-                  <DetailRow
-                    key={p.id}
-                    label={ru(
-                      getOutcome(s, p.marketId, p.outcomeId).market.shortName,
-                    )}
-                  >
-                    {ru(number(p.quantity))}
-                    {ru(" ")}
-                    {ru(getOutcome(s, p.marketId, p.outcomeId).outcome.name)}
-                  </DetailRow>
-                ))}
-              <h3 className="section-title">{ru("Orders")}</h3>
-              {s.orders
-                .filter((o) => o.walletId === w.id)
-                .slice(0, 10)
-                .map((o) => (
-                  <DetailRow
-                    key={o.id}
-                    label={ru(
-                      `${getOutcome(s, o.marketId, o.outcomeId).market.shortName} · ${o.side}`,
-                    )}
-                  >
-                    <Status status={o.status} />
-                  </DetailRow>
-                ))}
-              {!s.orders.some((o) => o.walletId === w.id) && (
-                <p className="muted">{ru("No demo orders created yet.")}</p>
-              )}
-              <h3 className="section-title">{ru("Funding history")}</h3>
-              {s.funding
-                .filter((f) => f.walletId === w.id)
-                .slice(0, 8)
-                .map((f) => (
-                  <DetailRow key={f.id} label={ru(f.direction)}>
-                    {ru(money(f.amount))} · {ru(f.status)}
-                  </DetailRow>
-                ))}
-              {!s.funding.some((f) => f.walletId === w.id) && (
-                <p className="muted">
-                  {ru("No new transfers for this wallet.")}
-                </p>
-              )}
-              <ErrorMessage>{ru(error)}</ErrorMessage>
-              <div className="dialog-actions">
-                <Button
-                  variant="primary"
-                  disabled={w.archived}
-                  onClick={() => {
-                    try {
-                      store.updateWallet(w.id, name, enabled);
-                      setDetail(null);
-                    } catch (e) {
-                      setError((e as Error).message);
-                    }
-                  }}
-                >
-                  {ru("Save wallet")}
-                </Button>
-              </div>
-            </>
-          )}
-        </CounterText>
+                }}
+              >
+                Сохранить
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
       <Modal
         open={group}
@@ -784,7 +751,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
     </>
   );
 }
-export function OrdersPage() {
+export function OrdersPage({ embedded = false }: { embedded?: boolean }) {
   const store = useWorkspace();
   const s = store.data;
   const [sort, setSort] = useState<OrderSort>(null);
@@ -817,39 +784,41 @@ export function OrdersPage() {
   const order = s.orders.find((o) => o.id === detail);
   return (
     <>
-      <SummaryCards
-        items={[
-          {
-            label: "Активные заявки",
-            visual: "orders",
-            badge: "В работе",
-            detail: "Ожидают полного исполнения",
-            value: s.orders.filter((o) => o.active).length,
-          },
-          {
-            label: "Исполненные заявки",
-            visual: "complete",
-            badge: "Готово",
-            detail: "Заявки, исполненные полностью",
-            value: s.orders.filter((o) => o.status === "Filled").length,
-          },
-          {
-            label: "Частично исполнены",
-            visual: "partial",
-            badge: "Частично",
-            detail: "Исполнена часть объёма заявки",
-            value: s.orders.filter((o) => o.status === "Partial").length,
-          },
-          {
-            label: "Комиссии за исполнение",
-            visual: "fees",
-            badge: "За всё время",
-            detail: "Сумма комиссий по исполнениям",
-            value: money(s.orders.reduce((n, o) => n + o.fee, 0)),
-          },
-        ]}
-      />
-      <AccountRefresh />
+      {!embedded && (
+        <SummaryCards
+          items={[
+            {
+              label: "Активные заявки",
+              visual: "orders",
+              badge: "В работе",
+              detail: "Ожидают полного исполнения",
+              value: s.orders.filter((o) => o.active).length,
+            },
+            {
+              label: "Исполненные заявки",
+              visual: "complete",
+              badge: "Готово",
+              detail: "Заявки, исполненные полностью",
+              value: s.orders.filter((o) => o.status === "Filled").length,
+            },
+            {
+              label: "Частично исполнены",
+              visual: "partial",
+              badge: "Частично",
+              detail: "Исполнена часть объёма заявки",
+              value: s.orders.filter((o) => o.status === "Partial").length,
+            },
+            {
+              label: "Комиссии за исполнение",
+              visual: "fees",
+              badge: "За всё время",
+              detail: "Сумма комиссий по исполнениям",
+              value: money(s.orders.reduce((n, o) => n + o.fee, 0)),
+            },
+          ]}
+        />
+      )}
+      {!embedded && <AccountRefresh />}
       <Panel className="orders-panel orders-clean">
         {rows.length ? (
           groups.map((g) => (
@@ -914,9 +883,16 @@ export function OrdersPage() {
                           <td data-label={ru("Side / type")}>
                             <span
                               className={
-                                o.side === "Buy" ? "positive" : "negative"
+                                o.side === "Buy"
+                                  ? "order-side positive"
+                                  : "order-side negative"
                               }
                             >
+                              {o.side === "Buy" ? (
+                                <ArrowDownLeft size={14} aria-hidden="true" />
+                              ) : (
+                                <ArrowUpRight size={14} aria-hidden="true" />
+                              )}
                               {ru(o.side)}
                             </span>
                             <small>
@@ -962,41 +938,43 @@ export function OrdersPage() {
                             </time>
                           </td>
                           <td className="row-menu">
-                            {o.active && (
-                              <Button
-                                variant="ghost"
-                                className="icon-button"
-                                aria-label={`Отменить заявку ${o.id}`}
-                                onClick={() => setCancel([o.id])}
-                              >
-                                <X size={14} />
-                              </Button>
-                            )}
-                            <Menu
-                              items={[
-                                {
-                                  label: "Order details",
-                                  onClick: () => setDetail(o.id),
-                                },
-                                ...(o.active
-                                  ? [
-                                      {
-                                        label: "Edit limit price",
-                                        onClick: () => {
-                                          setEdit(o.id);
-                                          setEditPrice(String(o.price));
-                                          setError("");
+                            <span className="order-row-actions">
+                              {o.active && (
+                                <Button
+                                  variant="ghost"
+                                  className="icon-button"
+                                  aria-label={`Отменить заявку ${o.id}`}
+                                  onClick={() => setCancel([o.id])}
+                                >
+                                  <X size={14} />
+                                </Button>
+                              )}
+                              <Menu
+                                items={[
+                                  {
+                                    label: "Order details",
+                                    onClick: () => setDetail(o.id),
+                                  },
+                                  ...(o.active
+                                    ? [
+                                        {
+                                          label: "Edit limit price",
+                                          onClick: () => {
+                                            setEdit(o.id);
+                                            setEditPrice(String(o.price));
+                                            setError("");
+                                          },
                                         },
-                                      },
-                                      {
-                                        label: "Cancel remainder",
-                                        onClick: () => setCancel([o.id]),
-                                        danger: true,
-                                      },
-                                    ]
-                                  : []),
-                              ]}
-                            />
+                                        {
+                                          label: "Cancel remainder",
+                                          onClick: () => setCancel([o.id]),
+                                          danger: true,
+                                        },
+                                      ]
+                                    : []),
+                                ]}
+                              />
+                            </span>{" "}
                           </td>
                         </tr>
                       );
@@ -1182,7 +1160,7 @@ export function OrdersPage() {
     </>
   );
 }
-export function PositionsPage() {
+export function PositionsPage({ embedded = false }: { embedded?: boolean }) {
   const store = useWorkspace();
   const s = store.data;
   const { search, setSearch } = useFilters("positions");
@@ -1193,7 +1171,6 @@ export function PositionsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [detail, setDetail] = useState<string | null>(null);
   const [closing, setClosing] = useState<string[]>([]);
-  const [hiding, setHiding] = useState<string | null>(null);
   const [exitBusy, setExitBusy] = useState(false);
   const exitLock = useRef(false);
   const [percent, setPercent] = useState("100");
@@ -1228,162 +1205,157 @@ export function PositionsPage() {
   };
   return (
     <>
-      <SummaryCards
-        items={[
-          {
-            label: "Сейчас в ставках",
-            visual: "positions",
-            value: money(totals.exposure),
-            badge: "В работе",
-            detail: `${s.positions.filter((p) => activePosition(s, p)).length} активных позиций`,
-          },
-          {
-            label: "Открытые ставки · результат",
-            visual: "trend",
-            badge: "Открытые",
-            detail: "Прибыль и убыток по текущим котировкам",
-            value: signed(performance.open),
-            tone:
-              performance.open === 0
-                ? undefined
-                : performance.open > 0
-                  ? "positive"
-                  : "negative",
-          },
-          {
-            label: "Завершённые ставки · результат",
-            visual: "trend",
-            badge: "Закрытые",
-            detail:
-              "Проданные доли и итог завершённых рынков. Скрытие записи не удаляет её финансовый результат.",
-            value: signed(performance.completed),
-            tone:
-              performance.completed === 0
-                ? undefined
-                : performance.completed > 0
-                  ? "positive"
-                  : "negative",
-          },
-          {
-            label: "Рынков в портфеле",
-            visual: "markets",
-            badge: "Рынки",
-            detail: "События с открытыми позициями",
-            value: new Set(
-              s.positions
-                .filter((p) => tradablePosition(s, p))
-                .map((p) => p.marketId),
-            ).size,
-          },
-        ]}
-      />
-      <AccountRefresh />
+      {!embedded && (
+        <SummaryCards
+          items={[
+            {
+              label: "Сейчас в ставках",
+              visual: "positions",
+              value: money(totals.exposure),
+              badge: "В работе",
+              detail: `${s.positions.filter((p) => activePosition(s, p)).length} активных позиций`,
+            },
+            {
+              label: "Открытые ставки · результат",
+              visual: "trend",
+              badge: "Открытые",
+              detail: "Прибыль и убыток по текущим котировкам",
+              value: signed(performance.open),
+              tone:
+                performance.open === 0
+                  ? undefined
+                  : performance.open > 0
+                    ? "positive"
+                    : "negative",
+            },
+            {
+              label: "Завершённые ставки · результат",
+              visual: "trend",
+              badge: "Закрытые",
+              detail: "Проданные доли и результат завершённых рынков.",
+              value: signed(performance.completed),
+              tone:
+                performance.completed === 0
+                  ? undefined
+                  : performance.completed > 0
+                    ? "positive"
+                    : "negative",
+            },
+            {
+              label: "Рынков в портфеле",
+              visual: "markets",
+              badge: "Рынки",
+              detail: "События с открытыми позициями",
+              value: new Set(
+                s.positions
+                  .filter((p) => tradablePosition(s, p))
+                  .map((p) => p.marketId),
+              ).size,
+            },
+          ]}
+        />
+      )}
+      {!embedded && <AccountRefresh />}
       <Panel>
         <div className="filter-bar">
           <Tabs
-            values={["Активные", "Завершённые", "Скрытые"]}
-            value={
-              tab === "Open"
-                ? "Активные"
-                : tab === "Closed"
-                  ? "Завершённые"
-                  : "Скрытые"
-            }
+            values={["Активные", "Завершённые"]}
+            value={tab === "Open" ? "Активные" : "Завершённые"}
             onChange={(v) => {
-              setTab(
-                v === "Активные"
-                  ? "Open"
-                  : v === "Завершённые"
-                    ? "Closed"
-                    : "Hidden",
-              );
+              setTab(v === "Активные" ? "Open" : "Closed");
               setSelected([]);
             }}
             label={ru("Position status")}
           />
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder={ru("Search positions…")}
-          />
-          <Select
-            aria-label={ru("Position wallet filter")}
-            value={wallet}
-            onChange={(e) => setWallet(e.target.value)}
-          >
-            <option value="All">{ru("All wallets")}</option>
-            {s.wallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {ru(w.name)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={ru("Position market filter")}
-            value={market}
-            onChange={(e) => setMarket(e.target.value)}
-          >
-            <option value="All">{ru("All markets")}</option>
-            {s.markets.map((m) => (
-              <option key={m.id} value={m.id}>
-                {ru(m.shortName)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={ru("Sort positions")}
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            <option value={"Value"}>{ru("Value")}</option>
-            <option value={"PnL"}>{ru("PnL")}</option>
-          </Select>
-        </div>
-        <div className="selection-toolbar">
-          <span>
-            <CounterText>{rows.length}</CounterText>{" "}
-            {tab === "Open"
-              ? "активных"
-              : tab === "Closed"
-                ? "завершённых"
-                : "скрытых"}
-            {ru(" positions · ")}
-            <CounterText>{selected.length}</CounterText>
-            {ru(" ")}
-            {ru("selected")}
-          </span>
-          {tab === "Open" && (
-            <div>
-              <Button
-                variant="ghost"
-                onClick={() => setSelected(rows.map((p) => p.id))}
+          {!embedded && (
+            <>
+              <SearchBox
+                value={search}
+                onChange={setSearch}
+                placeholder={ru("Search positions…")}
+              />
+              <Select
+                aria-label={ru("Position wallet filter")}
+                value={wallet}
+                onChange={(e) => setWallet(e.target.value)}
               >
-                {ru("Select all shown")}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={!selected.length}
-                onClick={() => close(selected)}
+                <option value="All">{ru("All wallets")}</option>
+                {s.wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {ru(w.name)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={ru("Position market filter")}
+                value={market}
+                onChange={(e) => setMarket(e.target.value)}
               >
-                {ru("Close selected")}
-              </Button>
-            </div>
+                <option value="All">{ru("All markets")}</option>
+                {s.markets.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {ru(m.shortName)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={ru("Sort positions")}
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value={"Value"}>{ru("Value")}</option>
+                <option value={"PnL"}>{ru("PnL")}</option>
+              </Select>
+            </>
           )}
         </div>
+        {!embedded && (
+          <div className="selection-toolbar">
+            <span>
+              <CounterText>{rows.length}</CounterText>{" "}
+              {tab === "Open" ? "активных" : "завершённых"}
+              {ru(" positions · ")}
+              <CounterText>{selected.length}</CounterText>
+              {ru(" ")}
+              {ru("selected")}
+            </span>
+            {tab === "Open" && (
+              <div>
+                <Button
+                  variant="ghost"
+                  onClick={() => setSelected(rows.map((p) => p.id))}
+                >
+                  {ru("Select all shown")}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={!selected.length}
+                  onClick={() => close(selected)}
+                >
+                  {ru("Close selected")}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         {rows.length ? (
           <div className="table-wrap">
             <table className="data-table positions-table">
               <thead>
                 <tr>
-                  <th />
+                  {!embedded && <th />}
                   <th>{ru("Market / wallet")}</th>
                   <th>{ru("Outcome")}</th>
                   <th>{ru("Shares")}</th>
                   <th>{ru("Entry / current")}</th>
                   <th>{ru("Market value")}</th>
                   <th>{ru("Unrealized PnL")}</th>
-                  <th>{ru("Realized PnL")}</th>
-                  <th>{ru("Exposure")}</th>
+                  {!embedded && (
+                    <>
+                      <th>{ru("Realized PnL")}</th>
+                      <th>{ru("Exposure")}</th>
+                    </>
+                  )}
                   <th />
                 </tr>
               </thead>
@@ -1401,19 +1373,21 @@ export function PositionsPage() {
                       key={p.id}
                       className={selected.includes(p.id) ? "selected" : ""}
                     >
-                      <td className="check-cell">
-                        <CheckBox
-                          checked={selected.includes(p.id)}
-                          onChange={() =>
-                            setSelected(
-                              selected.includes(p.id)
-                                ? selected.filter((id) => id !== p.id)
-                                : [...selected, p.id],
-                            )
-                          }
-                          label={ru(`Select position ${p.id}`)}
-                        />
-                      </td>
+                      {!embedded && (
+                        <td className="check-cell">
+                          <CheckBox
+                            checked={selected.includes(p.id)}
+                            onChange={() =>
+                              setSelected(
+                                selected.includes(p.id)
+                                  ? selected.filter((id) => id !== p.id)
+                                  : [...selected, p.id],
+                              )
+                            }
+                            label={ru(`Select position ${p.id}`)}
+                          />
+                        </td>
+                      )}
                       <td className="primary-cell">
                         <button
                           className="market-cell"
@@ -1454,46 +1428,33 @@ export function PositionsPage() {
                       >
                         <CounterText>{ru(signed(pnl))}</CounterText>
                       </td>
-                      <td
-                        data-label={ru("Realized PnL")}
-                        className={p.realized >= 0 ? "positive" : "negative"}
-                      >
-                        <CounterText>{ru(signed(p.realized))}</CounterText>
-                      </td>
-                      <td data-label={ru("Exposure")}>
-                        <CounterText>
-                          {ru(number((value / totals.equity) * 100, 1))}
-                        </CounterText>
-                        %
-                      </td>
+                      {!embedded && (
+                        <>
+                          <td
+                            data-label={ru("Realized PnL")}
+                            className={
+                              p.realized >= 0 ? "positive" : "negative"
+                            }
+                          >
+                            <CounterText>{ru(signed(p.realized))}</CounterText>
+                          </td>
+                          <td data-label={ru("Exposure")}>
+                            <CounterText>
+                              {ru(number((value / totals.equity) * 100, 1))}
+                            </CounterText>
+                            %
+                          </td>
+                        </>
+                      )}
                       <td className="row-menu position-actions">
-                        {!tradablePosition(s, p) &&
-                          (tab === "Hidden" ? (
-                            <Button
-                              variant="ghost"
-                              aria-label={`Вернуть позицию ${market.name}`}
-                              onClick={() =>
-                                store.settings({
-                                  hiddenPositions: (
-                                    s.settings.hiddenPositions ?? []
-                                  ).filter((id) => id !== p.id),
-                                })
-                              }
-                            >
-                              <RotateCcw size={15} />
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              aria-label={`Убрать позицию ${market.name}`}
-                              onClick={() => {
-                                setError("");
-                                setHiding(p.id);
-                              }}
-                            >
-                              <Trash2 size={15} />
-                            </Button>
-                          ))}
+                        {tradablePosition(s, p) && (
+                          <Button
+                            onClick={() => close([p.id])}
+                            disabled={sellableShares(s, p) <= 0}
+                          >
+                            Продать
+                          </Button>
+                        )}
                         <Menu
                           items={[
                             {
@@ -1740,38 +1701,6 @@ export function PositionsPage() {
             }}
           >
             {exitBusy ? "Отправляем…" : "Подтвердить продажу"}
-          </Button>
-        </div>
-      </Modal>
-      <Modal
-        open={!!hiding}
-        onClose={() => setHiding(null)}
-        title="Убрать позицию из списка?"
-        description="Она останется в разделе «Скрытые». Данные и активы Polymarket сохранятся."
-      >
-        <ErrorMessage>{error}</ErrorMessage>
-        <div className="dialog-actions">
-          <Button onClick={() => setHiding(null)}>Назад</Button>
-          <Button
-            variant="danger"
-            onClick={async () => {
-              try {
-                store.settings({
-                  hiddenPositions: [
-                    ...new Set([
-                      ...(s.settings.hiddenPositions ?? []),
-                      hiding!,
-                    ]),
-                  ],
-                });
-                await store.flush();
-                setHiding(null);
-              } catch (e) {
-                setError((e as Error).message);
-              }
-            }}
-          >
-            Убрать из списка
           </Button>
         </div>
       </Modal>

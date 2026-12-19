@@ -21,7 +21,6 @@ export function tradablePosition(state: State, position: Position) {
   );
 }
 export function positionGroup(state: State, position: Position) {
-  if (state.settings.hiddenPositions?.includes(position.id)) return "Hidden";
   return activePosition(state, position) ? "Open" : "Closed";
 }
 export function sellableShares(state: State, position: Position) {

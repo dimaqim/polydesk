@@ -121,7 +121,7 @@ test("private routes require a real verified session", async ({
   expect([401, 403]).toContain(result.status());
 });
 
-test("empty accounts render all nine pages in both themes without seeded funds or browser errors", async ({
+test("empty accounts render the current pages in both themes without seeded funds or browser errors", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -146,14 +146,13 @@ test("empty accounts render all nine pages in both themes without seeded funds o
         "positions",
         "funding",
         "activity",
-        "settings",
       ]) {
         await page.goto(`/${section}`);
         await expect(page.locator(".page-content")).toBeVisible();
         await expect(page.locator(".topbar .theme-sun")).toHaveCount(0);
         await expect(page.locator(".page-header")).toHaveCount(0);
         if (width >= 1024)
-          await expect(page.locator(".desktop-nav a > svg")).toHaveCount(8);
+          await expect(page.locator(".desktop-nav a > svg")).toHaveCount(7);
         if (section === "accounts") {
           if (width >= 768) {
             for (const href of ["/funding", "/activity", "/accounts"])
@@ -1359,11 +1358,12 @@ test("workspace read errors stop the loading screen and can be retried without s
   expect(writes).toBe(0);
 });
 
-test("four-account trading management, card contrast and reversible finished-position hiding", async ({
+test("four-account trading management and unified bets stay aligned across desktop pages", async ({
   page,
   context,
 }) => {
   test.setTimeout(120000);
+  await context.addInitScript(() => localStorage.setItem("theme", "light"));
   // Financial fixtures exist only in mocked browser GET responses. No financial rows
   // are written to Supabase, and the test never confirms a sale or cancellation.
   const state = uiFixture();
@@ -1612,37 +1612,19 @@ test("four-account trading management, card contrast and reversible finished-pos
     })),
   ).toEqual([]);
   await page.goto("/positions");
-  await expect(page.locator(".data-table tbody tr")).toHaveCount(4);
+  await expect(page.locator(".positions-table tbody tr")).toHaveCount(4);
   const colors = await page
-    .locator(".metric-positive > strong, .metric-negative > strong")
+    .locator(".bets-page .metric-card > strong")
     .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color));
-  expect(colors.length).toBe(2);
+  expect(colors.length).toBe(4);
   expect(colors.every((c) => c === "rgb(255, 255, 255)")).toBe(true);
   await page.getByRole("button", { name: "Завершённые", exact: true }).click();
-  await page
-    .getByRole("button", {
-      name: "Убрать позицию Bitcoin · 30 ноября",
-      exact: true,
-    })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Убрать из списка", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(state.settings.hiddenPositions).toContain("old-position");
+  await expect(
+    page.getByRole("button", { name: "Скрытые", exact: true }),
+  ).toHaveCount(0);
   expect(state.positions.find((p) => p.id === "old-position")?.quantity).toBe(
     36.36,
   );
-  await page.getByRole("button", { name: "Скрытые", exact: true }).click();
-  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
-  await page.reload();
-  await page.getByRole("button", { name: "Скрытые", exact: true }).click();
-  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
-  await page.screenshot({
-    path: "qa/Позиции контраст.png",
-    animations: "disabled",
-  });
   await page.goto("/wallets");
   await expect(page.getByText("3,14 USDC", { exact: true })).toHaveCount(4);
   await expect(page.locator("th .provider-metamask")).toBeVisible();
@@ -1715,5 +1697,91 @@ test("four-account trading management, card contrast and reversible finished-pos
     path: "qa/Заявки чистая таблица.png",
     animations: "disabled",
   });
+  await page.setViewportSize({ width: 1506, height: 749 });
+  await page.goto("/positions");
+  await expect(
+    page.getByRole("heading", { name: "Заявки", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "Купленные доли", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    page.locator(".positions-table tbody tr").first(),
+  ).toBeInViewport();
+  await page.screenshot({
+    path: "qa/Мои ставки вместе.png",
+    animations: "disabled",
+  });
+  await page.goto("/wallets");
+  await expect(page.getByRole("button", { name: /Настроить API/ })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("0 USDC / USDC.e", { exact: true })).toHaveCount(
+    0,
+  );
+  const tableTop = await page.locator(".wallet-table-slot").boundingBox();
+  await page.getByRole("button", { name: "Удалённые", exact: true }).click();
+  const archiveTop = await page.locator(".wallet-table-slot").boundingBox();
+  expect(archiveTop!.y).toBeCloseTo(tableTop!.y, 0);
+  expect(Math.abs(archiveTop!.height - tableTop!.height)).toBeLessThanOrEqual(
+    1,
+  );
+  await page.getByRole("button", { name: "Активные", exact: true }).click();
+  const search = page.getByRole("textbox", {
+    name: "Поиск по имени или адресу...",
+    exact: true,
+  });
+  if (await search.count()) await search.focus();
+  await page.screenshot({
+    path: "qa/Кошельки компактно.png",
+    animations: "disabled",
+  });
+  const metricHeights = await page
+    .locator(".metric-card")
+    .evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().height));
+  expect(Math.max(...metricHeights)).toBeLessThanOrEqual(125);
+  await page.locator(".wallet-cell").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator(".wallet-detail-metrics")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Закрыть", exact: true })
+    .last()
+    .click();
+  await page.goto("/accounts");
+  await expect(
+    page.locator(".account-guide h2,.account-guide-actions"),
+  ).toHaveCount(0);
+  await page.screenshot({
+    path: "qa/Схема счетов компактно.png",
+    animations: "disabled",
+  });
+  await page.goto("/");
+  await expect(page.locator(".portfolio-allocation")).toHaveCount(0);
+  await expect(page.locator(".ledger-table")).not.toContainText(
+    "Bitcoin · 30 ноября",
+  );
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('a[href="/settings"]')).toHaveCount(0);
+  for (const section of ["funding", "activity"]) {
+    await page.goto("/" + section);
+    await expect(page.locator(".page-content")).toBeVisible();
+    await page.screenshot({
+      path: "qa/" + section + " компактно.png",
+      animations: "disabled",
+    });
+    const audit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(
+      audit.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => ({
+          target: n.target,
+          summary: n.failureSummary,
+        })),
+      })),
+    ).toEqual([]);
+  }
   expect(submissions).toBe(0);
 });

@@ -392,7 +392,6 @@ export function FundingPage() {
               </Select>
             </Field>
             <Button
-              variant="primary"
               disabled={!!busy || restoringMain}
               onClick={() =>
                 run("Подключаем Main…", async () => {
@@ -680,7 +679,7 @@ export function FundingPage() {
         </Panel>
         <Panel className="bridge-review">
           <div className="compact-section-heading">
-            <h2>Маршрут и подтверждение</h2>
+            <h2>Подтверждение</h2>
             <InfoTip label="Подтверждение перевода">
               {withdrawal
                 ? "Каждый вывод подтверждает владелец соответствующего счёта. Возможны ограничения получателей на Polymarket."
@@ -828,9 +827,11 @@ export function FundingPage() {
                 </div>
               ))
             ) : (
-              <p className="muted">
-                Выберите счета и нажмите «Рассчитать переводы».
-              </p>
+              <div className="bridge-empty-review">
+                <ArrowDownLeft size={24} aria-hidden="true" />
+                <strong>Переводы ещё не рассчитаны</strong>
+                <span>Расчёт появится после выбора счетов и суммы.</span>
+              </div>
             )}
           </>
         </Panel>

@@ -1,5 +1,6 @@
 "use client";
 import { ProviderBrand, ProviderLogo } from "./provider-brand";
+import { WalletMark } from "./ui";
 import { InfoTip } from "./ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -36,7 +37,11 @@ function Address({ label, value }: { label: string; value: string }) {
         {label}
       </span>
       <div>
-        <code>{value}</code>
+        <code>
+          <span className="address-part">{value.slice(0, 21)}</span>
+          <wbr />
+          <span className="address-part">{value.slice(21)}</span>
+        </code>
         <Button
           aria-label={`Копировать: ${label}`}
           onClick={async () => {
@@ -128,25 +133,36 @@ export function AccountsPage() {
   return (
     <div className="accounts-page">
       <Panel className="account-guide">
-        <h2>
-          <ProviderBrand provider="metamask" /> и{" "}
-          <ProviderBrand provider="polymarket" />{" "}
-          <InfoTip label="Почему адреса отличаются">
-            MetaMask — владелец и подпись. Polymarket — отдельный аккаунт
-            Polymarket с балансом pUSD и позициями. Их адреса различаются — это
-            нормально.
-          </InfoTip>
-        </h2>
         <div className="account-funding-flow">
           <span>
             <strong>
               <ProviderBrand provider="metamask" /> · Main
             </strong>
-            USDC / USDC.e · выбранная сеть
+            <span className="account-flow-caption">
+              {source
+                ? fundingNetwork(source.chainId, source.token).symbol +
+                  " · " +
+                  fundingNetwork(source.chainId, source.token).chain.name
+                : "USDC"}{" "}
+              <InfoTip label="Сети и балансы">
+                MetaMask хранит деньги в выбранной сети. Балансы Ethereum и
+                Polygon независимы.
+              </InfoTip>
+            </span>
           </span>
-          <ArrowRight size={18} aria-hidden="true" />
+          <span className="account-flow-connection" aria-hidden="true">
+            <i />
+            <ArrowRight size={15} />
+          </span>
           <span>
-            <strong>Мост Polymarket</strong>Адрес появится в расчёте перевода
+            <strong>Мост Polymarket</strong>
+            <span className="account-flow-caption">
+              Перевод между сетями{" "}
+              <InfoTip label="Почему адреса отличаются">
+                MetaMask — адрес владельца. Polymarket — отдельный адрес с
+                деньгами для торговли. Мост переводит средства между ними.
+              </InfoTip>
+            </span>
           </span>
           <ArrowRight size={18} aria-hidden="true" />
           <span>
@@ -156,41 +172,29 @@ export function AccountsPage() {
             pUSD · Polygon
           </span>
         </div>
-        <InfoTip label="Сети и балансы">
-          Одинаковый адрес Main в Ethereum и Polygon не означает общий баланс.
-          Для перевода выберите сеть и токен, где лежат средства.
-        </InfoTip>
-        <div className="account-guide-actions">
-          <Link className="button primary" href="/funding">
-            Перейти к переводам
-          </Link>
-          <Link className="button" href="/trade">
-            Перейти к торговле
-          </Link>
-        </div>
       </Panel>
       <ErrorMessage>{error}</ErrorMessage>
       <div className="account-map-grid">
         {groups.map((group) => (
           <Panel className="account-map-card" key={group.owner}>
             <div className="compact-section-heading">
-              <h2>{group.name}</h2>
+              <h2>
+                <WalletMark
+                  name={group.name}
+                  color={group.trading[0]?.color ?? "#6256a4"}
+                  identity={group.trading[0]?.id ?? group.owner}
+                />
+                {group.name}
+              </h2>
               <Badge>
                 {group.main
-                  ? "Источник средств"
+                  ? "Основной"
                   : group.trading.length
-                    ? "Аккаунт Polymarket добавлен"
+                    ? "Торговый"
                     : "Не настроен в PolyDesk"}
               </Badge>
             </div>
-            <Address
-              label={
-                group.main
-                  ? "Main · адрес MetaMask"
-                  : `${group.name} · адрес MetaMask (владелец)`
-              }
-              value={group.owner}
-            />
+            <Address label={"Адрес MetaMask"} value={group.owner} />
             <div className="account-funding-row">
               <span>Пополнение</span>
               <Link href="/funding">
@@ -211,7 +215,7 @@ export function AccountsPage() {
               return (
                 <div className="account-trading-link" key={wallet.id}>
                   <Address
-                    label={`${wallet.name} · адрес Polymarket`}
+                    label="Адрес Polymarket"
                     value={wallet.tradingWalletAddress}
                   />
                   <div className="account-access-status">

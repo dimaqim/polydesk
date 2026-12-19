@@ -6,16 +6,15 @@ import { Cloud, LogOut } from "lucide-react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { ru } from "@/lib/locale";
 import {
+  CircleAlert,
   Activity,
   ArrowDownUp,
-  ClipboardList,
   ChartNoAxesCombined,
   Check,
   LayoutDashboard,
   Layers3,
   Network,
   MoreHorizontal,
-  Settings,
   Wallet,
   X,
 } from "lucide-react";
@@ -25,11 +24,12 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { OrdersPage, PositionsPage, WalletsPage } from "./management";
+import { WalletsPage } from "./management";
 import { fastSpring } from "./motion-tokens";
-import { ActivityPage, FundingPage, SettingsPage } from "./operations";
+import { ActivityPage, FundingPage } from "./operations";
 import { Overview } from "./overview";
 import { AccountsPage } from "./accounts";
+import { BetsPage } from "./bets";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { CounterScope } from "./counter-text";
@@ -42,7 +42,6 @@ const nav = [
   { id: "wallets", label: "Wallets", icon: Wallet },
   { id: "accounts", label: "Схема счетов", icon: Network },
   { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
-  { id: "orders", label: "Orders", icon: ClipboardList },
   { id: "positions", label: "Мои ставки", icon: Layers3 },
   { id: "funding", label: "Funding", icon: ArrowDownUp },
   { id: "activity", label: "Activity", icon: Activity },
@@ -50,8 +49,13 @@ const nav = [
 export function Terminal() {
   const path = usePathname();
   const router = useRouter();
-  const current = path === "/" ? "overview" : path.split("/")[1];
-  const label = nav.find((item) => item.id === current)?.label ?? "Settings";
+  const current =
+    path === "/"
+      ? "overview"
+      : path.split("/")[1] === "orders"
+        ? "positions"
+        : path.split("/")[1];
+  const label = nav.find((item) => item.id === current)?.label ?? "PolyDesk";
   const store = useWorkspace(
     useShallow((state) => ({
       ready: state.ready,
@@ -65,6 +69,11 @@ export function Terminal() {
       clearToast: state.clearToast,
     })),
   );
+  const toastIsError =
+    !!store.toast &&
+    /не удалось|ошиб|не обновл|недоступ|отклон|недостаточ|не исполн/i.test(
+      store.toast,
+    );
   const [more, setMore] = useState(false);
   const [addWalletOpen, setAddWalletOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -93,7 +102,7 @@ export function Terminal() {
     };
   }, [store.workspaceId]);
   useEffect(() => {
-    if (![...nav.map((n) => n.id), "settings"].includes(current)) return;
+    if (!nav.map((n) => n.id).includes(current)) return;
     if (!useWorkspace.getState().ready)
       void useWorkspace.getState().initialize();
   }, [current]);
@@ -215,7 +224,7 @@ export function Terminal() {
     document.title = `${ru(label)} — PolyDesk`;
   }, [label]);
   const reduced = useReducedMotion();
-  if (![...nav.map((n) => n.id), "settings"].includes(current)) return null;
+  if (!nav.map((n) => n.id).includes(current)) return null;
   return (
     <div
       className={`app-shell ${store.compact ? "density-compact" : ""}`}
@@ -285,13 +294,6 @@ export function Terminal() {
           >
             <LogOut size={17} />
           </IconButton>
-          <Link
-            className={`icon-button settings-link ${current === "settings" ? "active" : ""}`}
-            aria-label={ru("Settings")}
-            href="/settings"
-          >
-            <Settings size={18} />
-          </Link>
         </div>
       </header>
       <main id="main" className={`page-container page-${current}`}>
@@ -341,16 +343,14 @@ export function Terminal() {
               ) : current === "accounts" ? (
                 <AccountsPage />
               ) : current === "orders" ? (
-                <OrdersPage />
+                <BetsPage />
               ) : current === "positions" ? (
-                <PositionsPage />
+                <BetsPage />
               ) : current === "funding" ? (
                 <FundingPage />
               ) : current === "activity" ? (
                 <ActivityPage />
-              ) : (
-                <SettingsPage />
-              )}
+              ) : null}
             </div>
           </CounterScope>
         )}
@@ -380,9 +380,7 @@ export function Terminal() {
         <button
           onClick={() => setMore(true)}
           className={
-            ["orders", "positions", "accounts", "settings"].includes(current)
-              ? "active"
-              : ""
+            ["positions", "accounts"].includes(current) ? "active" : ""
           }
         >
           <MoreHorizontal size={20} />
@@ -396,33 +394,31 @@ export function Terminal() {
         description={ru("Navigate and manage your local trading workspace.")}
       >
         <div className="more-navigation">
-          {[...nav, { id: "settings", label: "Settings", icon: Settings }].map(
-            (n) => (
-              <Link
-                key={n.id}
-                href={n.id === "overview" ? "/" : `/${n.id}`}
-                onClick={() => setMore(false)}
-              >
-                <n.icon size={18} />
-                {ru(n.label)}
-                {current === n.id && <Check size={16} />}
-              </Link>
-            ),
-          )}
+          {nav.map((n) => (
+            <Link
+              key={n.id}
+              href={n.id === "overview" ? "/" : `/${n.id}`}
+              onClick={() => setMore(false)}
+            >
+              <n.icon size={18} />
+              {ru(n.label)}
+              {current === n.id && <Check size={16} />}
+            </Link>
+          ))}
         </div>
       </Modal>
       <AnimatePresence initial={false}>
         {ru(
           store.toast && (
             <motion.div
-              className="toast"
-              role="status"
-              initial={{ opacity: 0, y: reduced ? 0 : 8, x: "-50%" }}
-              animate={{ opacity: 1, y: 0, x: "-50%" }}
-              exit={{ opacity: 0, y: reduced ? 0 : 4, x: "-50%" }}
+              className={`toast ${toastIsError ? "toast-error" : ""}`}
+              role={toastIsError ? "alert" : "status"}
+              initial={{ opacity: 0, y: reduced ? 0 : -4, x: 0 }}
+              animate={{ opacity: 1, y: 0, x: 0 }}
+              exit={{ opacity: 0, y: reduced ? 0 : -4, x: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <Check size={17} />
+              {toastIsError ? <CircleAlert size={17} /> : <Check size={17} />}
               <span>{ru(store.toast)}</span>
               <button
                 aria-label={ru("Dismiss notification")}

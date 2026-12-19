@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 const sections = [
   "wallets",
   "accounts",
@@ -7,7 +7,6 @@ const sections = [
   "positions",
   "funding",
   "activity",
-  "settings",
 ];
 export function generateStaticParams() {
   return sections.map((section) => ({ section }));
@@ -18,6 +17,8 @@ export default async function Section({
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
+  if (section === "settings") redirect("/");
   if (!sections.includes(section)) notFound();
+  if (section === "orders") redirect("/positions");
   return null;
 }

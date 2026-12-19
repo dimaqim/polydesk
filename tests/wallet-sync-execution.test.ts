@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   warning: vi.fn(),
   wallet: vi.fn(),
+  market: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("../src/lib/supabase/server", () => ({
@@ -67,6 +68,11 @@ beforeEach(() => {
     signer_address: address,
   };
   mocks.wallet.mockReturnValue(wallet);
+  mocks.market.mockReturnValue({
+    id: "market",
+    status: "Open",
+    outcomes: [{ id: "down", tokenId: "asset" }],
+  });
   mocks.auth.mockResolvedValue({
     client: {
       from: (table: string) => ({
@@ -83,10 +89,7 @@ beforeEach(() => {
               table === "watchlist"
                 ? [
                     {
-                      metadata: {
-                        id: "market",
-                        outcomes: [{ id: "down", tokenId: "asset" }],
-                      },
+                      metadata: mocks.market(),
                     },
                   ]
                 : [],
@@ -365,6 +368,11 @@ for (const [i, name] of ["Main", "Slavik", "Stas", "Bob"].entries()) {
           signer_address: owner,
         };
         mocks.wallet.mockReturnValue(wallet);
+        mocks.market.mockReturnValue({
+          id: "market",
+          status: "Open",
+          outcomes: [{ id: "down", tokenId: "asset" }],
+        });
         mocks.previous.mockReturnValue([]);
         const filled = phase === "LIVE" ? "0" : phase === "PARTIAL" ? "2" : "5";
         const o = {
@@ -430,3 +438,28 @@ for (const [i, name] of ["Main", "Slavik", "Stas", "Bob"].entries()) {
       });
     }
 }
+
+it("removes a verified worthless resolved remnant from the snapshot while preserving loss and history", async () => {
+  mocks.market.mockReturnValue({
+    id: "market",
+    status: "Closed",
+    outcomes: [{ id: "down", tokenId: "asset", price: 0 }],
+  });
+  mocks.positions.mockReturnValue([
+    {
+      assetId: "asset",
+      status: "REDEEMABLE",
+      currentSize: "36.36",
+      currentPrice: "0",
+      avgPrice: "0.0499",
+      realizedPnl: "-0.0864",
+    },
+  ]);
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  const snapshot = mocks.snapshot.mock.calls[0][1];
+  expect(snapshot.p_positions).toEqual([]);
+  expect(snapshot.p_cash).toBe(3.1);
+  expect(snapshot.p_realized).toBeCloseTo(-1.900764, 8);
+  expect(snapshot.p_orders[0].status).toBe("Filled");
+});
