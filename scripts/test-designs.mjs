@@ -155,6 +155,32 @@ try {
         );
       }
       await page.setViewportSize({ width: 1512, height: 900 });
+      if (route === "trade") {
+        for (const width of [1512, 1280, 1024]) {
+          await page.setViewportSize({ width, height: 693 });
+          const bounds = await page.locator(".ticket").evaluate((n) => {
+            const panel = n.getBoundingClientRect(),
+              action = n
+                .querySelector("[data-action=review]")
+                .getBoundingClientRect();
+            return {
+              panel: panel.bottom,
+              action: action.bottom,
+              scroll: n.scrollHeight,
+              client: n.clientHeight,
+            };
+          });
+          assert.ok(
+            bounds.action <= Math.min(bounds.panel, 693),
+            `${concept} ${width} clips the order button`,
+          );
+          assert.ok(
+            bounds.scroll <= bounds.client + 1,
+            `${concept} ${width} requires order-form scrolling`,
+          );
+        }
+        await page.setViewportSize({ width: 1512, height: 900 });
+      }
       const audit = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
         .analyze();
