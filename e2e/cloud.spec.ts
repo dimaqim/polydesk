@@ -51,6 +51,7 @@ async function login(
 async function expectRenderedProductFonts(
   page: import("@playwright/test").Page,
   selectors: string[],
+  families = ["Onest"],
 ) {
   await page.evaluate(() => document.fonts.ready);
   const cdp = await page.context().newCDPSession(page);
@@ -72,7 +73,7 @@ async function expectRenderedProductFonts(
         fonts.every(
           (font) =>
             font.isCustomFont &&
-            ["Onest"].some((family) => font.familyName.startsWith(family)),
+            families.some((family) => font.familyName.startsWith(family)),
         ),
         JSON.stringify({ selector, fonts }),
       ).toBe(true);
@@ -1669,6 +1670,11 @@ test("four-account trading management and unified bets stay aligned across deskt
   ).toEqual([]);
   await page.goto("/positions");
   await expect(page.locator(".positions-table tbody tr")).toHaveCount(4);
+  await expectRenderedProductFonts(
+    page,
+    [".metric-value .counter-current", ".positions-table .counter-current"],
+    ["Golos Text"],
+  );
   const colors = await page
     .locator(".bets-page .metric-card > strong")
     .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color));

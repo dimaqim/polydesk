@@ -32,6 +32,14 @@ const plexMono = localFont({
   display: "swap",
   adjustFontFallback: false,
 });
+const golosNumbers = localFont({
+  src: "./fonts/golos-text-latin-wght-normal.woff2",
+  weight: "400 900",
+  style: "normal",
+  variable: "--font-numeric",
+  display: "swap",
+  adjustFontFallback: false,
+});
 export const metadata: Metadata = {
   title: "PolyDesk — Торговое пространство",
   description:
@@ -54,7 +62,7 @@ export default function RootLayout({
       data-ui-kit="precise"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${onestLatin.variable} ${onestCyrillic.variable} ${plexMono.variable}`}
+      className={`${onestLatin.variable} ${onestCyrillic.variable} ${plexMono.variable} ${golosNumbers.variable}`}
     >
       <body>
         <Providers>

@@ -116,8 +116,13 @@ button:active:not(:disabled) {
 }
 .counter-text,
 .financial-value,
-.metamask-primary strong {
-  font-family: var(--font-mono), monospace;
+.metamask-primary strong,
+input[type="number"],
+.trade-choices[aria-label="Исход"] strong,
+.trade-deals-table td:nth-child(n + 2):nth-child(-n + 5),
+.trade-metric dd {
+  font-family:
+    var(--font-numeric), var(--font-ui), var(--font-ui-cyrillic), sans-serif;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   letter-spacing: -0.015em;
@@ -455,9 +460,6 @@ textarea.input:focus-visible {
 .trade-choices[aria-label="Исход"] strong {
   font-size: 13px;
   font-weight: 500;
-}
-.segmented-control .counter-text {
-  font-family: inherit;
 }
 .check > span,
 .wallet-choice-check {
@@ -1015,7 +1017,8 @@ td small,
 .catalog-market-text small {
   margin: 0;
   white-space: nowrap;
-  font-family: var(--font-mono), monospace;
+  font-family:
+    var(--font-numeric), var(--font-ui), var(--font-ui-cyrillic), sans-serif;
 }
 .catalog-event-body .catalog-row {
   min-width: 0;
@@ -1029,7 +1032,8 @@ td small,
   padding: 5px 6px;
 }
 .market-reference-price > strong {
-  font-family: var(--font-mono), monospace;
+  font-family:
+    var(--font-numeric), var(--font-ui), var(--font-ui-cyrillic), sans-serif;
   font-weight: 400;
 }
 /* Inline wallet amounts use the kit's compact density, leaving the queue controls visible. */
