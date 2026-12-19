@@ -166,6 +166,7 @@ export interface Snapshot {
   pnl: number;
 }
 export interface Settings {
+  tradeDrafts?: Record<string, import("./trade-draft").TradeDraft>;
   fundingSource?: { address: string; chainId: number; token: string };
   defaultAmount: number;
   defaultOrderType: OrderType;

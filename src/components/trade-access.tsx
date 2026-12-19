@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { InfoTip } from "./ui";
 import { KeyRound } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Wallet } from "@/domain/types";
@@ -45,19 +46,19 @@ export function TradeAccess({ wallets }: { wallets: Wallet[] }) {
     <div className={`trade-access ${all ? "ready" : ""}`}>
       <div className="trade-access-heading">
         <KeyRound size={16} aria-hidden="true" />
-        <strong>Без подтверждений MetaMask</strong>
+        <strong>
+          {all ? "Торговый доступ готов" : "Нужен торговый доступ"}
+        </strong>
         <span>
           {ready}/{wallets.length}
         </span>
       </div>
-      <p>
+      <InfoTip label="Как работает торговый доступ">
         {all
           ? "Сессии всех выбранных счетов подключены. Подписи торговых заявок выполняются в этой вкладке."
           : "Включите постоянный торговый доступ для каждого выбранного Deposit Wallet в «Схеме счетов». Он восстановится после входа. Safe/Proxy не поддерживают этот режим. Без сессии заявка не отправляется и MetaMask не открывается автоматически."}
-      </p>
-      <Link href="/accounts">
-        {all ? "Управлять доступом" : "Настроить торговый доступ"} →
-      </Link>
+      </InfoTip>
+      <Link href="/accounts">{all ? "Настройки" : "Подключить"} →</Link>
     </div>
   );
 }

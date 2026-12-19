@@ -25,6 +25,7 @@ import {
   ErrorMessage,
   Field,
   Input,
+  InfoTip,
   Menu,
   Modal,
   money,
@@ -273,8 +274,10 @@ export function SettingsPage() {
         <Panel>
           <div id="appearance" className="settings-section">
             <div>
-              <h2>{ru("Appearance")}</h2>
-              <p>{ru("A comfortable workspace, day or night.")}</p>
+              <h2>{ru("Appearance")}</h2>{" "}
+              <InfoTip label="О настройке">
+                {ru("A comfortable workspace, day or night.")}
+              </InfoTip>
             </div>
             <Field label={ru("Theme")}>
               <Tabs
@@ -301,8 +304,10 @@ export function SettingsPage() {
           </div>
           <div id="trading-defaults" className="settings-section">
             <div>
-              <h2>{ru("Trading defaults")}</h2>
-              <p>{ru("Starting values for new demo orders.")}</p>
+              <h2>{ru("Trading defaults")}</h2>{" "}
+              <InfoTip label="О настройке">
+                {ru("Starting values for new demo orders.")}
+              </InfoTip>
             </div>
             <div className="two-fields">
               <Field label={ru("Default order type")}>
@@ -319,7 +324,6 @@ export function SettingsPage() {
                   <option value={"Limit"}>{ru("Limit")}</option>
                 </Select>
               </Field>
-              {numeric("defaultAmount", "Default amount · USDC")}
               {numeric("slippage", "Default slippage · %")}
               {numeric(
                 "feeBps",
@@ -334,8 +338,10 @@ export function SettingsPage() {
           </div>
           <div id="risk-controls" className="settings-section">
             <div>
-              <h2>{ru("Risk controls")}</h2>
-              <p>{ru("Applied to every manual and automated demo order.")}</p>
+              <h2>{ru("Risk controls")}</h2>{" "}
+              <InfoTip label="О настройке">
+                {ru("Applied to every manual and automated demo order.")}
+              </InfoTip>
             </div>
             <div className="two-fields">
               {numeric("maxOrder", "Maximum order value · USD")}
@@ -348,8 +354,10 @@ export function SettingsPage() {
           <div id="wallet-groups" className="settings-section">
             <div className="row between">
               <div>
-                <h2>{ru("Wallet groups")}</h2>
-                <p>{ru("Reusable selections for trading and funding.")}</p>
+                <h2>{ru("Wallet groups")}</h2>{" "}
+                <InfoTip label="О настройке">
+                  {ru("Reusable selections for trading and funding.")}
+                </InfoTip>
               </div>
               <Button
                 onClick={() => {
@@ -401,8 +409,10 @@ export function SettingsPage() {
           </div>
           <div id="notifications" className="settings-section">
             <div>
-              <h2>{ru("Notifications")}</h2>
-              <p>{ru("Action feedback remains available in Activity.")}</p>
+              <h2>{ru("Notifications")}</h2>{" "}
+              <InfoTip label="О настройке">
+                {ru("Action feedback remains available in Activity.")}
+              </InfoTip>
             </div>
             <label className="toggle-row">
               <span>

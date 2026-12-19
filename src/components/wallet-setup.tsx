@@ -33,6 +33,7 @@ import {
   ErrorMessage,
   Field,
   Input,
+  InfoTip,
   shortAddress,
   Modal,
   accessDeadline,
@@ -152,12 +153,14 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       {session?.persistent && (
         <div className="wallet-session-help">
           <strong>Постоянный торговый доступ включён</strong>
-          <p>
-            Автоматически подключается после обновления и повторного входа.
-            Действует до {accessDeadline(session.session.validUntil)}. Торговый
-            ключ не разрешает вывод средств. Вывод выполняет владелец с
-            отдельным подтверждением.
-          </p>
+          <div className="session-deadline">
+            До {accessDeadline(session.session.validUntil)}{" "}
+            <InfoTip label="О постоянном доступе">
+              Восстанавливается после обновления и входа. Покупки, продажи и
+              отмена собственных заявок выполняются без MetaMask. Торговый ключ
+              не разрешает вывод: его отдельно подтверждает владелец.
+            </InfoTip>
+          </div>
           <Button disabled={!!busy} onClick={() => setForget(true)}>
             Отключить автоподключение
           </Button>
@@ -234,14 +237,14 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                         ? "Подтвердить владельца и подключить"
                         : "Активировать счёт и подключить"}
               </Button>
-              <p className="muted">
+              <InfoTip label="О настройке торговли">
                 Relayer API Key используется при настройке и не сохраняется.
                 Отдельный ключ только для торговли хранится на сервере в
                 зашифрованном виде. После входа в ваш аккаунт PolyDesk торговля
                 подключается автоматически. При первой настройке подтвердите
                 запросы MetaMask; уже выданные разрешения повторно не
                 запрашиваются.
-              </p>
+              </InfoTip>
             </>
           )}
           {ready?.reason ? (
@@ -266,16 +269,16 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
               >
                 Подтвердить владельца для пополнения
               </Button>
-              <p className="muted">
+              <InfoTip label="О настройке торговли">
                 Для пополнения достаточно подтверждения владельца. Relayer API
                 Key нужен для начальной настройки торгового доступа; Main
                 API-ключ не нужен.
-              </p>
-              <p className="muted">
+              </InfoTip>
+              <InfoTip label="О настройке торговли">
                 Выберите в MetaMask владельца этого счёта. На Polymarket
                 откройте «Настройки → API Keys → Relayer API Keys». Signer
                 Address ключа должен совпадать с адресом владельца выше.
-              </p>
+              </InfoTip>
               <a
                 className="text-link"
                 href="https://polymarket.com/settings?tab=api-keys"
@@ -308,14 +311,14 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                         : "Не сохранено"}
                     </Badge>
                   </div>
-                  <p className="muted">
+                  <InfoTip label="О настройке торговли">
                     Один раз разрешите торговлю для этого счёта. Последующие
                     покупки, продажи и отмена собственных заявок подписываются
                     без новых окон MetaMask. Доступ сохраняется после закрытия и
                     обновления страницы и действует до 180 дней, пока вы его не
                     отзовёте. Вывод средств требует владельца и отдельного
                     подтверждения.
-                  </p>
+                  </InfoTip>
                   <Button
                     disabled={!!busy || restoring || !!session?.persistent}
                     aria-describedby={sessionHelpId}

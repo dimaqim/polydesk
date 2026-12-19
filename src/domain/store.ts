@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
+import type { TradeDraft } from "./trade-draft";
+import { rebaseWorkspace } from "./workspace-merge";
 import { emptyWorkspace } from "./empty";
 import { eventKey } from "./market-groups";
 import { fetchWorkspace, saveWorkspace, workspaceDocument } from "./cloud";
@@ -63,6 +65,8 @@ interface Store {
   duplicateRule: (id: string) => void;
   simulate: (market: string, outcome: string, price: number) => void;
   settings: (s: Partial<Settings>) => void;
+  saveTradeDraft: (id: string, draft: TradeDraft) => void;
+  flush: () => Promise<void>;
   group: (name: string, ids: string[], id?: string) => void;
   deleteGroup: (id: string) => void;
   reset: () => void;
@@ -79,6 +83,9 @@ export const useWorkspace = create<Store>((set, get) => {
   let balanceRefresh: Promise<void> | undefined;
   let load: Promise<void> | undefined;
   let mutation = 0;
+  let base = workspaceDocument(emptyWorkspace());
+  let failures = 0;
+  let refreshPromise: Promise<void> | undefined;
   const flush = (): Promise<void> => {
     if (flushPromise) return flushPromise;
     const epoch = session;
@@ -87,20 +94,52 @@ export const useWorkspace = create<Store>((set, get) => {
       flushing = true;
       while (pending && session === epoch) {
         const next = pending;
+        const document = workspaceDocument(next);
         pending = undefined;
         try {
-          const saved = await saveWorkspace(workspaceDocument(next), revision);
+          const saved = await saveWorkspace(document, revision);
           if (session !== epoch) return;
           revision = saved;
+          base = document;
+          failures = 0;
           if (!pending) set({ syncStatus: "saved", error: "" });
         } catch (error) {
           if (session !== epoch) return;
-          pending = undefined;
-          set({ syncStatus: "error", error: (error as Error).message });
+          const local = pending ?? next;
+          pending = local;
+          failures++;
+          if (
+            (error as Error & { conflict?: boolean }).conflict &&
+            failures <= 3
+          ) {
+            try {
+              const fresh = await fetchWorkspace();
+              if (session !== epoch) return;
+              pending = rebaseWorkspace(base, pending ?? local, fresh.data);
+              revision = fresh.revision;
+              base = workspaceDocument(fresh.data);
+              set({ data: pending, syncStatus: "saving", error: "" });
+              continue;
+            } catch {
+              /* Keep the unsaved metadata for retry. */
+            }
+          }
+          set({
+            syncStatus: "error",
+            error: "Изменения ожидают сохранения. " + (error as Error).message,
+          });
+          if (failures <= 3) {
+            clearTimeout(timer);
+            timer = setTimeout(
+              () => void flush(),
+              Math.min(15000, 1500 * 2 ** failures),
+            );
+          }
           break;
         }
       }
     })().finally(() => {
+      if (session !== epoch) return;
       flushing = false;
       flushPromise = undefined;
     });
@@ -117,16 +156,39 @@ export const useWorkspace = create<Store>((set, get) => {
       error: "",
     });
     clearTimeout(timer);
-    timer = setTimeout(flush, 120);
+    timer = setTimeout(flush, 600);
   };
   return {
+    flush,
+    saveTradeDraft(id, draft) {
+      const current = get().data;
+      const entries = Object.entries({
+        ...current.settings.tradeDrafts,
+        [id]: draft,
+      })
+        .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+        .slice(0, 102);
+      commit({
+        ...current,
+        settings: {
+          ...current.settings,
+          tradeDrafts: Object.fromEntries(entries),
+        },
+      });
+    },
     resetSession() {
       clearWalletSessions();
       session++;
       mutation++;
       pending = undefined;
+      failures = 0;
+      base = workspaceDocument(emptyWorkspace());
       clearTimeout(timer);
       load = undefined;
+      balanceRefresh = undefined;
+      refreshPromise = undefined;
+      flushing = false;
+      flushPromise = undefined;
       revision = 0;
       set({
         data: emptyWorkspace(),
@@ -139,8 +201,10 @@ export const useWorkspace = create<Store>((set, get) => {
     },
     async retrySave() {
       if (get().syncStatus !== "error") return;
-      // Explicit reload protects changes committed on another device from being overwritten.
-      await get().initialize();
+      if (pending) {
+        failures = 0;
+        await flush();
+      } else await get().initialize();
     },
     data: emptyWorkspace(),
     workspaceId: "",
@@ -156,6 +220,7 @@ export const useWorkspace = create<Store>((set, get) => {
           const workspace = await fetchWorkspace();
           if (epoch !== session) return;
           revision = workspace.revision;
+          base = workspaceDocument(workspace.data);
           set({
             data: workspace.data,
             workspaceId: workspace.id,
@@ -164,36 +229,46 @@ export const useWorkspace = create<Store>((set, get) => {
             error: "",
           });
         } catch (error) {
+          if (epoch !== session) return;
           set({
             ready: false,
             syncStatus: "error",
             error: (error as Error).message,
           });
         } finally {
-          load = undefined;
+          if (epoch === session) load = undefined;
         }
       })();
       return load;
     },
     async refresh() {
+      if (refreshPromise) return refreshPromise;
       if (pending || flushing) return;
+      const epoch = session;
       const started = mutation;
-      const workspace = await fetchWorkspace();
-      if (
-        pending ||
-        flushing ||
-        mutation !== started ||
-        workspace.revision < revision
-      )
-        return;
-      revision = workspace.revision;
-      set({
-        data: { ...workspace.data, treasury: get().data.treasury },
-        workspaceId: workspace.id,
-        ready: true,
-        syncStatus: "saved",
-        error: "",
+      refreshPromise = (async () => {
+        const workspace = await fetchWorkspace();
+        if (
+          epoch !== session ||
+          pending ||
+          flushing ||
+          mutation !== started ||
+          workspace.revision < revision
+        )
+          return;
+        revision = workspace.revision;
+        base = workspaceDocument(workspace.data);
+        set({
+          data: { ...workspace.data, treasury: get().data.treasury },
+          workspaceId: workspace.id,
+          ready: true,
+          syncStatus: "saved",
+          error: "",
+        });
+      })().finally(() => {
+        if (epoch === session) refreshPromise = undefined;
       });
+      return refreshPromise;
     },
     async refreshBalances() {
       if (balanceRefresh) return balanceRefresh;
@@ -218,7 +293,7 @@ export const useWorkspace = create<Store>((set, get) => {
               "Часть кошельков не обновлена. Последние подтверждённые данные сохранены.",
           });
       })().finally(() => {
-        balanceRefresh = undefined;
+        if (epoch === session) balanceRefresh = undefined;
       });
       return balanceRefresh;
     },
@@ -353,18 +428,17 @@ export const useWorkspace = create<Store>((set, get) => {
           "В рабочем пространстве уже 100 рынков. Экспортируйте данные и сбросьте пример для нового набора.",
         );
       const incoming = new Set(markets.map((m) => m.id));
-      commit(
-        migrate({
-          ...current,
-          markets: [
-            ...markets,
-            ...current.markets.filter((m) => !incoming.has(m.id)),
-          ],
-          hiddenMarkets: current.hiddenMarkets.filter(
-            (id) => id !== selectedId,
-          ),
-        }),
-      );
+      const data = migrate({
+        ...current,
+        markets: [
+          ...markets,
+          ...current.markets.filter((m) => !incoming.has(m.id)),
+        ],
+        hiddenMarkets: current.hiddenMarkets.filter((id) => id !== selectedId),
+      });
+      // Background quote enrichment is transient. Persist only an explicit catalog edit.
+      if (selectedId) commit(data);
+      else set({ data });
     },
     updateQuotes(marketId, updates, winner) {
       const current = get().data;
@@ -412,7 +486,14 @@ export const useWorkspace = create<Store>((set, get) => {
         throw Error("Сначала сохраните рабочее пространство.");
       const { placeLiveOrders } = await import("./live-wallet");
       const results = await placeLiveOrders(get().data, request);
-      await get().refresh();
+      await get()
+        .refresh()
+        .catch(() => {
+          set({
+            toast:
+              "Заявка принята Polymarket. Обновление статуса задержалось; проверьте «Заявки» перед повтором.",
+          });
+        });
       const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
       set({
         data: {
@@ -641,7 +722,11 @@ export const useWorkspace = create<Store>((set, get) => {
     settings(settings) {
       const s = {
         ...get().data,
-        settings: { ...get().data.settings, ...settings },
+        settings: {
+          ...get().data.settings,
+          ...settings,
+          tradeDrafts: get().data.settings.tradeDrafts,
+        },
       };
       commit(migrate(s), "Settings saved.");
     },

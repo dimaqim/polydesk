@@ -73,17 +73,23 @@ export function workspaceFromCloud(raw: unknown): {
   return { id: source.id, revision: source.revision, data };
 }
 export async function fetchWorkspace() {
-  const response = await fetch("/api/workspace", { cache: "no-store" });
+  const response = await fetch("/api/workspace", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(25000),
+  });
   const result = await response.json();
   if (!response.ok)
     throw Error(result.error ?? "Не удалось загрузить рабочее пространство.");
   return workspaceFromCloud(result);
 }
 export async function saveWorkspace(document: CloudDocument, revision: number) {
+  const body = JSON.stringify({ document, revision });
   const response = await fetch("/api/workspace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ document, revision }),
+    body,
+    keepalive: new TextEncoder().encode(body).length < 60000,
+    signal: AbortSignal.timeout(25000),
   });
   const result = await response.json();
   if (!response.ok)

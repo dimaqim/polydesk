@@ -1,6 +1,6 @@
 import type { Settings, State } from "./types";
 export const DEFAULT_SETTINGS: Settings = {
-  defaultAmount: 100,
+  defaultAmount: 0,
   defaultOrderType: "Market",
   slippage: 2,
   feeBps: 0,

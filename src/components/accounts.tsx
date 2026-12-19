@@ -1,4 +1,5 @@
 "use client";
+import { InfoTip } from "./ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, Copy, Check, RefreshCw } from "lucide-react";
@@ -119,11 +120,13 @@ export function AccountsPage() {
   return (
     <div className="accounts-page">
       <Panel className="account-guide">
-        <h2>Один человек — два адреса</h2>
-        <p>
-          MetaMask — владелец и подпись. Polymarket — отдельный торговый счёт с
-          балансом pUSD и позициями. Их адреса различаются — это нормально.
-        </p>
+        <h2>
+          MetaMask и Polymarket{" "}
+          <InfoTip label="Почему адреса отличаются">
+            MetaMask — владелец и подпись. Polymarket — отдельный торговый счёт
+            с балансом pUSD и позициями. Их адреса различаются — это нормально.
+          </InfoTip>
+        </h2>
         <div className="account-funding-flow">
           <span>
             <strong>Main</strong>USDC / USDC.e · выбранная сеть
@@ -137,10 +140,10 @@ export function AccountsPage() {
             <strong>Торговый счёт</strong>pUSD · Polygon
           </span>
         </div>
-        <p>
+        <InfoTip label="Сети и балансы">
           Одинаковый адрес Main в Ethereum и Polygon не означает общий баланс.
           Для перевода выберите сеть и токен, где лежат средства.
-        </p>
+        </InfoTip>
         <div className="account-guide-actions">
           <Link className="button primary" href="/funding">
             Перейти к переводам
@@ -174,10 +177,10 @@ export function AccountsPage() {
             />
             {group.main && (
               <>
-                <p>
+                <InfoTip label="Для чего нужен Main">
                   Пополняет торговые счета. Подпись Main не заменяет разрешения
                   Бобы, Стаса или Славика.
-                </p>
+                </InfoTip>
                 {source && (
                   <p>
                     Запомнено:{" "}
@@ -268,10 +271,10 @@ export function AccountsPage() {
             {!!group.archived.length && (
               <details className="account-archive">
                 <summary>Старые подключения: {group.archived.length}</summary>
-                <p>
+                <InfoTip label="Что хранится в архиве">
                   Архив PolyDesk не удаляет аккаунты и средства. Старое название
                   не меняет владельца адреса.
-                </p>
+                </InfoTip>
                 {group.archived.map((wallet) => (
                   <div key={wallet.id}>
                     <span>{wallet.name}</span>

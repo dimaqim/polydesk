@@ -1,7 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useWorkspace } from "@/domain/store";
-import { Button, Field, Input, ErrorMessage, Modal, Select } from "./ui";
+import {
+  Button,
+  Field,
+  Input,
+  ErrorMessage,
+  Modal,
+  Select,
+  InfoTip,
+} from "./ui";
 import { Wallet } from "lucide-react";
 import Link from "next/link";
 import { TradeChoices, ChoiceField } from "./trade-choices";
@@ -156,11 +164,11 @@ export function ConnectWallet({
                 autoComplete="off"
               />
             </Field>
-            <p className="muted">
+            <InfoTip label="О подключении счёта">
               Выберите в MetaMask именно Бобу, Славика или Стаса, под которым вы
               входили в нужный аккаунт Polymarket. После поиска проверьте оба
               адреса ниже.
-            </p>
+            </InfoTip>
             <Button
               disabled={busy}
               onClick={async () => {
@@ -217,9 +225,9 @@ export function ConnectWallet({
               </Field>
             )}
             {ownerHint && (
-              <p className="muted">
+              <InfoTip label="О подключении счёта">
                 Выбранный владелец MetaMask: <code>{ownerHint}</code>
-              </p>
+              </InfoTip>
             )}
             {notFound && (
               <div className="wallet-role-help" role="status">
@@ -269,12 +277,12 @@ export function ConnectWallet({
                 spellCheck={false}
               />
             </Field>
-            <p className="muted">
+            <InfoTip label="О подключении счёта">
               Укажите торговый адрес из меню профиля Polymarket. Затем выберите
               его владельца в MetaMask. Адрес пополнения через мост сюда
               вставлять не нужно. Название задаётся один раз и сохраняется в
               PolyDesk.
-            </p>
+            </InfoTip>
             <ErrorMessage>{error}</ErrorMessage>
             <Button variant="primary" onClick={connect} disabled={busy}>
               <Wallet size={17} />

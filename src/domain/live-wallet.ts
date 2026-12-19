@@ -14,6 +14,12 @@ import {
 import { signerFrom, privateKey } from "@polymarket/client/viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { queueLimit, queueSize } from "./order-queue";
+import { marketPriceBound } from "./order-price";
+import {
+  rememberOrderRead,
+  pendingOrderReads,
+  acknowledgeOrderReads,
+} from "./order-observations";
 import {
   ownerClients as clients,
   tradingClients,
@@ -345,7 +351,11 @@ export async function syncWallet(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           walletId: wallet.id,
-          orderIds,
+          orderIds: operationId
+            ? orderIds
+            : [
+                ...new Set([...orderIds, ...pendingOrderReads(wallet.id)]),
+              ].slice(0, 100),
           operationId,
           ...(client
             ? { credentials: client.credentials, signer: client.account.signer }
@@ -355,6 +365,13 @@ export async function syncWallet(
       const result = await response.json();
       if (!response.ok)
         throw Error(result.error ?? "Не удалось обновить кошелёк.");
+      if (Array.isArray(result.verifiedOrderIds))
+        acknowledgeOrderReads(
+          wallet.id,
+          result.verifiedOrderIds.filter(
+            (id: unknown): id is string => typeof id === "string",
+          ),
+        );
       succeeded = true;
     } catch (error) {
       failure = error;
@@ -407,14 +424,31 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
       "Polymarket ограничивает торговлю для текущего местоположения. Заявки не отправлены.",
     );
   const results: { walletId: string; orderId?: string; error?: string }[] = [];
-  const limitBook =
-    request.type === "Limit"
-      ? await createPublicClient({
-          environment: polymarketEnvironment,
-        }).fetchOrderBook({ assetId: outcome.tokenId })
+  const limitBook = await createPublicClient({
+    environment: polymarketEnvironment,
+  }).fetchOrderBook({ assetId: outcome.tokenId });
+  const levels = request.side === "Buy" ? limitBook.asks : limitBook.bids;
+  const prices = levels
+    .map((level) => Number(level.price))
+    .filter((price) => price > 0 && price < 1);
+  if (request.type === "Market" && !prices.length)
+    throw Error(
+      "В стакане нет встречных заявок. Выберите лимитную заявку или дождитесь ликвидности.",
+    );
+  const best =
+    request.side === "Buy" ? Math.min(...prices) : Math.max(...prices);
+  const protection =
+    request.type === "Market"
+      ? marketPriceBound(
+          request.side === "Buy"
+            ? Math.min(request.maxPrice, best * (1 + request.slippage / 100))
+            : Math.max(request.maxPrice, best * (1 - request.slippage / 100)),
+          limitBook.tickSize,
+          request.side,
+        )
       : undefined;
   if (
-    limitBook &&
+    request.type === "Limit" &&
     Number(queueLimit(String(request.limitPrice), limitBook.tickSize)) !==
       request.limitPrice
   )
@@ -472,26 +506,31 @@ export async function placeLiveOrders(state: State, request: OrderRequest) {
                 side: OrderSide.BUY,
                 amount: allocation.amount,
                 maxSpend: allocation.amount,
-                maxPrice: Math.min(
-                  request.maxPrice,
-                  outcome.price * (1 + request.slippage / 100),
-                ),
+                maxPrice: protection!,
                 orderType,
               })
             : await client.placeMarketOrder({
                 assetId: outcome.tokenId,
                 side: OrderSide.SELL,
                 shares: allocation.amount,
-                minPrice: Math.max(
-                  request.maxPrice,
-                  outcome.price * (1 - request.slippage / 100),
-                ),
+                minPrice: protection!,
                 orderType,
               });
       if (!response.ok) throw Error(response.message);
-      results.push({ walletId: wallet.id, orderId: response.orderId });
+      rememberOrderRead(wallet.id, response.orderId);
+      const receipt = {
+        walletId: wallet.id,
+        orderId: response.orderId,
+        error: undefined as string | undefined,
+      };
+      results.push(receipt);
       // Persist a result only after the server independently reads it from the venue.
-      await syncWallet(wallet, true, [response.orderId], request.id, client);
+      try {
+        await syncWallet(wallet, true, [response.orderId], request.id, client);
+      } catch {
+        receipt.error =
+          "Polymarket принял заявку. Статус ещё обновляется — не отправляйте её повторно. Проверьте раздел «Заявки».";
+      }
     } catch (error) {
       results.push({
         walletId: wallet.id,

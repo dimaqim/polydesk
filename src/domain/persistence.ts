@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fundingSourceSchema } from "./bridge";
+import { tradeDraftSchema } from "./trade-draft";
 import type { State } from "./types";
 const num = z.number().finite();
 const nonnegative = num.nonnegative();
@@ -226,8 +227,12 @@ const schema = z.object({
     .max(100000),
   selectedWallets: z.array(id),
   settings: z.object({
+    tradeDrafts: z
+      .record(z.string().max(200), tradeDraftSchema)
+      .refine((value) => Object.keys(value).length <= 101)
+      .optional(),
     fundingSource: fundingSourceSchema.optional(),
-    defaultAmount: num.positive(),
+    defaultAmount: nonnegative,
     defaultOrderType: orderType,
     slippage: nonnegative.max(100),
     feeBps: nonnegative.max(1000),

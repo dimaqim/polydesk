@@ -28,6 +28,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -36,6 +37,8 @@ import type {
 } from "react";
 import {
   Children,
+  cloneElement,
+  type ReactElement,
   isValidElement,
   useCallback,
   useEffect,
@@ -134,11 +137,25 @@ export function Field({
   children: ReactNode;
   hint?: string;
 }) {
+  const id = useId();
+  if (hint)
+    return (
+      <div className="field">
+        <div className="field-label">
+          <label htmlFor={id}>{ru(label)}</label>
+          <InfoTip label={`О поле «${ru(label)}»`}>{ru(hint)}</InfoTip>
+        </div>
+        {Children.map(children, (child) =>
+          isValidElement(child)
+            ? cloneElement(child as ReactElement<{ id?: string }>, { id })
+            : child,
+        )}
+      </div>
+    );
   return (
     <label className="field">
       <span>{ru(label)}</span>
       {ru(children)}
-      {ru(hint && <small>{ru(hint)}</small>)}
     </label>
   );
 }
@@ -155,6 +172,30 @@ export function InfoTip({
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = root.current?.getBoundingClientRect();
+      if (rect)
+        setPosition({
+          top: Math.min(window.innerHeight - 180, rect.bottom + 8),
+          left: Math.max(
+            12,
+            Math.min(window.innerWidth - 332, rect.right - 320),
+          ),
+        });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      clearTimeout(leave.current);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
@@ -168,9 +209,14 @@ export function InfoTip({
       className="info-tip"
       ref={root}
       onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") setOpen(true);
+        if (event.pointerType !== "touch") {
+          clearTimeout(leave.current);
+          setOpen(true);
+        }
       }}
-      onPointerLeave={() => setOpen(false)}
+      onPointerLeave={() => {
+        leave.current = setTimeout(() => setOpen(false), 140);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -189,15 +235,27 @@ export function InfoTip({
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) setOpen(true);
         }}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((value) => !value);
+        }}
       >
         <Info size={16} aria-hidden="true" />
       </button>
-      {open && (
-        <span className="info-tip-content" id={id} role="tooltip">
-          {children}
-        </span>
-      )}
+      {open &&
+        createPortal(
+          <span
+            className="info-tip-content info-tip-floating"
+            id={id}
+            role="tooltip"
+            style={position}
+            onPointerEnter={() => clearTimeout(leave.current)}
+            onPointerLeave={() => setOpen(false)}
+          >
+            {children}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
@@ -434,8 +492,10 @@ export function Empty({
       <div className="empty-mark">
         <Search size={24} />
       </div>
-      <h3>{ru(title)}</h3>
-      <p>{ru(description)}</p>
+      <h3>
+        {ru(title)}{" "}
+        <InfoTip label={`Подробнее: ${ru(title)}`}>{ru(description)}</InfoTip>
+      </h3>
       {ru(action)}
     </div>
   );
@@ -461,8 +521,12 @@ export function PanelHead({
   return (
     <div className="panel-head">
       <div>
-        <h2>{ru(title)}</h2>
-        {ru(subtitle && <p>{ru(subtitle)}</p>)}
+        <h2>
+          {ru(title)}{" "}
+          {subtitle && (
+            <InfoTip label={`О разделе «${ru(title)}»`}>{ru(subtitle)}</InfoTip>
+          )}
+        </h2>
       </div>
       {ru(action)}
     </div>
@@ -780,6 +844,11 @@ export function SummaryCards({
         >
           <div className="summary-card-heading">
             <span>{item.label}</span>
+            {item.detail && !/\d/.test(item.detail) && (
+              <InfoTip label={`О показателе «${item.label}»`}>
+                {item.detail}
+              </InfoTip>
+            )}
             {item.badge && (
               <span className="summary-card-badge">
                 <CounterText>{item.badge}</CounterText>
@@ -789,7 +858,7 @@ export function SummaryCards({
           <strong className={item.tone}>
             <CounterText>{item.value}</CounterText>
           </strong>
-          {item.detail && (
+          {item.detail && /\d/.test(item.detail) && (
             <small>
               <CounterText>{item.detail}</CounterText>
             </small>

@@ -139,7 +139,7 @@ export function Terminal() {
           });
       })
       .catch(() => {});
-    const interval = setInterval(checkVersion, 5000);
+    const interval = setInterval(checkVersion, 15000);
     const balances = setInterval(() => {
       if (
         document.visibilityState === "visible" &&
@@ -149,7 +149,7 @@ export function Terminal() {
           .getState()
           .refreshBalances()
           .catch(() => {});
-    }, 15000);
+    }, 60000);
     const focus = () => {
       if (document.visibilityState === "visible") {
         refresh();
@@ -177,6 +177,22 @@ export function Terminal() {
       auth.data.subscription.unsubscribe();
     };
   }, [store.workspaceId, router]);
+  useEffect(() => {
+    const flush = () => {
+      void useWorkspace.getState().flush();
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("online", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
   useEffect(() => {
     if (!store.toast) return;
     const id = setTimeout(() => useWorkspace.getState().clearToast(), 5000);
@@ -261,28 +277,33 @@ export function Terminal() {
           </Link>
         </div>
       </header>
-      <main id="main" className="page-container">
-        <div className="page-header">
-          <div>
-            <div className="title-row">
-              <h1>{ru(label)}</h1>
+      <main id="main" className={`page-container page-${current}`}>
+        {current !== "trade" && (
+          <div className="page-header">
+            <div>
+              <div className="title-row">
+                <h1>{ru(label)}</h1>
+              </div>
+            </div>
+            <div className="page-actions">
+              {current === "wallets" ? (
+                <Button
+                  variant="primary"
+                  onClick={() => setAddWalletOpen(true)}
+                >
+                  <Plus size={16} />
+                  {ru("Add demo wallet")}
+                </Button>
+              ) : null}
             </div>
           </div>
-          <div className="page-actions">
-            {current === "wallets" ? (
-              <Button variant="primary" onClick={() => setAddWalletOpen(true)}>
-                <Plus size={16} />
-                {ru("Add demo wallet")}
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        )}
         {ru(
           store.error && (
             <div className="workspace-error" role="alert">
               {ru(store.error)}
               <Button onClick={() => void useWorkspace.getState().retrySave()}>
-                Обновить данные
+                Повторить сохранение
               </Button>
               <IconButton
                 label={ru("Dismiss workspace error")}

@@ -36,6 +36,7 @@ import {
   ErrorMessage,
   Field,
   Input,
+  InfoTip,
   MarketMark,
   Menu,
   Modal,
@@ -1774,11 +1775,11 @@ export function PositionsPage() {
               </div>
             ))}
         </div>
-        <p className="muted fine">
+        <InfoTip label="Параметры исполнения">
           {ru(
             "Market exits use available bid liquidity and may fill partially. Unfilled remainders are cancelled. Limit exits reserve the remaining shares.",
           )}
-        </p>
+        </InfoTip>
         <ErrorMessage>{ru(error)}</ErrorMessage>
         <div className="dialog-actions">
           <Button onClick={() => setClosing([])}>{ru("Back")}</Button>

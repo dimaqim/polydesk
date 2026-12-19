@@ -46,6 +46,7 @@ import { POST } from "../src/app/api/wallets/sync/route";
 const address = "0x1111111111111111111111111111111111111111";
 const orderId = "verified-order";
 const venueOrder = {
+  makerAddress: address,
   id: orderId,
   assetId: "asset",
   side: "BUY",
@@ -262,4 +263,15 @@ it("reads every open-order page instead of rejecting a continuation cursor", asy
       (order: { id: string }) => order.id,
     ),
   ).toEqual(["first", "second"]);
+});
+
+it("never attributes another wallet's order to the authenticated account", async () => {
+  mocks.order.mockResolvedValue({
+    ...venueOrder,
+    makerAddress: "0x2222222222222222222222222222222222222222",
+  });
+  const response = await POST(request());
+  expect(response.status).toBe(200);
+  expect(mocks.snapshot.mock.calls[0][1].p_orders).toEqual([]);
+  expect((await response.json()).verifiedOrderIds).toEqual([]);
 });

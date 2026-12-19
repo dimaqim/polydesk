@@ -56,25 +56,27 @@ export function WalletSelector({
           {ids.length === enabled.length ? "Снять все" : "Выбрать все"}
         </button>
       </div>
-      <Select
-        aria-label="Выбрать группу кошельков"
-        value=""
-        onChange={(e) => {
-          if (e.target.value)
-            onChange(
-              s.groups
-                .find((g) => g.id === e.target.value)!
-                .wallets.filter((id) => enabled.some((w) => w.id === id)),
-            );
-        }}
-      >
-        <option value="">Выбрать группу</option>
-        {s.groups.map((g) => (
-          <option value={g.id} key={g.id}>
-            {ru(g.name)} ({g.wallets.length})
-          </option>
-        ))}
-      </Select>
+      {s.groups.length > 0 && (
+        <Select
+          aria-label="Выбрать группу кошельков"
+          value=""
+          onChange={(e) => {
+            if (e.target.value)
+              onChange(
+                s.groups
+                  .find((g) => g.id === e.target.value)!
+                  .wallets.filter((id) => enabled.some((w) => w.id === id)),
+              );
+          }}
+        >
+          <option value="">Выбрать группу</option>
+          {s.groups.map((g) => (
+            <option value={g.id} key={g.id}>
+              {ru(g.name)} ({g.wallets.length})
+            </option>
+          ))}
+        </Select>
+      )}
       {s.wallets.length > 8 && (
         <SearchBox
           value={query}
@@ -107,7 +109,9 @@ export function WalletSelector({
                   {(allocation || !w.enabled) && (
                     <small>
                       {w.enabled
-                        ? `Доступно ${money(available(s, w.id))}`
+                        ? w.balanceKnown
+                          ? `${compact ? "" : "Доступно "}${money(available(s, w.id))}`
+                          : "Баланс —"
                         : "Торговля отключена"}
                     </small>
                   )}

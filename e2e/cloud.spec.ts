@@ -5,6 +5,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { ownerWallets } from "../src/domain/wallet-identity";
 import { workspaceFromCloud, workspaceDocument } from "../src/domain/cloud";
 process.loadEnvFile(".env.local");
+if (
+  new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname !==
+  "azxsczwrsiqzoznraqfc.supabase.co"
+)
+  throw Error("Unexpected test Supabase project");
 const admin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!,
@@ -120,7 +125,9 @@ test("empty accounts render all nine pages in both themes without seeded funds o
       localStorage.setItem("theme", theme);
     }, theme);
     await page.reload();
-    for (const width of [1512, 1280, 1024, 768, 390, 320]) {
+    for (const width of process.env.DESKTOP_ONLY === "1"
+      ? [1512, 1280, 1024]
+      : [1512, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 827 });
       for (const section of [
         "",
@@ -201,7 +208,11 @@ test("empty accounts render all nine pages in both themes without seeded funds o
           await page.keyboard.press("Escape");
           await expect(page.getByRole("tooltip")).toHaveCount(0);
         }
-        if (width === 1512) await expectRenderedPlex(page, ["h1"]);
+        if (width === 1512)
+          await expectRenderedPlex(
+            page,
+            section === "trade" ? [".empty-trade-panel h2"] : ["h1"],
+          );
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width + 1);
@@ -604,12 +615,28 @@ test("funding distinguishes USDC.e from native USDC and resets withdrawal to nat
   await expect(
     page.getByText("Общая сумма пополнения USDC.e", { exact: true }),
   ).toBeVisible();
-  for (const width of [1512, 768, 390]) {
+  for (const width of process.env.DESKTOP_ONLY === "1"
+    ? [1512, 1280, 1024]
+    : [1512, 768, 390]) {
     await page.setViewportSize({ width, height: 827 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
   }
+  const fundingAmount = page.getByRole("spinbutton", {
+    name: "Общая сумма пополнения USDC.e",
+    exact: true,
+  });
+  await expect(fundingAmount).toHaveValue("0");
+  await fundingAmount.fill("2.35");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("spinbutton", { name: /^Общая сумма пополнения/ }),
+  ).toHaveValue("2.35");
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -745,11 +772,18 @@ test("trade separates real events, exposes inline choices and keeps the layout r
   expect(mapNames.every((name) => name.startsWith("Карта"))).toBe(true);
   await current.getByRole("button", { name: "Все", exact: true }).click();
   const composer = page.locator(".trade-layout > .composer");
-  for (const label of ["Исход", "Тип заявки", "Срок действия", "Распределение"])
+  for (const label of ["Исход", "Тип заявки"])
     await expect(
       composer.getByRole("radiogroup", { name: label, exact: true }),
     ).toBeVisible();
-  await expect(composer.getByRole("combobox")).toHaveCount(1); // Existing wallet group control.
+  await composer.locator("summary").click();
+  await expect(
+    composer.getByRole("combobox", { name: "Срок действия", exact: true }),
+  ).toBeVisible();
+  await expect(
+    composer.getByRole("combobox", { name: "Распределение", exact: true }),
+  ).toBeVisible();
+  await composer.locator("summary").click();
   await composer.getByRole("radio", { name: "Продажа", exact: true }).click();
   await expect(
     composer.getByRole("radio", { name: "Продажа", exact: true }),
@@ -795,7 +829,9 @@ test("trade separates real events, exposes inline choices and keeps the layout r
     await page.evaluate((theme) => localStorage.setItem("theme", theme), theme);
     await page.reload();
     await expect(page.locator(".catalog-event")).toHaveCount(2);
-    for (const width of [1512, 1280, 1024, 768, 390, 320]) {
+    for (const width of process.env.DESKTOP_ONLY === "1"
+      ? [1512, 1280, 1024]
+      : [1512, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 827 });
       await page.screenshot({
         path: `qa/trade-events-${theme}-${width}.png`,
@@ -841,7 +877,7 @@ test("live server fallback streams real books without resetting the order draft"
     process.env.LIVE_MARKET_TEST !== "1",
     "Requires the real production upstream; no quote fixtures.",
   );
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   await page.routeWebSocket(
     "wss://ws-subscriptions-clob.polymarket.com/**",
     (socket) => socket.close(),
@@ -897,6 +933,7 @@ test("live server fallback streams real books without resetting the order draft"
     name: "Лимитная цена",
     exact: true,
   });
+  await expect(amount).toHaveValue("0");
   await amount.fill("27.35");
   await price.fill("0.43");
   const chosen = await page
@@ -960,4 +997,185 @@ test("logout clears the previous workspace before a different account signs in",
   } finally {
     await admin.auth.admin.deleteUser(created.data.user!.id);
   }
+});
+
+test("desktop order entry preserves drafts through reload, new tabs and quote outages", async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.skip(
+    process.env.LIVE_MARKET_TEST !== "1",
+    "Reads real event metadata from the deployed public-data endpoint.",
+  );
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await login(page);
+  // This Mac cannot connect to Gamma directly. Use the same project's deployed read-only
+  // market endpoint with this disposable test user's session, never a user's workspace.
+  const cookies = await context.cookies();
+  const cookie = cookies
+    .filter((item) => item.name.startsWith("sb-"))
+    .map((item) => `${item.name}=${item.value}`)
+    .join("; ");
+  const timestamp = Math.floor(Date.now() / 300000) * 300;
+  const link = `https://polymarket.com/event/btc-updown-5m-${timestamp}`;
+  const upstream = await page.request.get(
+    `https://polydesk-ten.vercel.app/api/markets?details=0&url=${encodeURIComponent(link)}`,
+    { headers: { cookie }, timeout: 45000 },
+  );
+  expect(upstream.ok(), await upstream.text()).toBe(true);
+  const marketData = await upstream.json();
+  await context.route("**/api/markets?**", (route) =>
+    route.fulfill({ json: marketData }),
+  );
+  await context.route("**/api/market-stream?**", (route) =>
+    route.fulfill({ status: 503, json: { error: "Temporary test outage" } }),
+  );
+  await context.routeWebSocket(
+    "wss://ws-subscriptions-clob.polymarket.com/**",
+    (socket) => socket.close(),
+  );
+  const raw = workspaceFromCloud(
+    await (await page.request.get("/api/workspace")).json(),
+  );
+  raw.data.wallets = ["Main", "Slavik", "Стас", "Боба"].map((name, i) => ({
+    id: crypto.randomUUID(),
+    name,
+    tradingWalletAddress: `0x${String(i + 1).padStart(40, "0")}`,
+    signerAddress: "",
+    walletType: "watch",
+    connectionStatus: "Watching",
+    signingMode: "none",
+    enabled: true,
+    cash: 0,
+    realized: 0,
+    color: "#719fd0",
+  }));
+  raw.data.selectedWallets = [raw.data.wallets[0].id];
+  const saved = await page.request.post("/api/workspace", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { document: workspaceDocument(raw.data), revision: raw.revision },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/trade");
+  await page
+    .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+    .fill(link);
+  await page
+    .getByRole("button", { name: "Открыть рынок", exact: true })
+    .click();
+  const composer = page.locator(".trade-layout > .composer");
+  await expect(composer).toBeVisible();
+  const amount = composer.getByRole("spinbutton", {
+    name: "Сумма сделки",
+    exact: true,
+  });
+  await expect(amount).toHaveValue("0");
+  await amount.fill("1");
+  await composer
+    .getByRole("button", { name: "Проверить покупку", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Назад", exact: true })
+    .click();
+  await expect(
+    composer.getByRole("radiogroup", { name: "Исход", exact: true }),
+  ).toBeInViewport();
+  await composer.getByRole("radio", { name: "Лимитная", exact: true }).click();
+  await amount.fill("1");
+  await composer
+    .getByRole("spinbutton", { name: "Лимитная цена", exact: true })
+    .fill("0.43");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const persisted = await (await page.request.get("/api/workspace")).json();
+  expect(
+    persisted.preferences.settings.tradeDrafts[marketData.selectedId],
+  ).toMatchObject({ amount: "1", limit: "0.43" });
+  const reopened = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    storageState: { cookies: await context.cookies(), origins: [] },
+  });
+  try {
+    const clean = await reopened.newPage();
+    await clean.goto("/trade");
+    await expect(
+      clean.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+    ).toHaveValue("1");
+    await expect(
+      clean.getByRole("spinbutton", { name: "Лимитная цена", exact: true }),
+    ).toHaveValue("0.43");
+  } finally {
+    await reopened.close();
+  }
+  for (const width of [1512, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 827 });
+    await expect(page.locator(".composer-submit")).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+  await page.setViewportSize({ width: 1512, height: 827 });
+  await page.reload();
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("1");
+  await expect(
+    page.getByRole("spinbutton", { name: "Лимитная цена", exact: true }),
+  ).toHaveValue("0.43");
+  const other = await context.newPage();
+  await other.goto("/trade");
+  await expect(
+    other.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("1");
+  await other.close();
+  await page
+    .getByRole("spinbutton", { name: "Сумма сделки", exact: true })
+    .fill("1.23");
+  await page.reload();
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("1.23");
+  await expect(
+    page.getByRole("textbox", {
+      name: "Ссылка на рынок Polymarket",
+      exact: true,
+    }),
+  ).toHaveValue(link);
+  await page.locator(".execution-settings summary").click();
+  await page
+    .getByRole("combobox", { name: "Распределение", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Общий бюджет", exact: true }).click();
+  await page.keyboard.press("Tab");
+  await page
+    .getByRole("button", { name: "Срок и распределение", exact: true })
+    .focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.locator(".execution-settings summary").click();
+  await page.screenshot({
+    path: "qa/Торговля десктоп.png",
+    animations: "disabled",
+  });
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    audit.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([]);
+  expect(errors).toEqual([]);
 });

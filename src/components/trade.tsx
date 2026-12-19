@@ -1,7 +1,8 @@
 "use client";
-import { TradeChoices, ChoiceField } from "./trade-choices";
+import { TradeChoices } from "./trade-choices";
 import { TradeCatalog } from "./trade-catalog";
 import { TradeAccess } from "./trade-access";
+import { useTradeDraft } from "./use-trade-draft";
 import { marketArtwork } from "@/domain/market-artwork";
 import {
   eventKey,
@@ -26,17 +27,10 @@ import type {
   Order,
   OrderRequest,
   OrderType,
-  Side,
   TIF,
 } from "@/domain/types";
 import { orderTypeName, ru } from "@/lib/locale";
-import {
-  ArrowDownUp,
-  ArrowUpRight,
-  ExternalLink,
-  Link2,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowUpRight, ExternalLink, Link2, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -49,6 +43,7 @@ import {
   ErrorMessage,
   Field,
   Input,
+  InfoTip,
   MarketMark,
   Modal,
   money,
@@ -115,34 +110,27 @@ export function TradeComposer({
   const s = useWorkspace((x) => x.data);
   const act = useWorkspace();
   const market = s.markets.find((m) => m.id === marketId)!;
-  const [ownOutcome, setOwnOutcome] = useState(market.outcomes[0].id);
+  const [draft, updateDraft] = useTradeDraft(marketId);
+  const ownOutcome = draft.outcomeId ?? market.outcomes[0].id;
+  const setOwnOutcome = (outcomeId: string) => updateDraft({ outcomeId });
   const selectedOutcome =
     outcomeId ??
     (market.outcomes.some((o) => o.id === ownOutcome)
       ? ownOutcome
       : market.outcomes[0].id);
   const outcome = market.outcomes.find((o) => o.id === selectedOutcome)!;
-  const [side, setSide] = useState<Side>("Buy");
-  const [type, setType] = useState<OrderType>(s.settings.defaultOrderType);
-  const [amount, setAmount] = useState(String(s.settings.defaultAmount));
-  const [allocation, setAllocation] = useState("Per wallet");
-  const [custom, setCustom] = useState<Record<string, string>>({});
-  const [limit, setLimit] = useState(
-    String(round(Math.min(0.99, Math.max(0.01, outcome.price - 0.02)))),
-  );
-  const pricedOutcome = useRef(outcome.id);
-  useEffect(() => {
-    if (pricedOutcome.current === outcome.id) return;
-    pricedOutcome.current = outcome.id;
-    setLimit(String(round(Math.max(0.01, outcome.price - 0.02))));
-  }, [outcome.id, outcome.price]);
-  const [tif, setTif] = useState<TIF>(type === "Market" ? "FAK" : "GTC");
-  const [maxPrice, setMaxPrice] = useState(".99");
-  const [slippage, setSlippage] = useState(String(s.settings.slippage));
-  const [expires, setExpires] = useState("");
-  const [submissionMode, setSubmissionMode] = useState<
-    "parallel" | "sequential"
-  >("parallel");
+  const side = draft.side ?? "Buy";
+  const type = draft.type ?? s.settings.defaultOrderType;
+  const amount = draft.amount ?? "0";
+  const allocation = draft.allocation ?? "Per wallet";
+  const custom = draft.custom ?? {};
+  const limit = draft.limit ?? "0";
+  const tif = draft.tif ?? (type === "Market" ? "FAK" : "GTC");
+  const maxPrice = draft.maxPrice ?? (side === "Buy" ? ".99" : ".01");
+  const slippage = draft.slippage ?? String(s.settings.slippage);
+  const expires = draft.expires ?? "";
+  const submissionMode = draft.submissionMode ?? "parallel";
+  const setLimit = (limit: string) => updateDraft({ limit });
   const sequential =
     submissionMode === "sequential" &&
     side === "Buy" &&
@@ -214,8 +202,7 @@ export function TradeComposer({
     (a) => side === "Buy" && a.amount > available(s, a.walletId),
   );
   function changeType(v: OrderType) {
-    setType(v);
-    setTif(v === "Market" ? "FAK" : "GTC");
+    updateDraft({ type: v, tif: v === "Market" ? "FAK" : "GTC" });
   }
   function review() {
     setError("");
@@ -227,7 +214,10 @@ export function TradeComposer({
         side,
         type,
         tif,
-        limitPrice: Number(limit),
+        limitPrice:
+          type === "Limit"
+            ? Number(limit)
+            : Math.min(0.99, Math.max(0.01, best)),
         maxPrice: Number(maxPrice),
         slippage: Number(slippage),
         expires:
@@ -245,8 +235,10 @@ export function TradeComposer({
       setError((e as Error).message);
     }
   }
+  const submitting = useRef(false);
   async function confirm() {
-    if (!preview || busy) return;
+    if (!preview || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -261,75 +253,48 @@ export function TradeComposer({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
   return (
     <>
       <Panel className={`composer ${compact ? "quick-composer" : ""}`}>
-        <PanelHead
-          title={ru(compact ? "Quick trade" : "Place an order")}
-          action={<Badge>{ru("Demo")}</Badge>}
-        />
+        <PanelHead title={ru(compact ? "Quick trade" : "Place an order")} />
         <div className="composer-body">
           {compact && (
-            <div className="quick-market">
-              <MarketMark
-                symbol={market.symbol}
-                image={marketArtwork(market.icon)}
-                color={market.color}
-              />
-              <div>
-                <Select
-                  aria-label={ru("Quick trade market")}
-                  value={marketId}
-                  onChange={(e) => onMarket?.(e.target.value)}
-                >
-                  {s.markets.map((m) => (
-                    <option value={m.id} key={m.id}>
-                      {ru(m.shortName)}
-                    </option>
-                  ))}
-                </Select>
-                <span>{ru(market.category)}</span>
-              </div>
-            </div>
+            <Select
+              aria-label="Рынок"
+              value={marketId}
+              onChange={(e) => onMarket?.(e.target.value)}
+            >
+              {s.markets.map((m) => (
+                <option value={m.id} key={m.id}>
+                  {ru(m.shortName)}
+                </option>
+              ))}
+            </Select>
           )}
-          <TradeChoices
-            label="Направление сделки"
-            value={side}
-            tone={side === "Buy" ? "buy" : "sell"}
-            options={[
-              { value: "Buy", label: "Покупка" },
-              { value: "Sell", label: "Продажа" },
-            ]}
-            onChange={(value) => {
-              setSide(value);
-              if (value === "Sell" && allocation === "% available")
-                setAllocation("Per wallet");
-              setMaxPrice(value === "Buy" ? ".99" : ".01");
-            }}
-          />
-          <ChoiceField label="Исход">
+          <div className="composer-mode-row">
             <TradeChoices
-              label="Исход"
-              value={selectedOutcome}
-              options={market.outcomes.map((option) => ({
-                value: option.id,
-                label: (
-                  <>
-                    <span>{ru(option.name)}</span>
-                    <strong>{cents(option.price)}</strong>
-                  </>
-                ),
-              }))}
-              onChange={(id) => {
-                setOwnOutcome(id);
-                onOutcome?.(id);
-              }}
+              label="Направление сделки"
+              value={side}
+              tone={side === "Buy" ? "buy" : "sell"}
+              options={[
+                { value: "Buy", label: "Покупка" },
+                { value: "Sell", label: "Продажа" },
+              ]}
+              onChange={(side) =>
+                updateDraft({
+                  side,
+                  maxPrice: side === "Buy" ? ".99" : ".01",
+                  allocation:
+                    side === "Sell" && allocation === "% available"
+                      ? "Per wallet"
+                      : allocation,
+                })
+              }
             />
-          </ChoiceField>
-          <ChoiceField label="Тип заявки">
             <TradeChoices
               label="Тип заявки"
               value={type}
@@ -339,146 +304,53 @@ export function TradeComposer({
                 { value: "Limit", label: "Лимитная" },
               ]}
             />
-          </ChoiceField>
-          <ChoiceField label="Срок действия">
-            <TradeChoices
-              label="Срок действия"
-              value={tif}
-              onChange={setTif}
-              options={(type === "Market"
-                ? (["FAK", "FOK"] as TIF[])
-                : (["GTC", "GTD"] as TIF[])
-              ).map((value) => ({
-                value,
-                label: (
-                  <>
-                    <strong>{value}</strong>
-                    <span>
-                      {value === "FAK"
-                        ? "Частичное исполнение"
-                        : value === "FOK"
-                          ? "Только целиком"
-                          : value === "GTC"
-                            ? "До отмены"
-                            : "До даты"}
-                    </span>
-                  </>
-                ),
-              }))}
-            />
-          </ChoiceField>
-          {type === "Limit" && (
-            <Field label={ru("Limit price · USD")}>
-              <Input
-                aria-label={ru("Limit price")}
-                type="number"
-                min="0.01"
-                max="0.99"
-                step="0.01"
-                value={limit}
-                onChange={(event) => setLimit(event.target.value)}
-              />
-            </Field>
-          )}
-          {side === "Buy" && type === "Limit" && tif === "GTC" && (
-            <>
-              <ChoiceField label="Отправка по кошелькам">
-                <TradeChoices
-                  label="Порядок отправки заявок"
-                  value={submissionMode}
-                  onChange={setSubmissionMode}
-                  options={[
-                    { value: "parallel", label: "Сразу всем" },
-                    { value: "sequential", label: "По очереди" },
-                  ]}
-                />
-              </ChoiceField>
-              {sequential && (
+          </div>
+          <TradeChoices
+            label="Исход"
+            value={selectedOutcome}
+            options={market.outcomes.map((option) => ({
+              value: option.id,
+              label: (
                 <>
-                  <Field label="Рассчитать цену из коэффициента">
-                    <Input
-                      aria-label="Коэффициент лимитной заявки"
-                      type="number"
-                      min="1.01"
-                      step="0.01"
-                      placeholder="Например, 1.8"
-                      onChange={(event) => {
-                        const odds = Number(event.target.value);
-                        if (Number.isFinite(odds) && odds > 1)
-                          setLimit((1 / odds).toFixed(8));
-                      }}
-                    />
-                  </Field>
-                  <p className="muted">
-                    Следующий кошелёк отправляет заявку после полного исполнения
-                    предыдущего. Порядок — как в списке выбранных счетов ниже.
-                    Допустимую цену подтвердите в расчёте.
-                  </p>
+                  <span>{ru(option.name)}</span>
+                  <strong>{cents(option.price)}</strong>
                 </>
-              )}
-            </>
-          )}
-          {tif === "GTD" && (
-            <Field label={ru("Expiration · local time")}>
-              <Input
-                aria-label={ru("Order expiration")}
-                type="datetime-local"
-                value={expires}
-                onChange={(event) => setExpires(event.target.value)}
-              />
-            </Field>
-          )}
-          <ChoiceField label={ru("Allocation")}>
-            <TradeChoices
-              label="Распределение"
-              value={allocation}
-              onChange={(value) => {
-                if (value === "Custom" && allocation !== "Custom")
-                  setCustom(
-                    Object.fromEntries(
-                      allocations.map((item) => [
-                        item.walletId,
-                        String(item.amount),
-                      ]),
-                    ),
-                  );
-                setAllocation(value);
-              }}
-              options={(side === "Sell"
-                ? ["Per wallet", "Total budget", "Custom"]
-                : ["Per wallet", "Total budget", "% available", "Custom"]
-              ).map((value) => ({
-                value,
-                label:
-                  side === "Sell" && value === "Total budget"
-                    ? "Всего долей"
-                    : ru(value),
-              }))}
-            />
-            <p className="trade-help">
-              {allocation === "Per wallet"
-                ? side === "Buy"
-                  ? "Одинаковая сумма pUSD на каждый выбранный счёт."
-                  : "Одинаковое количество долей с каждого выбранного счёта."
-                : allocation === "Total budget"
-                  ? side === "Buy"
-                    ? "Общая сумма pUSD делится поровну между выбранными счетами."
-                    : "Общее количество долей делится поровну между выбранными счетами."
-                  : allocation === "% available"
-                    ? "Указанный процент свободного pUSD отдельно на каждом счёте."
-                    : "Укажите сумму или количество долей рядом с каждым счётом."}
-            </p>
-          </ChoiceField>
-          <Field
-            label={ru(
-              allocation === "% available"
-                ? "Available balance · %"
-                : side === "Buy"
-                  ? "Amount · USDC"
-                  : "Quantity · shares",
+              ),
+            }))}
+            onChange={(id) => {
+              setOwnOutcome(id);
+              onOutcome?.(id);
+            }}
+          />
+          <div className="two-fields composer-price-amount">
+            {type === "Limit" ? (
+              <Field label="Лимитная цена · USD">
+                <Input
+                  aria-label={ru("Limit price")}
+                  type="number"
+                  inputMode="decimal"
+                  min="0.0001"
+                  max="0.9999"
+                  step="any"
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                />
+              </Field>
+            ) : (
+              <div className="field market-reference-price">
+                <span>Цена в стакане</span>
+                <strong>{best > 0 ? cents(best) : "—"}</strong>
+              </div>
             )}
-          >
-            <div className="amount-input">
+            <Field
+              label={
+                allocation === "% available"
+                  ? "От доступного · %"
+                  : side === "Buy"
+                    ? "Сумма · pUSD"
+                    : "Количество долей"
+              }
+            >
               <Input
                 aria-label={ru("Trade amount")}
                 type="number"
@@ -487,94 +359,196 @@ export function TradeComposer({
                 max={allocation === "% available" ? 100 : undefined}
                 step="any"
                 value={amount}
-                onChange={(e) => {
-                  setAmount(e.target.value);
-                  if (allocation === "Custom") setAllocation("Per wallet");
-                }}
+                disabled={allocation === "Custom"}
+                onChange={(e) => updateDraft({ amount: e.target.value })}
               />
-              <span>
-                {ru(
-                  allocation === "% available"
-                    ? "%"
-                    : side === "Buy"
-                      ? "pUSD"
-                      : "shares",
-                )}
-              </span>
-            </div>
-          </Field>
+            </Field>
+          </div>
           <WalletSelector
             ids={ids}
             onChange={act.select}
+            compact
             allocation={{
               unit: side === "Buy" ? "pUSD" : "доли",
               values: Object.fromEntries(
                 s.wallets.map((w) => [
                   w.id,
                   allocation === "Custom"
-                    ? (custom[w.id] ?? "")
+                    ? (custom[w.id] ?? "0")
                     : (allocations
                         .find((a) => a.walletId === w.id)
-                        ?.amount.toString() ?? ""),
+                        ?.amount.toString() ?? "0"),
                 ]),
               ),
-              onChange: (id, value) => {
-                setCustom({
-                  ...custom,
-                  ...Object.fromEntries(
-                    allocations.map((a) => [a.walletId, String(a.amount)]),
-                  ),
-                  [id]: value,
-                });
-                setAllocation("Custom");
-              },
+              onChange: (id, value) =>
+                updateDraft({
+                  custom: {
+                    ...custom,
+                    ...Object.fromEntries(
+                      allocations.map((a) => [a.walletId, String(a.amount)]),
+                    ),
+                    [id]: value,
+                  },
+                  allocation: "Custom",
+                }),
             }}
           />
           <TradeAccess wallets={selected} />
-          {!compact && (
-            <details className="advanced execution-settings">
-              <summary>{ru("Execution settings")}</summary>
-              <p className="trade-help">
-                Эти ограничения действуют на рыночные заявки. Для лимитной
-                заявки границу цены задаёт поле «Лимитная цена».
-              </p>
+          <details
+            className="advanced execution-settings"
+            onToggle={(event) => {
+              if (!event.currentTarget.open)
+                event.currentTarget
+                  .closest(".composer-body")
+                  ?.scrollTo({ top: 0, behavior: "instant" });
+            }}
+          >
+            <summary>Параметры заявки</summary>
+            <div className="two-fields">
+              <Field label="Срок действия">
+                <Select
+                  aria-label="Срок действия"
+                  value={tif}
+                  onChange={(e) => updateDraft({ tif: e.target.value as TIF })}
+                >
+                  {(type === "Market" ? ["FAK", "FOK"] : ["GTC", "GTD"]).map(
+                    (v) => (
+                      <option key={v} value={v}>
+                        {v === "FAK"
+                          ? "FAK · частично"
+                          : v === "FOK"
+                            ? "FOK · целиком"
+                            : v === "GTC"
+                              ? "GTC · до отмены"
+                              : "GTD · до даты"}
+                      </option>
+                    ),
+                  )}
+                </Select>
+              </Field>
+              <Field label="Распределение">
+                <Select
+                  aria-label="Распределение"
+                  value={allocation}
+                  onChange={(e) =>
+                    updateDraft({
+                      allocation: e.target.value as typeof allocation,
+                      ...(e.target.value === "Custom"
+                        ? {
+                            custom: Object.fromEntries(
+                              allocations.map((a) => [
+                                a.walletId,
+                                String(a.amount),
+                              ]),
+                            ),
+                          }
+                        : {}),
+                    })
+                  }
+                >
+                  {(side === "Buy"
+                    ? ["Per wallet", "Total budget", "% available", "Custom"]
+                    : ["Per wallet", "Total budget", "Custom"]
+                  ).map((v) => (
+                    <option key={v} value={v}>
+                      {side === "Sell" && v === "Total budget"
+                        ? "Всего долей"
+                        : ru(v)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <div className="settings-help-row">
+              <InfoTip label="Срок и распределение">
+                GTC — до исполнения или отмены. GTD — до выбранной даты. FAK
+                исполняет доступную часть, FOK — только весь объём. «На кошелёк»
+                повторяет сумму для каждого; общий бюджет делится поровну;
+                процент считается от свободного баланса; вручную — суммы в
+                строках счетов.
+              </InfoTip>
+            </div>
+            {tif === "GTD" && (
+              <Field label="Срок · местное время">
+                <Input
+                  aria-label={ru("Order expiration")}
+                  type="datetime-local"
+                  value={expires}
+                  onChange={(e) => updateDraft({ expires: e.target.value })}
+                />
+              </Field>
+            )}
+            {side === "Buy" && type === "Limit" && tif === "GTC" && (
+              <Field label="Отправка по кошелькам">
+                <Select
+                  aria-label="Порядок отправки заявок"
+                  value={submissionMode}
+                  onChange={(e) =>
+                    updateDraft({
+                      submissionMode: e.target.value as typeof submissionMode,
+                    })
+                  }
+                >
+                  <option value="parallel">Сразу всем</option>
+                  <option value="sequential">По очереди</option>
+                </Select>
+              </Field>
+            )}
+            {sequential && (
+              <Field label="Коэффициент">
+                <Input
+                  aria-label="Коэффициент лимитной заявки"
+                  type="number"
+                  min="1.01"
+                  step="0.01"
+                  placeholder="0"
+                  onChange={(e) => {
+                    const odds = Number(e.target.value);
+                    if (Number.isFinite(odds) && odds > 1)
+                      setLimit((1 / odds).toFixed(8));
+                  }}
+                />
+              </Field>
+            )}
+            {type === "Market" && (
               <div className="two-fields">
                 <Field
-                  label={ru(
+                  label={
                     side === "Buy"
-                      ? "Maximum price · USD"
-                      : "Minimum price · USD",
-                  )}
+                      ? "Максимальная цена · USD"
+                      : "Минимальная цена · USD"
+                  }
                 >
                   <Input
                     aria-label={ru("Worst allowed price")}
                     type="number"
-                    min=".01"
-                    max=".99"
-                    step=".01"
+                    min=".0001"
+                    max=".9999"
+                    step="any"
                     value={maxPrice}
-                    disabled={type === "Limit"}
-                    onChange={(e) => setMaxPrice(e.target.value)}
+                    onChange={(e) => updateDraft({ maxPrice: e.target.value })}
                   />
                 </Field>
-                <Field label={ru("Max slippage · %")}>
+                <Field label="Проскальзывание · %">
                   <Input
                     aria-label={ru("Max slippage")}
                     type="number"
                     min="0"
                     max="100"
                     value={slippage}
-                    disabled={type === "Limit"}
-                    onChange={(e) => setSlippage(e.target.value)}
+                    onChange={(e) => updateDraft({ slippage: e.target.value })}
                   />
                 </Field>
               </div>
-            </details>
-          )}
+            )}
+          </details>
           <section className="trade-calculation" aria-label="Расчёт заявки">
             <div className="trade-calculation-heading">
               <strong>Расчёт заявки</strong>
-              <span>Предварительно</span>
+              <InfoTip label="О расчёте заявки">
+                Это оценка по текущему стакану. Доли, выручка и комиссия зависят
+                от ликвидности и фактического исполнения Polymarket.
+              </InfoTip>
             </div>
             <dl className="trade-estimate">
               <div className="trade-metric">
@@ -590,11 +564,6 @@ export function TradeComposer({
                       : "—"}
                   </CounterText>
                 </dd>
-                <small>
-                  {selected.length
-                    ? "На выбранных счетах"
-                    : "Выберите торговые счета"}
-                </small>
               </div>
               <div className="trade-metric emphasized">
                 <dt>{side === "Buy" ? "Общий бюджет" : "Всего долей"}</dt>
@@ -607,11 +576,6 @@ export function TradeComposer({
                       : "—"}
                   </CounterText>
                 </dd>
-                <small>
-                  {side === "Buy"
-                    ? "Максимум на покупку"
-                    : "Выставляете на продажу"}
-                </small>
               </div>
               <div className="trade-metric">
                 <dt>
@@ -624,20 +588,12 @@ export function TradeComposer({
                       : "—"}
                   </CounterText>
                 </dd>
-                <small>
-                  {side === "Buy" ? "По расчётной цене" : "До комиссии"}
-                </small>
               </div>
               <div className="trade-metric">
                 <dt>Комиссия Polymarket</dt>
-                <dd className="trade-metric-pending">Уточняется</dd>
-                <small>Зависит от рынка и исполнения</small>
+                <dd className="trade-metric-pending">По исполнению</dd>
               </div>
             </dl>
-            <p className="trade-help">
-              Доли и выручка — оценка. Итог зависит от ликвидности, цены
-              исполнения и комиссии Polymarket.
-            </p>
           </section>
           {insufficient.length > 0 && (
             <div className="inline-warning">
@@ -647,6 +603,8 @@ export function TradeComposer({
             </div>
           )}
           <ErrorMessage>{ru(error)}</ErrorMessage>
+        </div>
+        <div className="composer-submit">
           {sequential ? (
             <QueueLaunch
               marketId={marketId}
@@ -777,11 +735,11 @@ export function TradeComposer({
                   </div>
                 ))}
               </div>
-              <p className="muted fine">
+              <InfoTip label="Параметры исполнения">
                 {ru(
                   "Wallets execute independently in selection order against shared demo liquidity. Fee, price and risk constraints are applied separately.",
                 )}
-              </p>
+              </InfoTip>
               <ErrorMessage>{ru(error)}</ErrorMessage>
               <div className="dialog-actions">
                 <Button onClick={() => setPreview(null)} disabled={busy}>
@@ -817,6 +775,10 @@ export function TradeComposer({
                   {ru(" ")}
                   <CounterText>{results.length}</CounterText>
                   {ru(" fully filled")}
+                  {receipts.some(
+                    (r) =>
+                      r.orderId && !results.some((o) => o.id === r.orderId),
+                  ) && <span> · статус обновляется</span>}
                 </h3>
                 <p>
                   <CounterText>
@@ -850,7 +812,7 @@ export function TradeComposer({
                     </strong>
                     <p>
                       {receipt.orderId
-                        ? `Принято Polymarket. Статус исполнения обновится после подтверждения: ${receipt.orderId}`
+                        ? `${receipt.error ?? "Принято Polymarket. Ожидаем подтверждение исполнения."} ${receipt.orderId}`
                         : receipt.error}
                     </p>
                   </div>
@@ -909,18 +871,26 @@ export function TradeWorkspace() {
   );
 }
 function EmptyTradeWorkspace() {
-  const [url, setUrl] = useState("");
+  const [view, updateView] = useTradeDraft("view");
+  const url = view.url ?? "";
+  const setUrl = (url: string) => updateView({ url });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function open(event: React.FormEvent) {
     event.preventDefault();
+    const workspace = useWorkspace.getState().workspaceId;
     setBusy(true);
     setError("");
     try {
       parseMarketUrl(url);
       const result = await requestPublicMarket(url, AbortSignal.timeout(25000));
+      if (useWorkspace.getState().workspaceId !== workspace) return;
       useWorkspace.getState().addMarkets(result.markets, result.selectedId);
-      sessionStorage.setItem("pd-market", result.selectedId);
+      updateView({
+        marketId: result.selectedId,
+        outcomeId: result.selected.outcomes[0].id,
+      });
+      await useWorkspace.getState().flush();
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Не удалось открыть рынок.",
@@ -934,7 +904,6 @@ function EmptyTradeWorkspace() {
       <div className="panel-head">
         <div>
           <h2>Откройте рынок Polymarket</h2>
-          <p>Вставьте ссылку на событие, спорт или киберспорт.</p>
         </div>
       </div>
       <form className="market-url" onSubmit={open}>
@@ -963,11 +932,9 @@ function LoadedTradeWorkspace() {
   const mobile = useMobile();
   const [composerOpen, setComposerOpen] = useState(false);
   const s = useWorkspace((x) => x.data);
-  const [marketId, setMarketId] = useState(() =>
-    typeof window !== "undefined"
-      ? (sessionStorage.getItem("pd-market") ?? "btc")
-      : "btc",
-  );
+  const [view, updateView] = useTradeDraft("view");
+  const marketId = view.marketId ?? "";
+  const setMarketId = (marketId: string) => updateView({ marketId });
   const visibleMarkets = s.markets.filter(
     (m) => !s.hiddenMarkets.includes(m.id) && isRequestedMarket(m),
   );
@@ -1001,10 +968,15 @@ function LoadedTradeWorkspace() {
   useEffect(() => {
     localStorage.setItem("pd-catalog-width", String(catalogWidth));
   }, [catalogWidth]);
-  const [outcomeId, setOutcomeId] = useState(market.outcomes[0].id);
+  const outcomeId =
+    view.outcomeId ??
+    s.settings.tradeDrafts?.[market.id]?.outcomeId ??
+    market.outcomes[0].id;
+  const setOutcomeId = (outcomeId: string) => updateView({ outcomeId });
   const outcome =
     market.outcomes.find((o) => o.id === outcomeId) ?? market.outcomes[0];
-  const [url, setUrl] = useState("");
+  const url = view.url ?? "";
+  const setUrl = (url: string) => updateView({ url });
   const [loadingMarket, setLoadingMarket] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
@@ -1012,14 +984,18 @@ function LoadedTradeWorkspace() {
   const hasTokens = market.outcomes.every((o) => !!o.tokenId);
   const [tab, setTab] = useState("Order book");
   const changeMarket = (m: Market) => {
-    setMarketId(m.id);
-    setOutcomeId(m.outcomes[0].id);
-    sessionStorage.setItem("pd-market", m.id);
+    updateView({
+      marketId: m.id,
+      outcomeId:
+        useWorkspace.getState().data.settings.tradeDrafts?.[m.id]?.outcomeId ??
+        m.outcomes[0].id,
+    });
     setError("");
     setQuoteError("");
   };
   async function openMarket(input = url) {
     if (loadingMarket) return;
+    const workspace = useWorkspace.getState().workspaceId;
     setError("");
     setLoadingMarket(true);
     try {
@@ -1039,8 +1015,10 @@ function LoadedTradeWorkspace() {
         input,
         AbortSignal.timeout(25000),
       );
+      if (useWorkspace.getState().workspaceId !== workspace) return;
       useWorkspace.getState().addMarkets(result.markets, result.selectedId);
       changeMarket(result.selected);
+      await useWorkspace.getState().flush();
       if (result.truncated)
         setError(
           "Загружены первые 50 рынков события. Для другого исхода вставьте прямую ссылку на его рынок.",
@@ -1140,7 +1118,7 @@ function LoadedTradeWorkspace() {
         <Link2 size={17} />
         <Input
           aria-label={ru("Polymarket market URL")}
-          placeholder="Вставьте ссылку Polymarket — событие, спорт или киберспорт"
+          placeholder="Ссылка на событие Polymarket"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => {
@@ -1483,10 +1461,10 @@ function LoadedTradeWorkspace() {
                         ))}
                       </div>
                       <div className="book-footer">
-                        <ArrowDownUp size={13} />
-                        {ru(
-                          " Shared liquidity across all wallets. Large orders can fill at multiple prices.",
-                        )}
+                        <InfoTip label="Ликвидность стакана">
+                          Все счета используют общий стакан. Крупная заявка
+                          может исполниться по нескольким ценам.
+                        </InfoTip>
                       </div>
                     </div>
                   )

@@ -244,6 +244,10 @@ export async function POST(request: Request) {
           return pending;
         }
         for (const order of open.items) {
+          if (
+            order.makerAddress?.toLowerCase() !== wallet.address.toLowerCase()
+          )
+            throw Error("Order belongs to another trading wallet.");
           const market = markets.find((m) =>
               m.outcomes.some((o) => o.tokenId === order.assetId),
             ),
@@ -424,7 +428,14 @@ export async function POST(request: Request) {
         .update({ sync_error: orderWarning })
         .eq("workspace_id", wallet.workspace_id)
         .eq("id", wallet.id);
-    return Response.json({ ok: true, warning: orderWarning }, { headers });
+    return Response.json(
+      {
+        ok: true,
+        warning: orderWarning,
+        verifiedOrderIds: orders.map((order) => order.id),
+      },
+      { headers },
+    );
   } catch {
     // No upstream exception/body logging: an SDK error may contain ephemeral API credentials.
     if (walletId) {

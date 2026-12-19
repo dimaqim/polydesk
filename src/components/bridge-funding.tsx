@@ -1,6 +1,7 @@
 "use client";
 import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
-import { useEffect, useState } from "react";
+import { useTradeDraft } from "./use-trade-draft";
+import { useEffect, useState, type SetStateAction } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -61,11 +62,25 @@ export function FundingPage() {
   >([]);
   const [source, setSource] = useState<Source | null>(null);
   const [sourceAccounts, setSourceAccounts] = useState<string[]>([]);
-  const [direction, setDirection] = useState("Пополнение");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [budget, setBudget] = useState("");
+  const [draft, updateDraft] = useTradeDraft("funding");
+  const direction = draft.fundingDirection ?? "Пополнение";
+  const selected = (draft.walletIds ?? []).filter((id) =>
+    wallets.some((wallet) => wallet.id === id),
+  );
+  const budget = draft.amount ?? "0";
+  const amounts = draft.custom ?? {};
+  const setDirection = (value: string) =>
+    updateDraft({ fundingDirection: value as "Пополнение" | "Вывод" });
+  const setSelected = (value: SetStateAction<string[]>) =>
+    updateDraft({
+      walletIds: typeof value === "function" ? value(selected) : value,
+    });
+  const setBudget = (amount: string) => updateDraft({ amount });
+  const setAmounts = (value: SetStateAction<Record<string, string>>) =>
+    updateDraft({
+      custom: typeof value === "function" ? value(amounts) : value,
+    });
   const [recovery, setRecovery] = useState<Record<string, string>>({});
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<BridgePlan[]>([]);
   const [history, setHistory] = useState<BridgePlan[]>([]);
   const [busy, setBusy] = useState("");
@@ -403,11 +418,14 @@ export function FundingPage() {
                   : "Выбрать Main в MetaMask"}
             </Button>
             {mainAddress && (
-              <p className="funding-main-note">
-                Main сохранён: <code>{shortAddress(mainAddress)}</code>. Баланс
-                относится только к {network.symbol} в сети {network.chain.name}.
-                Подпись нужна при отправке.
-              </p>
+              <div className="funding-main-note">
+                <code>{shortAddress(mainAddress)}</code> · {network.symbol} ·{" "}
+                {network.chain.name}{" "}
+                <InfoTip label="О балансе Main">
+                  Баланс относится только к выбранному токену и сети. Отправку
+                  отдельно подтверждает владелец.
+                </InfoTip>
+              </div>
             )}
             {source && sourceAccounts.length > 1 && (
               <Field label="Адрес Main в MetaMask">
@@ -504,7 +522,7 @@ export function FundingPage() {
                   disabled={!!busy}
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
-                  placeholder="150"
+                  placeholder="0"
                 />
               </Field>
               <Button
@@ -563,7 +581,7 @@ export function FundingPage() {
                         step="0.01"
                         inputMode="decimal"
                         aria-label={`Сумма для ${w.name}`}
-                        value={amounts[w.id] ?? ""}
+                        value={amounts[w.id] ?? "0"}
                         onChange={(e) => {
                           setAmounts((a) => ({
                             ...a,
@@ -571,7 +589,7 @@ export function FundingPage() {
                           }));
                           setPlans([]);
                         }}
-                        placeholder="50"
+                        placeholder="0"
                       />
                     </Field>
                   </div>
