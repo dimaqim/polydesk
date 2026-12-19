@@ -473,7 +473,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                         </td>
                         <td data-label={ru("Status")}>
                           {w.archived ? (
-                            <Badge>Удалён</Badge>
+                            <Status status="Удалён" />
                           ) : (
                             <Status
                               status={

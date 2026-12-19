@@ -4,17 +4,11 @@ import "@radix-ui/colors/slate.css";
 import "@radix-ui/colors/slate-dark.css";
 import "@radix-ui/colors/violet.css";
 import "@radix-ui/colors/violet-dark.css";
-import "./globals.css";
-import "./redesign.css";
-import "./trade.css";
-import "./wallets.css";
-import "./workspace.css";
-import "./accounts.css";
-import "./workbench.css";
+import "./app.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
-const urbanist = localFont({
-  src: "./fonts/urbanist-latin-variable.woff2",
+const onestLatin = localFont({
+  src: "./fonts/onest-latin-variable.woff2",
   weight: "100 900",
   style: "normal",
   variable: "--font-ui",
@@ -22,9 +16,9 @@ const urbanist = localFont({
   // Keep the Cyrillic face ahead of system fallbacks.
   adjustFontFallback: false,
 });
-const manropeCyrillic = localFont({
-  src: "./fonts/manrope-cyrillic-variable.woff2",
-  weight: "200 800",
+const onestCyrillic = localFont({
+  src: "./fonts/onest-cyrillic-variable.woff2",
+  weight: "100 900",
   style: "normal",
   variable: "--font-ui-cyrillic",
   display: "swap",
@@ -47,7 +41,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#101014",
+  themeColor: "#f4f6f9",
 };
 export default function RootLayout({
   children,
@@ -57,9 +51,10 @@ export default function RootLayout({
   return (
     <html
       lang="ru"
+      data-ui-kit="precise"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${urbanist.variable} ${manropeCyrillic.variable} ${plexMono.variable}`}
+      className={`${onestLatin.variable} ${onestCyrillic.variable} ${plexMono.variable}`}
     >
       <body>
         <Providers>

@@ -41,7 +41,6 @@ import {
   number,
   Panel,
   PanelHead,
-  SearchBox,
   Select,
   Status,
 } from "./ui";
@@ -412,9 +411,9 @@ export function TradeComposer({
                     value,
                     label:
                       value === "FAK"
-                        ? "Частично · FAK"
+                        ? "Частично"
                         : value === "FOK"
-                          ? "Целиком · FOK"
+                          ? "Целиком"
                           : value === "GTC"
                             ? "До отмены"
                             : "До даты",
@@ -461,11 +460,11 @@ export function TradeComposer({
             </div>
             <div className="settings-help-row">
               <InfoTip label="Срок и распределение">
-                GTC — до исполнения или отмены. GTD — до выбранной даты. FAK
-                исполняет доступную часть, FOK — только весь объём. «На кошелёк»
-                повторяет сумму для каждого; общий бюджет делится поровну;
-                процент считается от свободного баланса; вручную — суммы в
-                строках счетов.
+                «До отмены» — до исполнения или отмены, «До даты» — до
+                указанного времени. «Частично» исполнит доступную часть,
+                «Целиком» — только весь объём. «На кошелёк» повторяет сумму для
+                каждого; общий бюджет делится поровну; процент считается от
+                свободного баланса; вручную — суммы в строках счетов.
               </InfoTip>
             </div>
             {tif === "GTD" && (
@@ -479,7 +478,10 @@ export function TradeComposer({
               </Field>
             )}
             {side === "Buy" && type === "Limit" && tif === "GTC" && (
-              <ChoiceField label="Когда ставить на аккаунтах">
+              <ChoiceField
+                label="Когда ставить на аккаунтах"
+                className="submission-choice"
+              >
                 <TradeChoices
                   label="Порядок отправки заявок"
                   value={submissionMode}
@@ -925,7 +927,6 @@ function LoadedTradeWorkspace() {
     visibleMarkets.find((m) => m.id === marketId) ??
     visibleMarkets[0] ??
     s.markets.find(isRequestedMarket)!;
-  const [marketSearch, setMarketSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{
     kind: "market" | "event";
     id: string;
@@ -1090,15 +1091,9 @@ function LoadedTradeWorkspace() {
                   </span>
                 }
               />
-              <SearchBox
-                value={marketSearch}
-                onChange={setMarketSearch}
-                placeholder="Найти рынок…"
-              />
               <TradeCatalog
                 markets={visibleMarkets}
                 selected={market}
-                search={marketSearch}
                 onSelect={changeMarket}
                 onDelete={(id) => setDeleteTarget({ kind: "market", id })}
                 onDeleteEvent={(id) => setDeleteTarget({ kind: "event", id })}

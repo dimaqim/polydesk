@@ -1,4 +1,5 @@
 "use client";
+import { SegmentedControl } from "./segmented-control";
 import { WalletAvatar } from "./wallet-avatar";
 import { ru } from "@/lib/locale";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -12,6 +13,9 @@ import {
   ChevronDown,
   ChevronUp,
   CircleDot,
+  CircleCheck,
+  CircleAlert,
+  Clock3,
   CloudSnow,
   Gamepad2,
   Info,
@@ -22,12 +26,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import {
-  AnimatePresence,
-  LayoutGroup,
-  motion,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import type {
@@ -431,30 +430,17 @@ export function Tabs<T extends string>({
   label: string;
   small?: boolean;
 }) {
-  const id = useId();
   return (
-    <LayoutGroup id={id}>
-      <div
-        role="group"
-        aria-label={ru(label)}
-        className={`segmented ${small ? "small" : ""}`}
-      >
-        {values.map((v) => (
-          <button
-            type="button"
-            key={v}
-            aria-pressed={v === value}
-            className={v === value ? "active" : ""}
-            onClick={() => onChange(v)}
-          >
-            {v === value && <span className="tab-lens" aria-hidden="true" />}
-            {ru(v)}
-          </button>
-        ))}
-      </div>
-    </LayoutGroup>
+    <SegmentedControl
+      label={ru(label)}
+      value={value}
+      onChange={onChange}
+      options={values.map((v) => ({ value: v, label: ru(v) }))}
+      className={`segmented ${small ? "small" : ""}`}
+    />
   );
 }
+
 export function CheckBox({
   checked,
   onChange,
@@ -508,9 +494,17 @@ export function Status({ status }: { status: string }) {
       : ["Partial", "Pending", "Triggered"].includes(status)
         ? "warning"
         : "neutral";
+  const Icon =
+    tone === "positive"
+      ? CircleCheck
+      : tone === "negative"
+        ? CircleAlert
+        : tone === "warning"
+          ? Clock3
+          : CircleDot;
   return (
     <span className={`badge status-badge status-${tone}`}>
-      <span className="status-dot" aria-hidden="true" />
+      <Icon size={13} aria-hidden="true" />
       {ru(status === "Partial" ? "Partially filled" : status)}
     </span>
   );

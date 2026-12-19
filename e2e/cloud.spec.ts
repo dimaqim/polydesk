@@ -72,9 +72,7 @@ async function expectRenderedProductFonts(
         fonts.every(
           (font) =>
             font.isCustomFont &&
-            ["Urbanist", "Manrope"].some((family) =>
-              font.familyName.startsWith(family),
-            ),
+            ["Onest"].some((family) => font.familyName.startsWith(family)),
         ),
         JSON.stringify({ selector, fonts }),
       ).toBe(true);
@@ -84,7 +82,7 @@ async function expectRenderedProductFonts(
   }
 }
 
-test("Russian headings, labels and buttons render self-hosted Urbanist and Manrope without Arial fallback", async ({
+test("Russian headings, labels and buttons render self-hosted Onest without Arial fallback", async ({
   page,
 }) => {
   await page.goto("/login");
@@ -121,7 +119,7 @@ test("private routes require a real verified session", async ({
   expect([401, 403]).toContain(result.status());
 });
 
-test("empty accounts render the current pages in both themes without seeded funds or browser errors", async ({
+test("empty accounts render the selected light kit with either saved theme without seeded funds or browser errors", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -133,6 +131,11 @@ test("empty accounts render the current pages in both themes without seeded fund
       localStorage.setItem("theme", theme);
     }, theme);
     await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-ui-kit",
+      "precise",
+    );
     for (const width of process.env.DESKTOP_ONLY === "1"
       ? [1512, 1280, 1024]
       : [1512, 1280, 1024, 768, 390, 320]) {
@@ -1542,6 +1545,41 @@ test("four-account trading management and unified bets stay aligned across deskt
   });
   await login(page);
   await page.goto("/trade");
+  await expect(
+    page.locator(".market-catalog .search-box, .market-catalog input"),
+  ).toHaveCount(0);
+  await page.getByRole("radio", { name: "Рыночная", exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "Частично", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Целиком", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("radio", { name: /FAK|FOK/ })).toHaveCount(0);
+  await page.getByRole("radio", { name: "Целиком", exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "Целиком", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  const eventButton = page.locator(".catalog-event-toggle").first();
+  const eventBox = await eventButton.boundingBox();
+  await eventButton.hover();
+  expect(
+    await eventButton.evaluate((el) => getComputedStyle(el).borderRadius),
+  ).toBe("8px");
+  await page.mouse.down();
+  expect(
+    await eventButton.evaluate((el) => getComputedStyle(el).transform),
+  ).toBe("none");
+  const pressedBox = await eventButton.boundingBox();
+  expect(Math.abs(pressedBox!.width - eventBox!.width)).toBeLessThanOrEqual(1);
+  await page.mouse.up();
+  if ((await eventButton.getAttribute("aria-expanded")) === "false")
+    await eventButton.click();
+  await page.screenshot({
+    path: "qa/Точный торговля.png",
+    animations: "disabled",
+  });
+
   const activity = page.getByRole("region", {
     name: "Управление сделками",
     exact: true,
@@ -1593,8 +1631,13 @@ test("four-account trading management and unified bets stay aligned across deskt
     .getByRole("button", { name: "Поднять Slavik в очереди", exact: true })
     .click();
   await expect(page.getByLabel("Порядок аккаунтов")).toContainText("1. Slavik");
-  for (const width of [1512, 1280, 1024]) {
-    await page.setViewportSize({ width, height: 827 });
+  for (const { width, height } of [
+    { width: 1506, height: 749 },
+    { width: 1512, height: 827 },
+    { width: 1280, height: 827 },
+    { width: 1024, height: 827 },
+  ]) {
+    await page.setViewportSize({ width, height });
     for (const name of [
       "Покупка",
       "Лимитная",
@@ -1630,7 +1673,22 @@ test("four-account trading management and unified bets stay aligned across deskt
     .locator(".bets-page .metric-card > strong")
     .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color));
   expect(colors.length).toBe(4);
-  expect(colors.every((c) => c === "rgb(255, 255, 255)")).toBe(true);
+  expect(
+    colors.every((c) =>
+      ["rgb(32, 39, 54)", "rgb(34, 113, 83)", "rgb(184, 58, 72)"].includes(c),
+    ),
+  ).toBe(true);
+  expect(
+    await page
+      .locator(".bets-page .metric-card")
+      .evaluateAll((nodes) =>
+        nodes.every(
+          (n) =>
+            getComputedStyle(n).backgroundImage === "none" &&
+            getComputedStyle(n).backgroundColor === "rgb(255, 255, 255)",
+        ),
+      ),
+  ).toBe(true);
   await page.getByRole("button", { name: "Завершённые", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Скрытые", exact: true }),
@@ -1781,6 +1839,20 @@ test("four-account trading management and unified bets stay aligned across deskt
     await expect.poll(images).toBe(true);
   }
   await page.setViewportSize({ width: 1506, height: 749 });
+  const walletSwitch = await page
+    .locator(".wallet-connections-head .segmented-control")
+    .evaluate((el) => {
+      const b = el.querySelector("button")!;
+      const c = getComputedStyle(b);
+      const t = getComputedStyle(el);
+      return {
+        height: el.getBoundingClientRect().height,
+        radius: t.borderRadius,
+        background: t.backgroundColor,
+        buttonBackground: c.backgroundColor,
+        font: c.fontFamily,
+      };
+    });
   const tableTop = await page.locator(".wallet-table-slot").boundingBox();
   await page.getByRole("button", { name: "Удалённые", exact: true }).click();
   await expect(page.locator(".wallet-restore-action")).toHaveCount(5);
@@ -1824,10 +1896,34 @@ test("four-account trading management and unified bets stay aligned across deskt
     path: "qa/Кошельки компактно.png",
     animations: "disabled",
   });
+  expect(
+    await page
+      .locator(".summary-strip")
+      .evaluate(
+        (n) =>
+          n.getBoundingClientRect().bottom + 12 <=
+          n.nextElementSibling!.getBoundingClientRect().top,
+      ),
+  ).toBe(true);
   const metricHeights = await page
     .locator(".metric-card")
     .evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().height));
   expect(Math.max(...metricHeights)).toBeLessThanOrEqual(125);
+  const walletTabs = page.getByRole("group", {
+    name: "Подключения кошельков",
+    exact: true,
+  });
+  await walletTabs
+    .getByRole("button", { name: "Активные", exact: true })
+    .focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    walletTabs.getByRole("button", { name: "Удалённые", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(
+    walletTabs.getByRole("button", { name: "Активные", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.locator(".wallet-cell").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".wallet-detail-metrics")).toBeVisible();
@@ -1835,6 +1931,25 @@ test("four-account trading management and unified bets stay aligned across deskt
     .getByRole("button", { name: "Закрыть", exact: true })
     .last()
     .click();
+  await page.goto("/positions");
+  const holdingSwitch = await page
+    .locator(".positions-table")
+    .locator("..")
+    .locator("..")
+    .locator(".segmented-control")
+    .evaluate((el) => {
+      const b = el.querySelector("button")!;
+      const c = getComputedStyle(b);
+      const t = getComputedStyle(el);
+      return {
+        height: el.getBoundingClientRect().height,
+        radius: t.borderRadius,
+        background: t.backgroundColor,
+        buttonBackground: c.backgroundColor,
+        font: c.fontFamily,
+      };
+    });
+  expect(holdingSwitch).toEqual(walletSwitch);
   await page.goto("/accounts");
   await expect(
     page.locator(".account-guide h2,.account-guide-actions"),

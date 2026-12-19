@@ -1,14 +1,17 @@
 "use client";
 import type { ReactNode } from "react";
+import { SegmentedControl } from "./segmented-control";
 export function ChoiceField({
   label,
   children,
+  className = "",
 }: {
   label: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="field">
+    <div className={`field ${className}`}>
       <span>{label}</span>
       {children}
     </div>
@@ -28,55 +31,13 @@ export function TradeChoices<T extends string>({
   tone?: "neutral" | "buy" | "sell";
 }) {
   return (
-    <div
+    <SegmentedControl
+      label={label}
+      value={value}
+      options={options}
+      onChange={onChange}
+      radio
       className={`trade-choices tone-${tone}`}
-      role="radiogroup"
-      aria-label={label}
-    >
-      {options.map((option, index) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          tabIndex={option.value === value ? 0 : -1}
-          className={option.value === value ? "selected" : ""}
-          onClick={() => onChange(option.value)}
-          onKeyDown={(event) => {
-            if (
-              ![
-                "ArrowLeft",
-                "ArrowRight",
-                "ArrowUp",
-                "ArrowDown",
-                "Home",
-                "End",
-              ].includes(event.key)
-            )
-              return;
-            event.preventDefault();
-            const next =
-              event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? options.length - 1
-                  : (index +
-                      (["ArrowRight", "ArrowDown"].includes(event.key)
-                        ? 1
-                        : -1) +
-                      options.length) %
-                    options.length;
-            onChange(options[next].value);
-            (
-              event.currentTarget.parentElement?.children[
-                next
-              ] as HTMLButtonElement
-            )?.focus();
-          }}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    />
   );
 }

@@ -257,13 +257,6 @@ export function Terminal() {
             >
               <n.icon size={16} strokeWidth={1.75} aria-hidden="true" />
               {ru(n.label)}
-              {current === n.id && (
-                <motion.span
-                  className="nav-pill"
-                  layoutId="desktop-navigation"
-                  transition={fastSpring}
-                />
-              )}
             </Link>
           ))}
         </nav>

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { SegmentedControl } from "./segmented-control";
 import { ChevronDown, Layers3, Trash2 } from "lucide-react";
 import {
   eventKey,
@@ -14,27 +15,25 @@ import { cents, IconButton, MarketMark } from "./ui";
 export function TradeCatalog({
   markets,
   selected,
-  search,
   onSelect,
   onDelete,
   onDeleteEvent,
 }: {
   markets: Market[];
   selected: Market;
-  search: string;
   onSelect: (market: Market) => void;
   onDelete: (id: string) => void;
   onDeleteEvent: (key: string) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [sections, setSections] = useState<Record<string, string>>({});
-  const groups = groupMarkets(markets, search);
+  const groups = groupMarkets(markets);
   return (
     <div className="catalog-items event-catalog">
       {!groups.length && <p className="catalog-empty">Ничего не найдено</p>}
       {groups.map((group) => {
         const active = group.key === eventKey(selected);
-        const open = !!search || (expanded[group.key] ?? active);
+        const open = expanded[group.key] ?? active;
         const section = sections[group.key] ?? "Все";
         const available = marketSections.filter((section) =>
           group.markets.some((market) => marketSection(market) === section),
@@ -92,27 +91,21 @@ export function TradeCatalog({
             {open && (
               <div className="catalog-event-body">
                 {available.length > 1 && (
-                  <div
-                    className="catalog-categories"
-                    role="group"
-                    aria-label={`Категории события ${group.title}`}
-                  >
-                    {["Все", ...available].map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        aria-pressed={section === item}
-                        onClick={() =>
-                          setSections((previous) => ({
-                            ...previous,
-                            [group.key]: item,
-                          }))
-                        }
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedControl
+                    className="catalog-categories small"
+                    label={`Категории события ${group.title}`}
+                    value={section}
+                    options={["Все", ...available].map((value) => ({
+                      value,
+                      label: value,
+                    }))}
+                    onChange={(item) =>
+                      setSections((previous) => ({
+                        ...previous,
+                        [group.key]: item,
+                      }))
+                    }
+                  />
                 )}
                 {rows.map((market, index) => (
                   <div key={market.id}>

@@ -6,8 +6,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider
       attribute={["data-theme", "class"]}
-      defaultTheme="dark"
-      enableSystem
+      defaultTheme="light"
+      forcedTheme="light"
+      enableSystem={false}
     >
       <MotionConfig
         reducedMotion="user"

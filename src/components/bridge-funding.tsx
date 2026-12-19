@@ -1,4 +1,5 @@
 "use client";
+import { SegmentedControl } from "./segmented-control";
 import { ProviderBrand } from "./provider-brand";
 import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
 import { useTradeDraft } from "./use-trade-draft";
@@ -320,45 +321,34 @@ export function FundingPage() {
                 : `Main отправляет USDC или USDC.e через мост. На аккаунт Polymarket поступает pUSD в Polygon. Для комиссии нужен ${network.chain.nativeCurrency.symbol} в выбранной сети. Балансы USDC и USDC.e учитываются отдельно.`}
             </InfoTip>
           </div>
-          <div
-            className="funding-direction"
-            role="group"
-            aria-label="Направление перевода"
-          >
-            {["Пополнение", "Вывод"].map((value) => (
-              <button
-                key={value}
-                type="button"
-                disabled={!!busy}
-                aria-pressed={direction === value}
-                className={direction === value ? "selected" : ""}
-                onClick={() => {
-                  setDirection(value);
-                  if (value === "Вывод" && network.symbol !== "USDC") {
-                    setToken(fundingNetwork(chain).token);
-                    setSource(null);
-                  }
-                  setPlans([]);
-                  setError("");
-                }}
-              >
-                {value === "Пополнение" ? (
-                  <ArrowDownLeft size={21} />
-                ) : (
-                  <ArrowUpRight size={21} />
-                )}
-                <span>
-                  <strong>{value}</strong>
-                  <small>
-                    {value === "Пополнение"
-                      ? "Main → аккаунты Polymarket"
-                      : "Аккаунты Polymarket → Main"}
-                  </small>
-                </span>
-                <span className="direction-radio" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            className="funding-direction trade-choices"
+            label="Направление перевода"
+            value={direction}
+            disabled={!!busy}
+            options={["Пополнение", "Вывод"].map((value) => ({
+              value,
+              label: (
+                <>
+                  {value === "Пополнение" ? (
+                    <ArrowDownLeft size={14} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  )}
+                  {value}
+                </>
+              ),
+            }))}
+            onChange={(value) => {
+              setDirection(value);
+              if (value === "Вывод" && network.symbol !== "USDC") {
+                setToken(fundingNetwork(chain).token);
+                setSource(null);
+              }
+              setPlans([]);
+              setError("");
+            }}
+          />
           <>
             <Field
               label={
