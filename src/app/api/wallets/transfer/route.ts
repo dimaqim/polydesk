@@ -1,8 +1,8 @@
-import { sameOrigin } from "@/lib/request-origin";
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { adminSupabase } from "@/lib/supabase/admin";
-import { polygonClient } from "@/lib/polygon";
 import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
+import { polygonClient } from "@/lib/polygon";
+import { sameOrigin } from "@/lib/request-origin";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
 import { decodeEventLog, erc20Abi, formatUnits } from "viem";
 import { z } from "zod";
 export const maxDuration = 60;

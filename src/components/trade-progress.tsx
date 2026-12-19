@@ -1,13 +1,13 @@
 "use client";
-import { useSyncExternalStore } from "react";
-import { LoaderCircle, X } from "lucide-react";
+import { useWorkspace } from "@/domain/store";
 import {
-  tradeProgressSnapshot,
+  dismissTradeProgress,
   emptyTradeProgress,
   subscribeTradeProgress,
-  dismissTradeProgress,
+  tradeProgressSnapshot,
 } from "@/domain/trade-progress";
-import { useWorkspace } from "@/domain/store";
+import { LoaderCircle, X } from "lucide-react";
+import { useSyncExternalStore } from "react";
 export function TradeProgress({
   marketId,
   requestId,

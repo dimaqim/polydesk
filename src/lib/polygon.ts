@@ -1,5 +1,5 @@
 import "server-only";
-import { createPublicClient, http, fallback } from "viem";
+import { createPublicClient, fallback, http } from "viem";
 import { polygon } from "viem/chains";
 export function polygonClient() {
   const custom = process.env.POLYGON_RPC_URL;

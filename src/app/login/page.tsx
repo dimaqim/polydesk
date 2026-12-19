@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { Button, ErrorMessage, Field, Input } from "@/components/ui";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { browserSupabase } from "@/lib/supabase/client";
-import { Button, Input, Field, ErrorMessage } from "@/components/ui";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 export default function Login() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register" | "reset" | "recovery">(

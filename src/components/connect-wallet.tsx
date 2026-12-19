@@ -1,18 +1,18 @@
 "use client";
-import { useState } from "react";
 import { useWorkspace } from "@/domain/store";
-import {
-  Button,
-  Field,
-  Input,
-  ErrorMessage,
-  Modal,
-  Select,
-  InfoTip,
-} from "./ui";
 import { Wallet } from "lucide-react";
 import Link from "next/link";
-import { TradeChoices, ChoiceField } from "./trade-choices";
+import { useState } from "react";
+import { ChoiceField, TradeChoices } from "./trade-choices";
+import {
+  Button,
+  ErrorMessage,
+  Field,
+  InfoTip,
+  Input,
+  Modal,
+  Select,
+} from "./ui";
 export function ConnectWallet({
   open,
   onClose,

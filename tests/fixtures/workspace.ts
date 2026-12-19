@@ -7,7 +7,7 @@ import type {
 } from "../../src/domain/types";
 import { round, levels } from "../../src/domain/utils";
 export { uid, levels } from "../../src/domain/utils";
-export const demoNow = Date.UTC(2026, 10, 28, 12);
+const demoNow = Date.UTC(2026, 10, 28, 12);
 function outcome(id: string, name: string, price: number): Outcome {
   return {
     id,

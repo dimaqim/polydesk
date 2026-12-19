@@ -1,13 +1,13 @@
-import { createPublicClient } from "@polymarket/client";
-import { z } from "zod";
-import { authenticatedSupabase } from "@/lib/supabase/server";
 import {
   ownerWallets,
   ownerWalletType,
   walletTypeName,
 } from "@/domain/wallet-identity";
 import { polygonClient } from "@/lib/polygon";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { createPublicClient } from "@polymarket/client";
 import type { Address } from "viem";
+import { z } from "zod";
 export const maxDuration = 30;
 const headers = { "Cache-Control": "private, no-store" };
 /** Public profile + official derivation + deployed bytecode; never create a new account implicitly. */

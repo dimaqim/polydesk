@@ -1,5 +1,5 @@
-import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import "server-only";
 import { verifyMessage, type Address, type Hex } from "viem";
 type Proof = {
   user: string;
@@ -17,7 +17,7 @@ function mac(value: string) {
     .update("polydesk-owner-proof-v1:" + value)
     .digest("base64url");
 }
-export function proofMessage(p: Proof) {
+function proofMessage(p: Proof) {
   return `PolyDesk: подтвердить владение торговым счётом\nСайт: ${p.origin}\nАккаунт PolyDesk: ${p.user}\nПодписант: ${p.signer}\nТорговый адрес: ${p.wallet}\nИдентификатор: ${p.id}\nКод: ${p.nonce}\nДействует до: ${new Date(p.exp).toISOString()}\nЭта подпись не разрешает переводы или торговые операции.`;
 }
 export function issueProof(values: Omit<Proof, "nonce" | "exp">) {

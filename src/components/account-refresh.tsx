@@ -1,6 +1,4 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
-import { RefreshCw } from "lucide-react";
 import { useWorkspace } from "@/domain/store";
 import {
   activeTradingSession,
@@ -8,6 +6,8 @@ import {
   subscribeWalletSessions,
   walletSessionsVersion,
 } from "@/domain/wallet-sessions";
+import { RefreshCw } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, dateTime, ErrorMessage, InfoTip } from "./ui";
 
 export function AccountRefresh({ compact = false }: { compact?: boolean }) {

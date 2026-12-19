@@ -1,13 +1,13 @@
 "use client";
 import type { SecureClient } from "@polymarket/client";
+import { restoreTradingSession } from "./persistent-sessions";
 import { useWorkspace } from "./store";
 import {
   ownerClients,
-  tradingClients,
   subscribeWalletSessions,
+  tradingClients,
   walletSessionEpoch,
 } from "./wallet-sessions";
-import { restoreTradingSession } from "./persistent-sessions";
 
 /** Account-wide signals trigger verified server reads, never financial writes from WS payloads. */
 export function startWalletUpdates(workspaceId: string) {

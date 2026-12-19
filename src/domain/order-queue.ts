@@ -1,5 +1,5 @@
-import { formatUnits, parseUnits } from "viem";
 import type { OpenOrder } from "@polymarket/client";
+import { formatUnits, parseUnits } from "viem";
 
 export type QueueStep = {
   walletId: string;

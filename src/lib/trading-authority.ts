@@ -1,13 +1,13 @@
-import "server-only";
+import { polymarketEnvironment } from "@/domain/polymarket-environment";
+import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
 import {
   createSecureClient,
   type ApiKeyCreds,
   type Signer,
 } from "@polymarket/client";
-import { adminSupabase } from "./supabase/admin";
+import "server-only";
 import { openSession } from "./session-cipher";
-import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
-import { polymarketEnvironment } from "@/domain/polymarket-environment";
+import { adminSupabase } from "./supabase/admin";
 
 type Account = {
   workspace_id: string;

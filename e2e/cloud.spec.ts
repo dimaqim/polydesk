@@ -1550,9 +1550,41 @@ test("four-account trading management and unified bets stay aligned across deskt
   await context.route("**/api/market-stream?**", (r) =>
     r.fulfill({ status: 503, json: { error: "controlled quote test" } }),
   );
+  const subscriptions: string[][] = [];
+  let stream: import("@playwright/test").WebSocketRoute | undefined;
+  let quoteTime = Date.now();
+  const quoteFrame = (id: string, bid = 0.59, ask = 0.61) => ({
+    event_type: "book",
+    asset_id: id,
+    timestamp: String(++quoteTime),
+    bids: [{ price: String(bid), size: "100" }],
+    asks: [{ price: String(ask), size: "100" }],
+  });
   await context.routeWebSocket(
     "wss://ws-subscriptions-clob.polymarket.com/**",
-    (s) => s.close(),
+    (socket) => {
+      stream = socket;
+      socket.onMessage((data) => {
+        if (data === "PING") {
+          socket.send("PONG");
+          return;
+        }
+        const request = JSON.parse(String(data));
+        if (!request.assets_ids) return;
+        subscriptions.push(request.assets_ids);
+        socket.send(
+          JSON.stringify(
+            request.assets_ids.map((id: string) =>
+              quoteFrame(
+                id,
+                id === "456" ? 0.39 : 0.59,
+                id === "456" ? 0.41 : 0.61,
+              ),
+            ),
+          ),
+        );
+      });
+    },
   );
   await context.route("**/api/wallets/sync", (r) =>
     r.fulfill({ status: 503, json: { error: "No financial test writes" } }),
@@ -1602,6 +1634,26 @@ test("four-account trading management and unified bets stay aligned across deskt
   await login(page);
   await page.goto("/trade");
   await expect(page.locator(".brand")).toHaveCount(0);
+  await expect(page.locator("[data-feed-status]")).toHaveAttribute(
+    "data-feed-status",
+    "live",
+  );
+  expect(subscriptions[0]).toHaveLength(6);
+  const outcomes = page.getByRole("radiogroup", { name: "Исход", exact: true });
+  await expect(outcomes.getByRole("radio").first()).toContainText("61¢");
+  stream!.send(JSON.stringify(quoteFrame("123", 0.49, 0.51)));
+  await expect(outcomes.getByRole("radio").first()).toContainText("51¢");
+  await expect(
+    page.locator(".current-event .catalog-item").first(),
+  ).toContainText("51¢");
+  const maps = page.locator(".current-event .catalog-item");
+  await maps.nth(1).click();
+  await expect(maps.nth(1)).toHaveAttribute("aria-current", "true");
+  await maps.first().click();
+  await expect(maps.first()).toHaveAttribute("aria-current", "true");
+  expect(subscriptions).toHaveLength(1);
+  stream!.send(JSON.stringify(quoteFrame("123")));
+  await expect(outcomes.getByRole("radio").first()).toContainText("61¢");
   const background = page.locator(".liquid-metal-background");
   await expect(background).toHaveAttribute("data-state", "ready");
   expect(
@@ -1901,18 +1953,48 @@ test("four-account trading management and unified bets stay aligned across deskt
   });
   await page.goto("/accounts");
   await expect(page.locator(".account-map-card")).toHaveCount(4);
-  const arrows = page.locator(".account-flow-connection > svg");
-  await expect(arrows).toHaveCount(2);
-  for (const arrow of await arrows.all())
-    expect((await arrow.boundingBox())!.width).toBeGreaterThanOrEqual(48);
+  const flow = page.locator("[data-funding-flow]");
+  await expect(flow.locator("[data-flow-node]")).toHaveCount(3);
+  await expect(flow.locator("[data-flow-connection]")).toHaveCount(2);
+  const ports = flow.locator("[data-flow-port]");
+  await expect(ports).toHaveCount(4);
+  const lines = await flow
+    .locator("[data-flow-connection]")
+    .evaluateAll((nodes) =>
+      nodes.map((svg) => {
+        const p = svg.querySelector("path")!,
+          matrix = p.getScreenCTM()!;
+        const a = p.getPointAtLength(0),
+          b = p.getPointAtLength(p.getTotalLength());
+        return [
+          new DOMPoint(a.x, a.y).matrixTransform(matrix),
+          new DOMPoint(b.x, b.y).matrixTransform(matrix),
+        ].map((p) => ({ x: p.x, y: p.y }));
+      }),
+    );
+  const ends = await ports.evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const r = n.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }),
+  );
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++)
+      expect(
+        Math.hypot(
+          lines[i][j].x - ends[i * 2 + j].x,
+          lines[i][j].y - ends[i * 2 + j].y,
+        ),
+      ).toBeLessThanOrEqual(2);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(
-    await page
-      .locator(".account-flow-connection > i")
+    await flow
+      .locator("[data-flow-stream]")
       .first()
-      .evaluate((el) => getComputedStyle(el, "::after").animationName),
+      .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
+
   await expect(page.getByText(/Старые подключения|Запомнено:/)).toHaveCount(0);
   const heights = await page
     .locator(".account-map-card")

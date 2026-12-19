@@ -1,18 +1,18 @@
 "use client";
+import type { ApiKeyCreds, SessionKey } from "@polymarket/client";
 import { createSecureClient } from "@polymarket/client";
 import { privateKey } from "@polymarket/client/viem";
-import type { SessionKey, ApiKeyCreds } from "@polymarket/client";
-import type { Wallet } from "./types";
-import type { SavedSession } from "./saved-session";
 import { polymarketEnvironment } from "./polymarket-environment";
+import type { SavedSession } from "./saved-session";
+import type { Wallet } from "./types";
 import {
   activeTradingSession,
+  notifyWalletSessions,
+  restoringTradingSessions,
   tradingClients,
   tradingSessionErrors,
-  restoringTradingSessions,
-  notifyWalletSessions,
-  walletSessionEpoch,
   updatingPersistentSessions,
+  walletSessionEpoch,
 } from "./wallet-sessions";
 
 type Result = {

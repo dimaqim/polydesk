@@ -1,6 +1,6 @@
 "use client";
-import { CounterText } from "./counter-text";
 import { memo } from "react";
+import { CounterText } from "./counter-text";
 const formats = new Map<string, Intl.NumberFormat>();
 function formatMoney(value: number, decimals: number, signed: boolean) {
   const key = `${decimals}:${signed}`;

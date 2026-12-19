@@ -1,26 +1,23 @@
 "use client";
-import { SegmentedControl } from "./segmented-control";
-import { WalletAvatar } from "./wallet-avatar";
 import { ru } from "@/lib/locale";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import {
-  ArrowUpRight,
   Bitcoin,
   ChartNoAxesCombined,
   Check,
   ChevronDown,
   ChevronUp,
-  CircleDot,
-  CircleCheck,
   CircleAlert,
+  CircleCheck,
+  CircleDot,
   Clock3,
-  LoaderCircle,
   CloudSnow,
   Gamepad2,
   Info,
   Landmark,
+  LoaderCircle,
   MoreHorizontal,
   Rocket,
   Search,
@@ -29,7 +26,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { createPortal } from "react-dom";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -39,7 +35,6 @@ import type {
 import {
   Children,
   cloneElement,
-  type ReactElement,
   isValidElement,
   useCallback,
   useEffect,
@@ -47,10 +42,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactElement,
 } from "react";
-import { surfaceSpring } from "./motion-tokens";
-import { useMobile } from "./use-mobile";
+import { createPortal } from "react-dom";
 import { CounterText } from "./counter-text";
+import { surfaceSpring } from "./motion-tokens";
+import { SegmentedControl } from "./segmented-control";
+import { useMobile } from "./use-mobile";
+import { WalletAvatar } from "./wallet-avatar";
 const currencyFormats = new Map<number, Intl.NumberFormat>();
 const decimalFormats = new Map<number, Intl.NumberFormat>();
 export const money = (n: number, decimals = 2) => {
@@ -833,45 +832,6 @@ export function MarketMark({
       )}
     </span>
   );
-}
-export function TextLink({
-  children,
-  onClick,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button className="text-link" onClick={onClick}>
-      {ru(children)}
-      <ArrowUpRight size={14} />
-    </button>
-  );
-}
-export function download(
-  name: string,
-  content: string,
-  type = "application/json",
-) {
-  const a = document.createElement("a");
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-export function csv(rows: Record<string, unknown>[]) {
-  if (!rows.length) return "";
-  const keys = Object.keys(rows[0]);
-  const escape = (v: unknown) => {
-    const str = String(v ?? "");
-    const safe = /^[=+@\-\t\r]/.test(str) ? `'${str}` : str;
-    return `"${safe.replaceAll('"', '""')}"`;
-  };
-  return [
-    keys.map(escape).join(","),
-    ...rows.map((r) => keys.map((k) => escape(r[k])).join(",")),
-  ].join("\r\n");
 }
 
 type MetricVisual =

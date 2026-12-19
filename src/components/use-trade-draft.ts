@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import { useWorkspace } from "@/domain/store";
 import { newestDraft, type TradeDraft } from "@/domain/trade-draft";
+import { useEffect, useRef, useState } from "react";
 
 /** Recovery contains form inputs only, never balances, orders or credentials. */
 export function useTradeDraft(id: string) {

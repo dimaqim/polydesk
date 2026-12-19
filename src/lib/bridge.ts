@@ -1,7 +1,7 @@
+import { fundingNetwork, fundingNetworks } from "@/domain/bridge";
+import { addressLookup } from "@/domain/public-http";
 import "server-only";
 import { Agent, fetch } from "undici";
-import { addressLookup } from "@/domain/public-http";
-import { fundingNetwork, fundingNetworks } from "@/domain/bridge";
 import { z } from "zod";
 const dispatcher = new Agent({
   connect: { timeout: 5000, lookup: addressLookup(0) },

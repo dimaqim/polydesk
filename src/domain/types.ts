@@ -1,7 +1,7 @@
 export type Side = "Buy" | "Sell";
 export type OrderType = "Market" | "Limit";
 export type TIF = "GTC" | "GTD" | "FOK" | "FAK";
-export type OrderStatus =
+type OrderStatus =
   "Filled" | "Partial" | "Open" | "Rejected" | "Cancelled" | "Expired";
 export interface Wallet {
   archived?: boolean;
@@ -20,7 +20,7 @@ export interface Wallet {
   realized: number;
   color: string;
 }
-export interface WalletGroup {
+interface WalletGroup {
   id: string;
   name: string;
   wallets: string[];
@@ -70,7 +70,7 @@ export interface Market {
   volume: number;
   outcomes: Outcome[];
 }
-export interface Fill {
+interface Fill {
   id: string;
   orderId: string;
   walletId: string;
@@ -117,7 +117,7 @@ export interface Position {
   status: "Open" | "Closed";
   fills: Fill[];
 }
-export interface FundingOperation {
+interface FundingOperation {
   id: string;
   batchId: string;
   walletId: string;
@@ -164,7 +164,7 @@ export interface ActivityEvent {
   amount?: number;
   ref?: string;
 }
-export interface Snapshot {
+interface Snapshot {
   time: number;
   equity: number;
   pnl: number;
@@ -220,25 +220,4 @@ export interface FundingRequest {
   id: string;
   direction: "Deposit" | "Withdrawal";
   allocations: { walletId: string; amount: number }[];
-}
-export interface MarketDataProvider {
-  findByUrl(url: string, state: State): Market;
-}
-export interface WalletProvider {
-  create(state: State, name?: string): State;
-}
-export interface TradingProvider {
-  execute(state: State, request: OrderRequest): State;
-  cancel(state: State, ids: string[]): State;
-}
-export interface SigningProvider {
-  mode: "simulated";
-  sign(): never;
-}
-export interface FundingProvider {
-  transfer(state: State, request: FundingRequest): State;
-}
-export interface PersistenceProvider {
-  load(raw: unknown): State;
-  serialize(state: State): string;
 }

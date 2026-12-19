@@ -1,6 +1,6 @@
+import type { VenueExecution } from "@/domain/venue-execution";
 import { authenticatedSupabase } from "@/lib/supabase/server";
 import { createPublicClient } from "@polymarket/client";
-import type { VenueExecution } from "@/domain/venue-execution";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET() {

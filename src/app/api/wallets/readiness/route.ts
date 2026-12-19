@@ -1,12 +1,12 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { adminSupabase } from "@/lib/supabase/admin";
-import { sameOrigin } from "@/lib/request-origin";
-import { issueProof, verifyProof } from "@/lib/wallet-proof";
 import { ownerWalletType, walletTypeName } from "@/domain/wallet-identity";
 import { polygonClient } from "@/lib/polygon";
+import { sameOrigin } from "@/lib/request-origin";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { issueProof, verifyProof } from "@/lib/wallet-proof";
 import { createPublicClient } from "@polymarket/client";
-import { z } from "zod";
 import type { Address, Hex } from "viem";
+import { z } from "zod";
 export const maxDuration = 45;
 const headers = { "Cache-Control": "private, no-store" };
 const schema = z.object({

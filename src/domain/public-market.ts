@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { publicJson as json } from "./public-http";
-import type { Market, Level } from "./types";
-import { parseMarketUrl } from "./market-url";
 import { isBasketballEvent, isBasketballMatchWinner } from "./basketball";
+import { parseMarketUrl } from "./market-url";
+import { publicJson as json } from "./public-http";
+import type { Level, Market } from "./types";
 
 const publicMarketSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),

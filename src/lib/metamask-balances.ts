@@ -1,6 +1,6 @@
+import { fundingNetworks } from "@/domain/bridge";
 import "server-only";
 import { createPublicClient, erc20Abi, formatUnits, http } from "viem";
-import { fundingNetworks } from "@/domain/bridge";
 import { polygonClient } from "./polygon";
 export type OwnerBalance = {
   walletId: string;

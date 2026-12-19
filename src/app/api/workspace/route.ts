@@ -1,8 +1,8 @@
+import { workspaceDocument, workspaceFromCloud } from "@/domain/cloud";
+import { emptyWorkspace } from "@/domain/empty";
+import { migrate } from "@/domain/persistence";
 import { sameOrigin } from "@/lib/request-origin";
 import { authenticatedSupabase } from "@/lib/supabase/server";
-import { workspaceFromCloud, workspaceDocument } from "@/domain/cloud";
-import { migrate } from "@/domain/persistence";
-import { emptyWorkspace } from "@/domain/empty";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {

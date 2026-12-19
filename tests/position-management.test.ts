@@ -7,7 +7,7 @@ import {
   tradablePosition,
 } from "../src/domain/position-management";
 import { workspaceDocument, workspaceFromCloud } from "../src/domain/cloud";
-import { available } from "../src/domain/engine";
+import { available } from "../src/domain/portfolio";
 function state() {
   const s = seed();
   s.orders = [];

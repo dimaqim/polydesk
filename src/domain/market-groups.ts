@@ -1,12 +1,6 @@
-import type { Market } from "./types";
 import { isBasketballEvent, isBasketballMatchWinner } from "./basketball";
-export const marketSections = [
-  "Матч",
-  "Карты",
-  "Форы",
-  "Тоталы",
-  "Другие",
-] as const;
+import type { Market } from "./types";
+const marketSections = ["Матч", "Карты", "Форы", "Тоталы", "Другие"] as const;
 export type MarketSection = (typeof marketSections)[number];
 export const eventKey = (market: Market) => market.eventSlug ?? market.slug;
 export const marketHref = (market: Market) =>

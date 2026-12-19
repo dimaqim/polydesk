@@ -1,39 +1,40 @@
 "use client";
 import { useWorkspace } from "@/domain/store";
-import { browserSupabase } from "@/lib/supabase/client";
-import { ConnectWallet } from "./connect-wallet";
-import { Cloud, LogOut } from "lucide-react";
-import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { ru } from "@/lib/locale";
+import { browserSupabase } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import {
-  CircleAlert,
   Activity,
   ArrowDownUp,
   ChartNoAxesCombined,
   Check,
-  LayoutDashboard,
+  CircleAlert,
+  Cloud,
   Layers3,
-  Network,
+  LayoutDashboard,
+  LogOut,
   MoreHorizontal,
+  Network,
   Wallet,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { WalletsPage } from "./management";
-import { fastSpring } from "./motion-tokens";
-import { ActivityPage, FundingPage } from "./operations";
-import { Overview } from "./overview";
 import { AccountsPage } from "./accounts";
+import { ActivityPage, FundingPage } from "./activity";
 import { BetsPage } from "./bets";
+import { ConnectWallet } from "./connect-wallet";
+import { CounterScope } from "./counter-text";
+import { fastSpring } from "./motion-tokens";
+import { OrderQueueRunner } from "./order-queue";
+import { Overview } from "./overview";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
-import { CounterScope } from "./counter-text";
-import { OrderQueueRunner } from "./order-queue";
+import { WalletsPage } from "./wallets";
 const LiquidMetalBackground = dynamic(
   () => import("./liquid-metal-background"),
   { ssr: false },

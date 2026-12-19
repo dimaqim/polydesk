@@ -1,5 +1,5 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
 import { listFundingAssets } from "@/lib/bridge";
+import { authenticatedSupabase } from "@/lib/supabase/server";
 export const maxDuration = 30;
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET() {

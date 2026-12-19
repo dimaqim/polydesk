@@ -1,7 +1,7 @@
-import type { State } from "./types";
 import { workspaceDocument, type CloudDocument } from "./cloud";
-import { newestDraft } from "./trade-draft";
 import { preserveLiveMarkets } from "./live-market";
+import { newestDraft } from "./trade-draft";
+import type { State } from "./types";
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);

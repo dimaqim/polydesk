@@ -91,14 +91,12 @@ export function ru<T>(value: T): T {
   return value.replace(text, result) as T;
 }
 
-export function counted(n: number, forms: readonly [string, string, string]) {
+function counted(n: number, forms: readonly [string, string, string]) {
   const value = Math.abs(n),
     last = value % 10,
     lastTwo = value % 100;
   return `${n} ${forms[last === 1 && lastTwo !== 11 ? 0 : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 1 : 2]}`;
 }
-export const walletCount = (n: number) =>
-  counted(n, ["кошелёк", "кошелька", "кошельков"]);
 export const positionCount = (n: number) =>
   counted(n, ["позиция", "позиции", "позиций"]);
 export const orderCount = (n: number) =>

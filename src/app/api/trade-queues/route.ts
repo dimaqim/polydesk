@@ -1,34 +1,34 @@
 import { QueueHalt } from "@/domain/background-queue";
-import { after } from "next/server";
+import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
+import { isRequestedMarket } from "@/domain/market-groups";
+import { assertOrderQuantities } from "@/domain/order-quantity";
+import {
+  observeQueueOrder,
+  queueLimit,
+  queueSize,
+  type OrderQueue,
+  type QueuePlan,
+} from "@/domain/order-queue";
+import type { Market, Order } from "@/domain/types";
 import {
   assertBackgroundQueueAccess,
   runBackgroundQueues,
 } from "@/lib/background-queue-worker";
-import { assertOrderQuantities } from "@/domain/order-quantity";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { polygonClient } from "@/lib/polygon";
+import { sameOrigin } from "@/lib/request-origin";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
 import { savedClobGrant } from "@/lib/trading-authority";
-import { z } from "zod";
 import {
   createPublicClient,
   createSecureClient,
-  type Signer,
   type ApiKeyCreds,
+  type Signer,
 } from "@polymarket/client";
+import { after } from "next/server";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { erc20Abi, formatUnits } from "viem";
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { adminSupabase } from "@/lib/supabase/admin";
-import { sameOrigin } from "@/lib/request-origin";
-import { polygonClient } from "@/lib/polygon";
-import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
-import {
-  queueLimit,
-  queueSize,
-  observeQueueOrder,
-  type OrderQueue,
-  type QueuePlan,
-} from "@/domain/order-queue";
-import { isRequestedMarket } from "@/domain/market-groups";
-import type { Market, Order } from "@/domain/types";
+import { z } from "zod";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);

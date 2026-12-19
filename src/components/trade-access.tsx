@@ -1,8 +1,4 @@
 "use client";
-import Link from "next/link";
-import { InfoTip } from "./ui";
-import { KeyRound } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Wallet } from "@/domain/types";
 import {
   activeTradingSession,
@@ -10,6 +6,10 @@ import {
   tradingClients,
   walletSessionsVersion,
 } from "@/domain/wallet-sessions";
+import { KeyRound } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { InfoTip } from "./ui";
 
 export function TradeAccess({ wallets }: { wallets: Wallet[] }) {
   const version = useSyncExternalStore(

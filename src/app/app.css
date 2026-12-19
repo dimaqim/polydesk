@@ -1,11 +1,11 @@
 /* Existing page geometry stays in one lower-priority layer. Component tokens and
    state styling come only from the selected UI kit, without specificity fights. */
 @layer legacy;
-@import url("./globals.css") layer(legacy);
-@import url("./redesign.css") layer(legacy);
-@import url("./trade.css") layer(legacy);
-@import url("./wallets.css") layer(legacy);
-@import url("./workspace.css") layer(legacy);
-@import url("./accounts.css") layer(legacy);
-@import url("./workbench.css") layer(legacy);
-@import url("./precise.css");
+@import url("../styles/legacy/globals.css") layer(legacy);
+@import url("../styles/legacy/redesign.css") layer(legacy);
+@import url("../styles/legacy/trade.css") layer(legacy);
+@import url("../styles/legacy/wallets.css") layer(legacy);
+@import url("../styles/legacy/workspace.css") layer(legacy);
+@import url("../styles/legacy/accounts.css") layer(legacy);
+@import url("../styles/legacy/workbench.css") layer(legacy);
+@import url("../styles/theme.css");

@@ -1,0 +1,97 @@
+.flow {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(64px, 0.45fr) minmax(0, 1fr)
+    minmax(64px, 0.45fr) minmax(0, 1fr);
+  align-items: start;
+  min-height: 128px;
+  padding: 8px;
+}
+.node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 96px;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.node strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.node > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bridge {
+  margin-top: 32px;
+}
+.input,
+.output {
+  position: absolute;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.input {
+  left: -6px;
+}
+.output {
+  right: -6px;
+}
+.connection {
+  display: block;
+  width: 100%;
+  height: 128px;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+.track {
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+/* Animated SVG edges adapted from xyflow/xyflow (MIT); see public/licenses/xyflow-MIT.txt. */
+.stream {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  vector-effect: non-scaling-stroke;
+  animation: flow 1.2s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.5;
+  }
+}
+@media (max-width: 1100px) {
+  .node {
+    padding: 12px;
+  }
+  .node > span {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+}

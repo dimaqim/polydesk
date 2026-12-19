@@ -1,5 +1,5 @@
-import { z } from "zod";
 import type { SessionKey } from "@polymarket/client";
+import { z } from "zod";
 
 const credentials = z.object({
   key: z.string().min(1).max(200),

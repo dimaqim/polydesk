@@ -1,3 +1,7 @@
+## Навигация по проекту
+
+Сначала прочитайте [CODEMAP.md](CODEMAP.md): действующие страницы, данные, стили и проверки. Визуальные требования — [DESIGN.md](DESIGN.md), граница финансовых операций — [SECURITY.md](SECURITY.md). Не возвращайте удалённые демостраницы или старые макеты. `npm run check:unused` должен проходить.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

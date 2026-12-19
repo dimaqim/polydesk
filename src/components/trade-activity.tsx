@@ -1,22 +1,21 @@
 "use client";
-import { useRef, useState, useSyncExternalStore } from "react";
-import { VenueExecutions } from "./venue-executions";
-import { TradeProgress } from "./trade-progress";
-import {
-  subscribeTradeProgress,
-  tradeProgressSnapshot,
-  emptyTradeProgress,
-} from "@/domain/trade-progress";
-import { LoaderCircle, RefreshCw } from "lucide-react";
-import { DealLane, DealStat } from "./deal-card";
-import { useWorkspace } from "@/domain/store";
-import type { Market } from "@/domain/types";
+import { getOutcome } from "@/domain/portfolio";
 import {
   positionGroup,
-  sellQuote,
   sellableShares,
+  sellQuote,
 } from "@/domain/position-management";
-import { getOutcome } from "@/domain/engine";
+import { useWorkspace } from "@/domain/store";
+import {
+  emptyTradeProgress,
+  subscribeTradeProgress,
+  tradeProgressSnapshot,
+} from "@/domain/trade-progress";
+import type { Market } from "@/domain/types";
+import { LoaderCircle, RefreshCw } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { DealLane, DealStat } from "./deal-card";
+import { TradeProgress } from "./trade-progress";
 import {
   Button,
   cents,
@@ -26,6 +25,7 @@ import {
   number,
   Status,
 } from "./ui";
+import { VenueExecutions } from "./venue-executions";
 export function TradeActivity({
   market,
   standalone = false,

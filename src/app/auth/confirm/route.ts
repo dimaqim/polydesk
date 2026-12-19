@@ -1,6 +1,6 @@
 import { serverSupabase } from "@/lib/supabase/server";
-import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
 export async function GET(request: Request) {
   const url = new URL(request.url),
     token = url.searchParams.get("token_hash"),

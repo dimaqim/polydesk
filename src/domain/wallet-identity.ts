@@ -1,4 +1,9 @@
 import {
+  production,
+  WalletType,
+  type WalletDerivationConfig,
+} from "@polymarket/client";
+import {
   concatHex,
   encodeAbiParameters,
   encodePacked,
@@ -9,11 +14,6 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import {
-  production,
-  WalletType,
-  type WalletDerivationConfig,
-} from "@polymarket/client";
 
 /** Adapted from @polymarket/client, Copyright (c) 2026 Polymarket (MIT).
  * Full license: public/licenses/polymarket-sdk.txt.

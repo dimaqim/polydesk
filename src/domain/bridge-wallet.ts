@@ -1,15 +1,15 @@
 "use client";
 import {
-  createWalletClient,
   createPublicClient,
+  createWalletClient,
   custom,
-  http,
   erc20Abi,
   formatUnits,
+  http,
   type Address,
 } from "viem";
-import { metamaskProvider, walletError } from "./injected-wallet";
 import { fundingNetwork, type BridgePlan } from "./bridge";
+import { metamaskProvider, walletError } from "./injected-wallet";
 import type { Wallet } from "./types";
 export async function connectFundingSource(chainId: number, token?: string) {
   const provider = await metamaskProvider();
@@ -295,7 +295,7 @@ export async function sendBridgeDeposit(plan: BridgePlan) {
     sending.delete(plan.id);
   }
 }
-export function isRejectedSignature(error: unknown) {
+function isRejectedSignature(error: unknown) {
   let e = error;
   for (let i = 0; i < 6 && e && typeof e === "object"; i++) {
     const item = e as { code?: number; name?: string; cause?: unknown };

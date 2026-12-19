@@ -1,27 +1,28 @@
 "use client";
-import { ProviderBrand, ProviderLogo } from "./provider-brand";
-import { WalletMark } from "./ui";
-import { InfoTip } from "./ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { ArrowRight, Copy, Check, RefreshCw } from "lucide-react";
-import { useWorkspace } from "@/domain/store";
 import { accountMap } from "@/domain/account-map";
+import { fundingNetwork } from "@/domain/bridge";
+import { useWorkspace } from "@/domain/store";
+import { type Wallet } from "@/domain/types";
 import {
   activeTradingSession,
   restoringTradingSessions,
-  tradingSessionErrors,
   subscribeWalletSessions,
+  tradingSessionErrors,
   walletSessionsVersion,
 } from "@/domain/wallet-sessions";
-import { type Wallet } from "@/domain/types";
-import { fundingNetwork } from "@/domain/bridge";
+import { Check, Copy, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { AccountFundingFlow } from "./account-funding-flow";
+import { ProviderLogo } from "./provider-brand";
 import {
   Badge,
   Button,
   ErrorMessage,
+  InfoTip,
   Modal,
   Panel,
+  WalletMark,
   accessDeadline,
 } from "./ui";
 import { WalletSetup } from "./wallet-setup";
@@ -133,48 +134,7 @@ export function AccountsPage() {
   return (
     <div className="accounts-page">
       <Panel className="account-guide">
-        <div className="account-funding-flow">
-          <span>
-            <strong>
-              <ProviderBrand provider="metamask" /> · Main
-            </strong>
-            <span className="account-flow-caption">
-              {source
-                ? fundingNetwork(source.chainId, source.token).symbol +
-                  " · " +
-                  fundingNetwork(source.chainId, source.token).chain.name
-                : "USDC"}{" "}
-              <InfoTip label="Сети и балансы">
-                MetaMask хранит деньги в выбранной сети. Балансы Ethereum и
-                Polygon независимы.
-              </InfoTip>
-            </span>
-          </span>
-          <span className="account-flow-connection" aria-hidden="true">
-            <ArrowRight size={52} strokeWidth={1.5} />
-            <i />
-          </span>
-          <span>
-            <strong>Мост Polymarket</strong>
-            <span className="account-flow-caption">
-              Перевод между сетями{" "}
-              <InfoTip label="Почему адреса отличаются">
-                MetaMask — адрес владельца. Polymarket — отдельный адрес с
-                деньгами для торговли. Мост переводит средства между ними.
-              </InfoTip>
-            </span>
-          </span>
-          <span className="account-flow-connection" aria-hidden="true">
-            <ArrowRight size={52} strokeWidth={1.5} />
-            <i />
-          </span>
-          <span>
-            <strong>
-              <ProviderBrand provider="polymarket" />
-            </strong>
-            pUSD · Polygon
-          </span>
-        </div>
+        <AccountFundingFlow />
       </Panel>
       <ErrorMessage>{error}</ErrorMessage>
       <div className="account-map-grid">

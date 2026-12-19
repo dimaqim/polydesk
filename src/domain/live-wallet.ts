@@ -1,50 +1,50 @@
 "use client";
-import { createWalletClient, custom } from "viem";
-import { polygon } from "viem/chains";
-import { polymarketEnvironment } from "./polymarket-environment";
+import type { SecureClient } from "@polymarket/client";
 import {
-  createSecureClient,
   createPublicClient,
+  createSecureClient,
   OrderSide,
   OrderType,
   relayerApiKey,
-  WalletType,
   SessionKeyKnownScope,
+  WalletType,
 } from "@polymarket/client";
-import { signerFrom, privateKey } from "@polymarket/client/viem";
+import { privateKey, signerFrom } from "@polymarket/client/viem";
+import { createWalletClient, custom } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
-import { queueLimit, queueSize } from "./order-queue";
-import { marketPriceBound } from "./order-price";
-import {
-  rememberOrderRead,
-  pendingOrderReads,
-  acknowledgeOrderReads,
-} from "./order-observations";
-import {
-  ownerClients as clients,
-  tradingClients,
-  activeTradingSession,
-  notifyWalletSessions,
-  walletSessionEpoch,
-  relayerOwners,
-  pendingTradingKeys,
-  tradingSessionErrors,
-} from "./wallet-sessions";
-import {
-  restoreTradingSession,
-  sessionRequest,
-  invalidateSessionRestore,
-  updatingPersistentSessions,
-} from "./persistent-sessions";
-export { clearWalletSessions } from "./wallet-sessions";
-export { restoreTradingSession as restoreSavedTrading } from "./persistent-sessions";
-import type { Market, OrderRequest, State, Wallet } from "./types";
-import type { SecureClient } from "@polymarket/client";
+import { polygon } from "viem/chains";
 import {
   connectInjectedWallet,
   ensurePolygon,
   requireWalletAccount,
 } from "./injected-wallet";
+import {
+  acknowledgeOrderReads,
+  pendingOrderReads,
+  rememberOrderRead,
+} from "./order-observations";
+import { marketPriceBound } from "./order-price";
+import { queueLimit, queueSize } from "./order-queue";
+import {
+  invalidateSessionRestore,
+  restoreTradingSession,
+  sessionRequest,
+  updatingPersistentSessions,
+} from "./persistent-sessions";
+import { polymarketEnvironment } from "./polymarket-environment";
+import type { Market, OrderRequest, State, Wallet } from "./types";
+import {
+  activeTradingSession,
+  ownerClients as clients,
+  notifyWalletSessions,
+  pendingTradingKeys,
+  relayerOwners,
+  tradingClients,
+  tradingSessionErrors,
+  walletSessionEpoch,
+} from "./wallet-sessions";
+export { restoreTradingSession as restoreSavedTrading } from "./persistent-sessions";
+export { clearWalletSessions } from "./wallet-sessions";
 async function authenticate(
   wallet?: string,
   expectedSigner?: string,

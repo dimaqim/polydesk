@@ -1,5 +1,5 @@
-import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import "server-only";
 import { supabaseConfig } from "./config";
 /** Never import this module from client code. Never expose the secret as NEXT_PUBLIC_. */
 export function adminSupabase() {

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { fundingSourceSchema } from "./bridge";
+import { assertOrderQuantities, normalizeBudgetBuy } from "./order-quantity";
 import { tradeDraftSchema } from "./trade-draft";
 import type { State } from "./types";
-import { assertOrderQuantities, normalizeBudgetBuy } from "./order-quantity";
 const num = z.number().finite();
 const nonnegative = num.nonnegative();
 const id = z.string().min(1).max(200);
@@ -300,7 +300,3 @@ export function migrate(
   for (const o of s.orders) assertOrderQuantities(o);
   return s;
 }
-export const localPersistenceProvider = {
-  load: migrate,
-  serialize: (s: State) => JSON.stringify(s, null, 2),
-};

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { vertex, fragment } from "./liquid-metal-source";
+import { fragment, vertex } from "./liquid-metal-source";
 function renderer() {
   const scope = self as unknown as {
     onmessage: (event: MessageEvent) => void;
@@ -23,7 +23,7 @@ function renderer() {
     stop();
     if (!ready || !visible) return;
     const now = performance.now();
-    if (!reduced && last) elapsed += Math.min((now - last) / 1000, 0.2) * 0.35;
+    if (!reduced && last) elapsed += Math.min((now - last) / 1000, 0.2) * 0.72;
     last = now;
     gl.uniform1f(time, elapsed);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -86,8 +86,8 @@ function renderer() {
         gl.uniform1f(uniform("u_pointer_strength"), 0);
         gl.uniform1f(uniform("u_scale"), 0.92);
         gl.uniform1f(uniform("u_distortion"), 0.6);
-        gl.uniform3fv(uniform("u_base"), [0.49, 0.55, 0.66]);
-        gl.uniform3fv(uniform("u_metal"), [0.8, 0.85, 0.94]);
+        gl.uniform3fv(uniform("u_base"), [26 / 255, 26 / 255, 26 / 255]);
+        gl.uniform3fv(uniform("u_metal"), [204 / 255, 208 / 255, 226 / 255]);
         gl.uniform3fv(uniform("u_highlight"), [1, 1, 1]);
         time = uniform("u_time");
         canvas.addEventListener("webglcontextlost", () => {

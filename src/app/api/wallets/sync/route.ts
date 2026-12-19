@@ -1,32 +1,32 @@
-import { settledHoldingAdjustment } from "@/domain/settled-holding";
-import { sameOrigin } from "@/lib/request-origin";
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { adminSupabase } from "@/lib/supabase/admin";
-import { polygonClient } from "@/lib/polygon";
-import { savedClobGrant } from "@/lib/trading-authority";
 import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
-import { loadPublicEvent } from "@/domain/public-market";
+import { verifiedOrderAverage } from "@/domain/order-execution";
 import {
-  createPublicClient,
-  type OpenOrder,
-  type WalletOpenOrder,
-  type ClobTrade,
-  createSecureClient,
-  type Signer,
+  assertOrderQuantities,
+  isBudgetBuyOverfill,
+  normalizeBudgetBuy,
+} from "@/domain/order-quantity";
+import { loadPublicEvent } from "@/domain/public-market";
+import { settledHoldingAdjustment } from "@/domain/settled-holding";
+import { reconcileSettledOrder } from "@/domain/settled-order";
+import type { Market, Order, Position } from "@/domain/types";
+import { polygonClient } from "@/lib/polygon";
+import { sameOrigin } from "@/lib/request-origin";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { savedClobGrant } from "@/lib/trading-authority";
+import {
   type ApiKeyCreds,
-  type Position as VenuePosition,
+  type ClobTrade,
+  createPublicClient,
+  createSecureClient,
+  type OpenOrder,
   PositionStatus,
+  type Signer,
+  type Position as VenuePosition,
+  type WalletOpenOrder,
 } from "@polymarket/client";
 import { erc20Abi, formatUnits } from "viem";
 import { z } from "zod";
-import type { Market, Order, Position } from "@/domain/types";
-import { verifiedOrderAverage } from "@/domain/order-execution";
-import { reconcileSettledOrder } from "@/domain/settled-order";
-import {
-  assertOrderQuantities,
-  normalizeBudgetBuy,
-  isBudgetBuyOverfill,
-} from "@/domain/order-quantity";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const input = z.object({

@@ -1,4 +1,4 @@
-import { emptyWorkspace, DEFAULT_SETTINGS } from "./empty";
+import { DEFAULT_SETTINGS, emptyWorkspace } from "./empty";
 import { migrate } from "./persistence";
 import type { State } from "./types";
 export type CloudDocument = ReturnType<typeof workspaceDocument>;

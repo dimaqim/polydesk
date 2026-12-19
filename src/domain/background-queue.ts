@@ -1,6 +1,6 @@
 import type { OpenOrder, SignedOrder } from "@polymarket/client";
-import { observeQueueOrder, type OrderQueue } from "./order-queue";
 import { assertOrderQuantities } from "./order-quantity";
+import { observeQueueOrder, type OrderQueue } from "./order-queue";
 import type { Order } from "./types";
 
 export class QueueHalt extends Error {}

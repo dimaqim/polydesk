@@ -8,6 +8,6 @@ Deposit Wallet trading uses a CLOB-only session key encrypted in the server vaul
 
 Market discovery validates public Polymarket URLs. Esports supports match and map winners; basketball supports full-match moneyline. Quotes, books, fills, balances and positions come from upstream sources. Financial writes are server-only and verified; the estimate engine never executes trades or fabricates settlement. Limits, reservations and order-queue protections remain enforced. Limit orders require matching liquidity; immediate execution is not guaranteed.
 
-Deleting a catalog event removes its markets together after confirmation while preserving records required by positions and history. Navigation remains accessible when a wallet side panel narrows the window. Modals are centered; long addresses wrap. The interface uses self-hosted IBM Plex Sans and Mono.
+Deleting a catalog event removes its markets together after confirmation while preserving records required by positions and history. Navigation remains accessible when a wallet side panel narrows the window. Modals are centered; long addresses wrap. The interface uses self-hosted Onest, Golos Text numerals and IBM Plex Mono identifiers.
 
 See README.md for operation, SECURITY.md for authorization boundaries and DESIGN.md for visual constraints.

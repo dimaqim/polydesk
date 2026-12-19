@@ -1,12 +1,11 @@
 "use client";
-import { activePosition } from "@/domain/position-management";
-import { CounterText } from "./counter-text";
 import {
   getOutcome,
   portfolio,
   positionValue,
   walletStats,
-} from "@/domain/engine";
+} from "@/domain/portfolio";
+import { activePosition } from "@/domain/position-management";
 import { useWorkspace } from "@/domain/store";
 import { orderCount, positionCount, ru } from "@/lib/locale";
 import {
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { CounterText } from "./counter-text";
 import { FinancialValue } from "./financial-value";
 import {
   cents,
@@ -32,38 +32,6 @@ import {
   Tabs,
   WalletMark,
 } from "./ui";
-export function Metrics() {
-  const s = useWorkspace((x) => x.data),
-    p = portfolio(s);
-  return (
-    <div className="summary-strip">
-      <div>
-        <span>{ru("Total equity")}</span>
-        <strong>
-          <FinancialValue value={p.equity} />
-        </strong>
-      </div>
-      <div>
-        <span>{ru("Available balance")}</span>
-        <strong>
-          <FinancialValue value={p.available} />
-        </strong>
-      </div>
-      <div>
-        <span>{ru("Open exposure")}</span>
-        <strong>
-          <FinancialValue value={p.exposure} />
-        </strong>
-      </div>
-      <div>
-        <span>{ru("Total PnL")}</span>
-        <strong className={p.pnl >= 0 ? "positive" : "negative"}>
-          <FinancialValue value={p.pnl} signed />
-        </strong>
-      </div>
-    </div>
-  );
-}
 export function Overview() {
   const s = useWorkspace((x) => x.data),
     p = portfolio(s);

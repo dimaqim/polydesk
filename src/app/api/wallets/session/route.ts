@@ -1,13 +1,13 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { adminSupabase } from "@/lib/supabase/admin";
+import { polymarketEnvironment } from "@/domain/polymarket-environment";
+import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
 import { sameOrigin } from "@/lib/request-origin";
 import { openSession, sealSession } from "@/lib/session-cipher";
-import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
-import { polymarketEnvironment } from "@/domain/polymarket-environment";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { readOwnerSessionKeys, sessionContext } from "@/lib/trading-authority";
 import { createSecureClient, type ApiKeyCreds } from "@polymarket/client";
 import { privateKey } from "@polymarket/client/viem";
 import { privateKeyToAddress } from "viem/accounts";
-import { readOwnerSessionKeys, sessionContext } from "@/lib/trading-authority";
 import { z } from "zod";
 
 export const maxDuration = 45;

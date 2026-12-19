@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
-import { ChevronDown, Layers3, Trash2 } from "lucide-react";
-import { eventKey, groupMarkets, marketLabel } from "@/domain/market-groups";
-import type { Market } from "@/domain/types";
 import { marketArtwork } from "@/domain/market-artwork";
+import { eventKey, groupMarkets, marketLabel } from "@/domain/market-groups";
+import { executionPrice } from "@/domain/quote-price";
+import type { Market } from "@/domain/types";
+import { ChevronDown, Layers3, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { cents, IconButton, MarketMark } from "./ui";
 export function TradeCatalog({
   markets,
@@ -93,10 +94,19 @@ export function TradeCatalog({
                         <span className="catalog-market-text">
                           <strong>{marketLabel(market)}</strong>
                           <small>
-                            {market.outcomes
-                              .slice(0, 2)
-                              .map((outcome) => cents(outcome.price))
-                              .join(" / ")}
+                            {market.status === "Closed"
+                              ? "Завершён"
+                              : "Купить · "}
+                            {market.status !== "Closed" &&
+                              market.outcomes
+                                .slice(0, 2)
+                                .map((outcome) => {
+                                  const price = executionPrice(outcome, "Buy");
+                                  return price === undefined
+                                    ? "—"
+                                    : cents(price);
+                                })
+                                .join(" / ")}
                           </small>
                         </span>
                       </button>

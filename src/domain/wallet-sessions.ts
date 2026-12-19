@@ -1,4 +1,4 @@
-import type { SecureClient, SessionKey, ApiKeyCreds } from "@polymarket/client";
+import type { ApiKeyCreds, SecureClient, SessionKey } from "@polymarket/client";
 // Runtime clients stay in RAM. Only scoped CLOB grants may use the encrypted server vault.
 export const ownerClients = new Map<string, SecureClient>();
 export const relayerOwners = new Set<string>();

@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { OwnerBalance } from "@/lib/metamask-balances";
 import { useWorkspace } from "@/domain/store";
+import type { OwnerBalance } from "@/lib/metamask-balances";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { InfoTip, number } from "./ui";
 const recentBalances = new Map<string, OwnerBalance[]>();
 export function useMetaMaskBalances() {

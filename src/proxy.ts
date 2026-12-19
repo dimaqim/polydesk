@@ -1,6 +1,6 @@
+import { supabaseConfig } from "@/lib/supabase/config";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseConfig } from "@/lib/supabase/config";
 export async function proxy(request: NextRequest) {
   // The scheduler authenticates with its own server secret, never a browser cookie.
   // The route itself rejects every request without the exact worker credential.

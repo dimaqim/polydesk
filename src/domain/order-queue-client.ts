@@ -1,18 +1,18 @@
 "use client";
-import { create } from "zustand";
 import type { SecureClient } from "@polymarket/client";
 import { parseUnits } from "viem";
-import {
-  tradingClients,
-  ownerClients,
-  walletSessionEpoch,
-  preparedQueueOrders,
-  tradingSessionErrors,
-} from "./wallet-sessions";
-import { restoreTradingSession } from "./persistent-sessions";
+import { create } from "zustand";
 import { walletError } from "./injected-wallet";
-import { useWorkspace } from "./store";
 import type { OrderQueue, QueuePlan, QueueStep } from "./order-queue";
+import { restoreTradingSession } from "./persistent-sessions";
+import { useWorkspace } from "./store";
+import {
+  ownerClients,
+  preparedQueueOrders,
+  tradingClients,
+  tradingSessionErrors,
+  walletSessionEpoch,
+} from "./wallet-sessions";
 
 export const useOrderQueues = create<{
   queues: OrderQueue[];
@@ -107,7 +107,7 @@ function activeSession(step: QueueStep) {
     ? local
     : undefined;
 }
-export function queueSession(step: QueueStep, planId?: string) {
+function queueSession(step: QueueStep, planId?: string) {
   const local = activeSession(step);
   if (!local) {
     const prepared = planId
@@ -221,11 +221,7 @@ export async function prepareQueueOrders(
   }
   requireQueueSessions(plan, cursor, steps);
 }
-export function preparedWalletIds(plan: QueuePlan) {
-  return plan.steps
-    .filter((step) => preparedOrder(plan, step))
-    .map((step) => step.walletId);
-}
+
 export async function checkTradingRegion() {
   try {
     const response = await fetch("https://polymarket.com/api/geoblock", {

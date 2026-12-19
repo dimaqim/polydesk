@@ -1,6 +1,6 @@
+import { formatUnits, parseUnits } from "viem";
 import { arbitrum, base, mainnet, polygon } from "viem/chains";
 import { z } from "zod";
-import { parseUnits, formatUnits } from "viem";
 export function splitFundingAmount(total: string, count: number) {
   if (
     !/^\d{1,9}(\.\d{1,6})?$/.test(total) ||
@@ -85,7 +85,7 @@ export const bridgeQuoteSchema = z.object({
     })
     .passthrough(),
 });
-export type BridgeQuote = z.infer<typeof bridgeQuoteSchema>;
+type BridgeQuote = z.infer<typeof bridgeQuoteSchema>;
 export interface BridgePlan {
   direction?: "Deposit" | "Withdrawal";
   recipient_address?: string;

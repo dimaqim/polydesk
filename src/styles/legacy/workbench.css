@@ -1,0 +1,2035 @@
+/* Quiet, dense order entry. Craft guidance: unslop by Damir Sokolovsky, CC BY 4.0. */
+.page-trade {
+  padding-top: 12px;
+}
+.page-trade .market-url {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.page-trade .market-url .input {
+  min-height: 36px;
+  height: 36px;
+}
+.page-trade .market-url .button {
+  min-height: 36px;
+  padding-block: 8px;
+  white-space: nowrap;
+}
+.composer > .panel-head {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.composer .composer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 0;
+}
+.composer-mode-row,
+.composer .two-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.composer .two-fields > *,
+.composer-mode-row > * {
+  min-width: 0;
+}
+.composer .field {
+  margin: 0;
+  gap: 4px;
+}
+.composer .field > span {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.composer .input,
+.composer .styled-select-trigger {
+  height: 36px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.composer .trade-choices {
+  gap: 4px;
+}
+.composer .trade-choices > button {
+  min-height: 36px;
+  padding: 6px 8px;
+  gap: 2px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.composer .trade-choices[aria-label="Исход"] > button {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.composer .trade-choices[aria-label="Исход"] {
+  max-height: 100px;
+}
+.market-reference-price > strong {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.composer .wallet-selector {
+  padding: 0;
+  gap: 8px;
+}
+.composer .selector-head {
+  margin: 0;
+  font-size: 13px;
+}
+.composer .selector-head strong {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+}
+.composer .selector-head .text-link {
+  font-size: 12px;
+}
+.composer .wallet-selection-list {
+  display: grid;
+  gap: 4px;
+  max-height: 184px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.composer .wallet-allocation-row {
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  gap: 8px;
+}
+.composer .wallet-choice {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  gap: 8px;
+}
+.composer .wallet-choice > .wallet-mark {
+  display: none;
+}
+.composer .wallet-choice-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.composer .wallet-choice-name > strong {
+  font-size: 13px;
+}
+.composer .wallet-choice-name small {
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.composer .wallet-choice-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.composer .wallet-inline-amount {
+  width: 100px;
+  flex: 0 0 100px;
+}
+.composer .wallet-inline-amount .input {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 40px 4px 8px;
+  font-size: 13px;
+}
+.composer .wallet-inline-amount > span {
+  font-size: 11px;
+  right: 8px;
+}
+.trade-access {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 8px;
+  border-radius: 6px;
+}
+.trade-access-heading {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.trade-access-heading > span {
+  margin-left: 0;
+}
+.trade-access > a {
+  font-size: 12px;
+  margin-left: auto;
+}
+.composer .execution-settings {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.composer .execution-settings summary {
+  min-height: 28px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.execution-settings[open] > :not(summary) {
+  margin-top: 8px;
+}
+.composer .trade-calculation-heading {
+  font-size: 12px;
+}
+.composer .trade-calculation .trade-estimate {
+  gap: 8px;
+  margin-top: 8px;
+}
+.composer .trade-metric {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-inset);
+}
+.composer .trade-metric dt {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.composer .trade-metric dd {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 500;
+}
+.composer .trade-metric dd.trade-metric-pending {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.composer .trade-metric.emphasized {
+  background: var(--surface-inset);
+  border-color: var(--border);
+}
+.composer-submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--panel);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.composer .composer-submit .button.full {
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.composer .inline-warning,
+.composer .error-message {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.info-tip-floating {
+  position: fixed;
+  inset: auto;
+  width: min(320px, calc(100vw - 24px));
+  max-height: 164px;
+  overflow-y: auto;
+  z-index: 10000;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+}
+.panel-head h2:has(.info-tip) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.info-tip > button {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+.summary-strip.metric-grid > .summary-card {
+  min-height: 96px;
+  padding: 12px 16px;
+  gap: 8px;
+}
+.summary-strip.metric-grid {
+  margin-bottom: 16px;
+}
+.panel-head {
+  padding: 12px 16px;
+}
+.data-table td {
+  padding-block: 12px;
+}
+.account-refresh {
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.account-refresh > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-refresh p {
+  margin: 0;
+}
+@media (min-width: 1200px) {
+  .page-trade .trade-layout {
+    grid-template-columns:
+      minmax(190px, var(--catalog-width, 220px)) minmax(0, 1fr)
+      420px;
+    gap: 12px;
+  }
+  .page-trade .trade-layout > .composer {
+    position: sticky;
+    top: 84px;
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .market-catalog {
+    position: sticky;
+    top: 84px;
+  }
+  .page-trade .market-catalog .event-catalog {
+    max-height: calc(100dvh - 272px);
+    overflow-y: auto;
+  }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .page-trade .trade-layout {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 12px;
+  }
+  .page-trade .market-catalog {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .page-trade .trade-center {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .page-trade .trade-layout > .composer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 84px;
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+.page-trade .market-header {
+  padding: 12px 16px;
+}
+.page-trade .trade-event-title {
+  margin-top: 8px;
+  gap: 8px;
+}
+.page-trade .trade-event-title h2 {
+  font-size: 18px;
+}
+.page-trade .public-market-note {
+  margin-top: 8px;
+}
+.page-trade .matchup {
+  padding: 8px 0 12px;
+}
+.page-trade .comparison-canvas,
+.page-trade .comparison-canvas > div:first-child {
+  height: 220px;
+}
+
+/* The action footer stays outside the scrollable form. */
+.composer {
+  display: flex;
+  flex-direction: column;
+}
+.composer > .panel-head,
+.composer > .composer-submit {
+  flex: 0 0 auto;
+}
+.composer .composer-body {
+  gap: 8px;
+  min-height: 0;
+}
+.composer > .composer-submit {
+  position: static;
+  padding: 12px 16px;
+}
+.composer .wallet-choice-name {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.composer .wallet-allocation-row {
+  min-height: 36px;
+  padding: 2px 8px;
+}
+.composer .wallet-choice {
+  min-height: 30px;
+}
+.composer .wallet-selection-list {
+  max-height: 160px;
+}
+.composer .trade-calculation .trade-estimate {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.composer .trade-metric dt {
+  min-height: 34px;
+}
+.composer .trade-metric dd {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.composer .trade-metric dd.trade-metric-pending {
+  font-size: 12px;
+  white-space: normal;
+}
+@media (min-width: 768px) {
+  .page-trade .trade-layout > .composer {
+    overflow: hidden;
+    max-height: calc(100dvh - 156px);
+  }
+  .page-trade .trade-layout > .composer > .composer-body {
+    overflow-y: auto;
+    padding-bottom: 12px;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+}
+@media (min-width: 768px) and (max-width: 1350px) {
+  .page-trade .trade-layout > .composer {
+    top: 128px;
+    max-height: calc(100dvh - 204px);
+  }
+  .page-trade .market-catalog {
+    top: 128px;
+  }
+}
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-guide {
+  padding: 16px;
+}
+.account-guide h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+}
+.composer .composer-body > * {
+  flex-shrink: 0;
+}
+.composer .wallet-selection-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 152px;
+}
+.composer .wallet-allocation-row {
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.composer .wallet-choice {
+  gap: 6px;
+}
+.composer .wallet-choice-name {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.4;
+}
+.composer .wallet-choice-name strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer .wallet-inline-amount {
+  width: 64px;
+  flex-basis: 64px;
+}
+.composer .wallet-inline-amount .input {
+  padding-right: 6px;
+}
+.composer .wallet-inline-amount > span {
+  display: none;
+}
+.composer .composer-price-amount {
+  flex-shrink: 0;
+}
+
+/* Urbanist + Manrope pairing from Upscale; hierarchy stays compact for the terminal. */
+body {
+  font-weight: 400;
+  line-height: 1.5;
+}
+.panel-head h2,
+.compact-section-heading h2,
+.account-guide h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.modal-head h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.desktop-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.desktop-nav a > svg {
+  flex: 0 0 16px;
+}
+.wallet-connections-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.info-tip-floating {
+  max-height: min(240px, calc(100dvh - 24px));
+  transform: none;
+}
+
+/* Illustrations describe the metric, not an invented financial history. */
+.summary-strip.metric-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.summary-strip.metric-grid > .metric-card {
+  --metric-start: #6851ae;
+  --metric-end: #332557;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 150px;
+  padding: 16px 18px;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid #ffffff24;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 85% -30%, #ffffff25, transparent 65%),
+    linear-gradient(130deg, var(--metric-start), var(--metric-end));
+  box-shadow: inset 0 1px 0 #ffffff20;
+}
+.summary-strip.metric-grid > .metric-palette-1 {
+  --metric-start: #346baa;
+  --metric-end: #193864;
+}
+.summary-strip.metric-grid > .metric-palette-2 {
+  --metric-start: #21766b;
+  --metric-end: #103f3d;
+}
+.summary-strip.metric-grid > .metric-palette-3 {
+  --metric-start: #5967ad;
+  --metric-end: #2d3565;
+}
+.summary-strip.metric-grid > .metric-positive {
+  --metric-start: #21766b;
+  --metric-end: #103f3d;
+}
+.summary-strip.metric-grid > .metric-negative {
+  --metric-start: #a34865;
+  --metric-end: #5a2945;
+}
+.metric-card .summary-card-heading {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  z-index: 1;
+}
+.metric-card .summary-card-heading > span:first-child {
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.metric-card .info-tip > button {
+  color: #ffffffd9;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.summary-strip.metric-grid .metric-card > strong {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-size: clamp(26px, 2.5vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.summary-strip.metric-grid .metric-card > small {
+  position: relative;
+  z-index: 1;
+  color: #ffffffe6;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding-right: 60px;
+}
+.metric-diagram {
+  position: absolute;
+  width: 106px;
+  height: 61px;
+  right: 10px;
+  bottom: 6px;
+  color: #fff;
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: -1;
+}
+.metric-gridline {
+  opacity: 0.35;
+  stroke-width: 1;
+}
+
+/* A bounded workspace avoids sticky threshold jumps when quotes change. */
+@media (min-width: 1024px) {
+  .page-trade {
+    height: calc(100dvh - var(--shell-height, 72px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-block: 12px;
+  }
+  .page-trade > .page-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .page-trade .market-url {
+    flex-shrink: 0;
+  }
+  .page-trade .trade-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns:
+      minmax(170px, min(var(--catalog-width, 220px), 20vw))
+      minmax(0, 1fr) 420px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    overflow: hidden;
+    overflow-anchor: none;
+  }
+  .page-trade .trade-layout > .market-catalog {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    top: auto;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .page-trade .market-catalog .event-catalog {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .trade-center {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .trade-layout > .composer {
+    grid-column: 3;
+    grid-row: 1;
+    position: relative;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .page-trade .trade-layout > .composer > .composer-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .page-trade .composer > .panel-head,
+  .page-trade .composer-submit {
+    flex-shrink: 0;
+    position: relative;
+    bottom: auto;
+  }
+  .page-trade .trade-center > .panel {
+    margin-bottom: 12px;
+  }
+  .bridge-workspace {
+    grid-template-columns: minmax(240px, 0.85fr) minmax(340px, 1.2fr) minmax(
+        250px,
+        0.9fr
+      );
+    gap: 16px;
+    align-items: start;
+  }
+  .bridge-source {
+    grid-column: 1;
+  }
+  .bridge-recipients {
+    grid-column: 2;
+  }
+  .bridge-review {
+    grid-column: 3;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .page-trade .trade-layout {
+    grid-template-columns: 170px minmax(0, 1fr) 360px;
+    gap: 8px;
+  }
+  .page-trade .market-header {
+    padding: 10px;
+  }
+  .bridge-workspace {
+    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  }
+  .bridge-review {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 768px) and (max-width: 1350px) {
+  .desktop-nav {
+    gap: 2px;
+  }
+  .desktop-nav a {
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 0.8125rem;
+  }
+}
+.bridge-form,
+.bridge-review {
+  padding: 16px;
+  gap: 12px;
+}
+.bridge-form .field {
+  margin: 0;
+  gap: 6px;
+}
+.bridge-source .funding-direction {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.bridge-source .funding-direction > button {
+  padding: 10px 8px;
+  gap: 6px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.bridge-source .funding-direction > button > svg {
+  width: 16px;
+  height: 16px;
+}
+.bridge-source .funding-direction strong {
+  font-size: 0.8125rem;
+}
+.bridge-source .funding-direction small,
+.bridge-source .direction-radio {
+  display: none;
+}
+.bridge-source .funding-direction > button.selected {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--panel);
+  box-shadow: none;
+}
+.bridge-source .button {
+  width: 100%;
+}
+.bridge-source .detail-row {
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.bridge-recipients > .button,
+.bridge-recipients > a {
+  width: 100%;
+}
+.bridge-distribution {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.bridge-account-list {
+  gap: 6px;
+}
+.bridge-account-row {
+  grid-template-columns: 18px minmax(0, 1fr) 92px;
+  padding: 10px;
+  gap: 8px;
+}
+.bridge-account-row .input {
+  min-height: 36px;
+  padding: 7px 8px;
+}
+.bridge-account-row small {
+  font-size: 0.75rem;
+}
+.bridge-history {
+  margin-top: 16px;
+  padding: 16px;
+}
+.bridge-plan {
+  padding: 12px;
+}
+@media (max-width: 767px) {
+  .summary-strip.metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.page-trade .market-metrics {
+  padding: 10px 16px;
+  gap: 12px;
+}
+.page-trade .comparison-toolbar {
+  padding-bottom: 8px;
+}
+.page-trade .comparison-legends {
+  margin-bottom: 8px;
+}
+.composer .trade-metric dd.trade-metric-pending {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.workspace-load-failure {
+  padding: 24px;
+}
+.workspace-load-failure h2 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+}
+.workspace-load-failure p {
+  margin: 0;
+  color: var(--muted);
+}
+/* The execution controls are always visible, with the same interaction as side/type. */
+.composer .execution-settings {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.composer .execution-settings > .two-fields:first-child {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.composer .execution-settings .trade-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.composer .execution-settings .trade-choices > button {
+  flex: 1;
+  min-height: 28px;
+  padding: 4px 6px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.composer .execution-settings .field > span {
+  font-size: 0.75rem;
+}
+.composer .trade-calculation {
+  margin-top: 0;
+}
+.composer .trade-metric dt {
+  min-height: 28px;
+}
+.composer .trade-metric dd {
+  font-size: 1rem;
+}
+.composer .trade-metric {
+  padding: 6px;
+}
+.composer .composer-body {
+  gap: 8px;
+}
+.trade-activity {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.trade-activity-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.trade-activity-head .text-link {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.trade-activity-head > .button {
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.trade-activity-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 1024px) {
+  .page-trade .trade-center {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 12px;
+  }
+  .trade-market-scroll {
+    flex: 1;
+    min-height: 180px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .trade-market-scroll > .panel {
+    margin-bottom: 12px;
+  }
+  .trade-activity {
+    flex: 0 0 180px;
+    display: flex;
+    flex-direction: column;
+  }
+  .trade-activity-scroll {
+    min-height: 0;
+    flex: 1;
+  }
+}
+/* Trading: markets and deal management, without chart or order-book panels. */
+@media (min-width: 1024px) {
+  .page-trade .trade-layout {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-rows: minmax(180px, 240px) minmax(220px, 1fr);
+    gap: 12px;
+  }
+  .page-trade .trade-layout > .market-catalog {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .page-trade .trade-center {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .page-trade .trade-layout > .composer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .trade-activity {
+    flex: 1;
+    min-height: 0;
+  }
+  .market-catalog .panel-head {
+    padding: 8px 12px;
+  }
+  .market-catalog .search-box {
+    margin: 0 12px 8px;
+    min-height: 30px;
+  }
+  .market-catalog .event-catalog {
+    padding: 0 8px 8px;
+  }
+  .catalog-event-head {
+    min-height: 36px;
+  }
+  .catalog-event-toggle {
+    padding-block: 6px;
+  }
+  .catalog-event-toggle > .market-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .catalog-event-toggle small {
+    display: none;
+  }
+  .catalog-event-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+  }
+  .catalog-event-body .catalog-categories {
+    width: 100%;
+  }
+  .catalog-event-body .catalog-market {
+    flex: 1;
+    min-width: 160px;
+  }
+  .catalog-event-body .catalog-row {
+    min-width: 170px;
+    flex: 1;
+  }
+  .catalog-item {
+    padding: 6px 8px;
+    min-height: 38px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .page-trade .trade-layout {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+}
+.queue-order-inline {
+  display: grid;
+  gap: 4px;
+  max-height: 100px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.queue-order-inline > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.queue-order-inline > div > span {
+  flex: 1;
+}
+.queue-order-inline button {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  min-width: 24px;
+  min-height: 24px;
+}
+.provider-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+}
+.provider-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.account-guide h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.address-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composer .execution-settings > .two-fields:first-child > .field {
+  position: relative;
+}
+.composer .execution-settings {
+  position: relative;
+}
+.composer > .composer-pinned {
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--border);
+}
+.composer .ordered-wallets .wallet-selection-list {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 144px;
+}
+.composer .ordered-wallets .wallet-allocation-row {
+  min-height: 32px;
+  padding-block: 2px;
+}
+.composer .ordered-wallets .wallet-choice-name {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.wallet-order-buttons {
+  display: flex;
+  gap: 4px;
+}
+.wallet-order-buttons button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.composer .trade-metric dd {
+  margin: 4px 0 0;
+}
+.composer .execution-settings > .two-fields:first-child {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.composer .execution-settings > .two-fields:first-child .trade-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.composer
+  .execution-settings
+  > .two-fields:first-child
+  .trade-choices[aria-label="Срок действия"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer .ordered-wallets .wallet-allocation-row {
+  min-height: 28px;
+  padding-block: 0;
+}
+.composer .ordered-wallets .wallet-choice {
+  min-height: 26px;
+}
+.composer .ordered-wallets .wallet-inline-amount .input {
+  min-height: 26px;
+  height: 26px;
+}
+.composer .trade-access {
+  min-height: 28px;
+  padding-block: 4px;
+}
+.composer .composer-body {
+  gap: 6px;
+}
+/* Shared status and help controls: intrinsic dimensions, no table span stretching. */
+.status-badge,
+.data-table .status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-height: 22px;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: visible;
+  color: var(--muted);
+  background: var(--surface-inset);
+}
+.status-badge.status-positive {
+  color: var(--positive);
+  background: var(--positive-soft);
+  border-color: transparent;
+}
+.status-badge.status-negative {
+  color: var(--negative);
+  background: var(--negative-soft);
+  border-color: transparent;
+}
+.status-badge.status-warning {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--panel));
+  border-color: transparent;
+}
+.status-badge .status-dot {
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0;
+}
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  vertical-align: middle;
+  line-height: 1;
+}
+.info-tip > button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  line-height: 1;
+  box-sizing: border-box;
+  flex: none;
+}
+.info-tip > button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+.info-tip > button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.account-map-grid {
+  align-items: stretch;
+  grid-auto-rows: 1fr;
+}
+.account-map-grid > .account-map-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.account-map-card .compact-section-heading {
+  min-height: 28px;
+  align-items: center;
+}
+.account-map-card .compact-section-heading h2 {
+  margin: 0;
+}
+.account-map-card .account-trading-link {
+  flex: 1;
+  padding-top: 12px;
+  gap: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.account-map-card .account-trading-link > .button {
+  margin-top: auto;
+  align-self: stretch;
+  justify-self: stretch;
+}
+.account-map-card .account-access-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.account-funding-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 0.8125rem;
+}
+.account-funding-row > span {
+  color: var(--muted);
+}
+.account-funding-row > a {
+  margin-left: auto;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-map-card .account-address > div {
+  min-height: 48px;
+  padding: 4px 8px;
+}
+
+/* Shared compact metrics and aligned account controls. */
+.page-content:has(> .metric-grid),
+.page-content:has(> .bets-page) {
+  padding-top: 16px;
+}
+.summary-strip.metric-grid {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.summary-strip.metric-grid > .metric-card {
+  min-height: 110px;
+  padding: 12px 16px;
+  gap: 6px;
+  border-radius: 12px;
+}
+.metric-card .summary-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 30px;
+}
+.metric-card .summary-card-heading > span:first-child {
+  flex: 1;
+  max-width: calc(100% - 34px);
+  line-height: 1.35;
+  font-weight: 550;
+}
+.metric-card .summary-card-heading > .info-tip {
+  margin-left: auto;
+  align-self: flex-start;
+  margin-top: -2px;
+}
+.metric-card .summary-card-heading .info-tip > button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.metric-card .summary-card-heading .info-tip svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.summary-strip.metric-grid .metric-card > strong {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.summary-strip.metric-grid .metric-card > small {
+  font-size: 0.75rem;
+  padding-right: 48px;
+}
+.metric-card .metric-diagram {
+  width: 76px;
+  height: 58px;
+  right: 12px;
+  bottom: 9px;
+  opacity: 0.4;
+}
+.wallet-mark {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+.wallet-mark > .wallet-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  flex: none;
+}
+.overview-sidebar:has(> .capital-portrait:only-child) {
+  align-self: start;
+}
+.account-guide {
+  padding: 12px !important;
+  gap: 0;
+}
+.accounts-page {
+  gap: 16px;
+}
+.account-map-grid {
+  gap: 16px;
+}
+.account-map-grid > .account-map-card {
+  padding: 18px;
+  gap: 12px;
+  border-radius: 14px;
+}
+.account-map-card .compact-section-heading {
+  min-height: 38px;
+  gap: 12px;
+}
+.account-map-card .compact-section-heading h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.account-map-card .compact-section-heading .badge {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 4px 8px;
+}
+.account-map-card .address-label {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.account-map-card .account-address {
+  gap: 6px;
+}
+.account-map-card .account-address > div {
+  padding: 5px 8px;
+  min-height: 42px;
+  border-radius: 8px;
+  background: var(--surface-inset);
+}
+.account-map-card .account-address code {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.account-map-card .account-address .button {
+  min-height: 30px;
+  min-width: 30px;
+  padding: 5px;
+}
+.account-map-card .account-trading-link {
+  gap: 12px;
+  padding-top: 12px;
+}
+.account-map-card .account-trading-link > .button {
+  min-height: 36px;
+}
+.account-funding-row {
+  font-size: 0.75rem;
+  gap: 6px;
+  min-height: 24px;
+}
+.account-funding-row > .info-tip {
+  margin-left: 0;
+}
+.account-access-status > .info-tip {
+  margin-left: auto;
+}
+.order-side {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.bets-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bets-page > .summary-strip {
+  margin: 0;
+}
+.bets-page .data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-inset);
+}
+.bets-page .filter-bar {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.bets-page .empty {
+  padding-block: 18px;
+}
+.bridge-workspace {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+  gap: 0;
+  align-items: stretch;
+}
+.bridge-workspace > .panel {
+  padding: 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 12px;
+}
+.bridge-workspace > .bridge-source,
+.bridge-workspace > .bridge-recipients {
+  border-right: 1px solid var(--border);
+}
+.bridge-workspace .compact-section-heading {
+  min-height: 28px;
+  margin-bottom: 2px;
+}
+.bridge-workspace .compact-section-heading h2 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.bridge-workspace .funding-direction {
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-inset);
+}
+.bridge-workspace .funding-direction > button {
+  flex: 1;
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 8px;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+.bridge-workspace .funding-direction > button.selected {
+  border-color: var(--border);
+  background: var(--panel);
+  box-shadow: 0 1px 2px #00000008;
+}
+.bridge-workspace .funding-direction > button strong {
+  font-size: 0.8125rem;
+}
+.bridge-workspace .funding-direction > button small,
+.bridge-workspace .direction-radio {
+  display: none;
+}
+.bridge-workspace .funding-direction > button svg {
+  width: 16px;
+  height: 16px;
+}
+.bridge-workspace .detail-row {
+  padding: 10px 0;
+  gap: 8px;
+}
+.bridge-workspace .detail-row > span {
+  font-size: 0.75rem;
+}
+.bridge-workspace .detail-row > strong {
+  font-size: 0.875rem;
+}
+.bridge-account-row {
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+.bridge-empty-review {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.bridge-empty-review strong {
+  font-weight: 550;
+  color: var(--text);
+}
+.bridge-empty-review > span {
+  max-width: 26ch;
+}
+.bridge-history {
+  padding: 16px 18px;
+  margin-top: 16px;
+  border-radius: 14px;
+}
+.activity-panel {
+  overflow: hidden;
+  border-radius: 14px;
+}
+.activity-panel > .filter-bar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 200px 200px;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--surface-inset);
+}
+.activity-panel > .filter-bar .search-box {
+  width: 100%;
+  min-width: 0;
+}
+.activity-timeline {
+  padding: 0 18px 12px;
+}
+.activity-timeline > section {
+  margin: 0;
+}
+.activity-timeline h2 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 16px 0 8px;
+  margin: 0;
+}
+.activity-timeline .activity-event {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 120px 120px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+.activity-timeline .activity-event:hover {
+  background: var(--surface-inset);
+}
+.activity-timeline .activity-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+}
+.activity-timeline .activity-description {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.activity-timeline .activity-description > strong {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.activity-timeline .activity-description > span {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+.activity-timeline .activity-description > small {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.activity-timeline .event-amount {
+  text-align: right;
+  font-size: 0.875rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.activity-timeline .status-badge {
+  justify-self: end;
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .bridge-workspace {
+    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  }
+  .bridge-workspace > .bridge-recipients {
+    border-right: 0;
+  }
+  .bridge-workspace > .bridge-review {
+    border-top: 1px solid var(--border);
+  }
+}
+/* Keep wallet rows stable while balances refresh and while switching archives. */
+.wallets-panel .wallet-table-slot {
+  overflow-x: auto;
+}
+.wallets-panel .wallets-table {
+  width: 100%;
+  min-width: 1200px;
+  table-layout: fixed;
+}
+.wallets-panel .wallets-table th {
+  height: 44px;
+  white-space: normal;
+  font-size: 0.75rem;
+  padding: 8px;
+  vertical-align: middle;
+}
+.wallets-table .wallet-col-check {
+  width: 40px;
+}
+.wallets-table .wallet-col-name {
+  width: 168px;
+}
+.wallets-table .wallet-col-equity {
+  width: 96px;
+}
+.wallets-table .wallet-col-metamask {
+  width: 136px;
+}
+.wallets-table .wallet-col-available {
+  width: 112px;
+}
+.wallets-table .wallet-col-reserved {
+  width: 88px;
+}
+.wallets-table .wallet-col-pnl {
+  width: 120px;
+}
+.wallets-table .wallet-col-counts {
+  width: 96px;
+}
+.wallets-table .wallet-col-status {
+  width: 132px;
+}
+.wallets-table .wallet-col-actions {
+  width: 112px;
+}
+.wallets-panel .wallets-table th:nth-child(n + 3):nth-child(-n + 8),
+.wallets-panel .wallets-table td:nth-child(n + 3):nth-child(-n + 8) {
+  text-align: right;
+}
+.wallets-panel .wallets-table th:nth-child(9),
+.wallets-panel .wallets-table.data-table td:nth-child(9) {
+  text-align: left;
+  padding-left: 16px;
+}
+.wallets-panel .wallets-table .check-cell {
+  padding-inline: 12px 8px;
+}
+.wallet-column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+}
+.wallets-panel .wallets-table th .info-tip {
+  margin: 0;
+}
+.wallets-panel .selection-toolbar {
+  min-height: 52px;
+}
+.wallets-panel .wallets-table .wallet-restore-action {
+  width: 96px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  font-size: 13px;
+  gap: 6px;
+  justify-content: center;
+}
+.wallet-restore-action svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.wallets-panel .wallets-table tbody tr {
+  height: 64px;
+}
+.wallets-panel .wallets-table td {
+  padding: 9px 8px;
+  vertical-align: middle;
+  font-size: 0.8125rem;
+}
+.wallets-panel .wallets-table .wallet-cell {
+  gap: 9px;
+  align-items: center;
+}
+.wallets-panel .wallets-table .wallet-cell > span:last-child {
+  font-size: 0.875rem;
+}
+.wallets-panel .wallets-table .wallet-cell small {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.wallets-panel .wallets-table .row-menu {
+  display: table-cell;
+  vertical-align: middle;
+  text-align: right;
+}
+.wallet-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+}
+.wallet-row-actions .button,
+.wallet-row-actions .menu-button {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  min-width: 30px;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wallet-row-actions .wallet-remove-action {
+  color: var(--muted);
+}
+.wallet-row-actions .wallet-remove-action:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.wallet-row-actions svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+.metamask-balance {
+  height: 42px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.metamask-primary {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 40px;
+}
+.metamask-primary > strong {
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.metamask-primary > small {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 20px;
+  margin-top: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.metamask-primary .info-tip {
+  margin-left: 0;
+}
+.metamask-primary .info-tip > button {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+}
+.search-box {
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.search-box:focus-within {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.search-box input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.wallet-detail-dialog {
+  width: min(700px, calc(100vw - 48px));
+}
+.wallet-details-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.wallet-detail-dialog .wallet-detail-hero {
+  margin: 0;
+  padding: 0 0 16px;
+  border-top: 0;
+  gap: 12px;
+  align-items: center;
+}
+.wallet-detail-hero > div {
+  display: grid;
+  gap: 3px;
+}
+.wallet-detail-hero > div > strong {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.wallet-detail-hero > div > span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.wallet-detail-hero > .status-badge {
+  margin-left: auto;
+}
+.wallet-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  border-radius: 10px;
+}
+.wallet-detail-metrics > div {
+  display: grid;
+  gap: 5px;
+}
+.wallet-detail-metrics span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.wallet-detail-metrics strong {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.wallet-detail-edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.wallet-detail-edit .toggle-row {
+  gap: 10px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.wallet-detail-addresses {
+  display: grid;
+  gap: 12px;
+}
+.wallet-detail-addresses .address-label {
+  font-size: 0.75rem;
+}
+.wallet-detail-addresses .account-address > div {
+  padding: 6px 9px;
+  min-height: 42px;
+}
+.wallet-detail-addresses code {
+  font-size: 0.75rem;
+}
+.wallet-detail-dialog .wallet-setup {
+  border: 1px solid var(--border);
+  padding: 14px;
+  border-radius: 10px;
+}
+.wallet-detail-dialog .wallet-setup-heading {
+  gap: 8px;
+}
+.wallet-detail-dialog .wallet-setup-heading h3 {
+  font-size: 0.875rem;
+}
+.wallet-detail-dialog .wallet-session-help {
+  padding: 10px;
+  gap: 6px;
+}
+.wallet-detail-dialog .wallet-session-help > strong {
+  font-size: 0.8125rem;
+}
+.wallet-detail-dialog .dialog-actions {
+  margin-top: 0;
+  padding-top: 4px;
+}
+.account-refresh {
+  padding: 8px 12px;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+}
+.account-refresh > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.account-refresh strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.account-refresh-time {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.account-refresh > div > p,
+.account-refresh > div > .error {
+  flex-basis: 100%;
+}
+.account-refresh > .button {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+}
+.wallets-panel .wallets-table th {
+  height: 54px;
+  line-height: 1.35;
+}
+@media (min-width: 1400px) {
+  .account-map-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .account-map-grid > .account-map-card {
+    padding: 16px;
+  }
+  .account-map-card .compact-section-heading .badge {
+    padding-inline: 6px;
+  }
+  .account-map-card .account-address code {
+    font-size: 0.75rem;
+  }
+  .account-map-card .account-access-status {
+    flex-wrap: wrap;
+    min-height: 44px;
+  }
+}
+.summary-strip.metric-grid > .metric-card {
+  min-height: 100px;
+}
+.metric-card .summary-card-heading {
+  min-height: 26px;
+}
+.order-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 28px;
+}
+.order-row-actions > .button {
+  flex: none;
+}
+.bridge-workspace > .panel {
+  align-content: start;
+}
+.bridge-workspace .funding-direction > button.selected,
+.bridge-workspace .funding-direction > button.selected strong {
+  color: var(--text);
+}
+.account-address .address-part {
+  white-space: nowrap;
+}
+.toast {
+  top: calc(var(--shell-height, 72px) + 12px);
+  right: 24px;
+  bottom: auto;
+  left: auto;
+  max-width: min(440px, calc(100vw - 48px));
+  padding: 12px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.toast.toast-error > svg {
+  color: var(--danger);
+}

@@ -1,9 +1,24 @@
 "use client";
-import { SegmentedControl } from "./segmented-control";
-import { ProviderBrand } from "./provider-brand";
+import {
+  bridgeStatusLabel,
+  fundingNetwork,
+  fundingNetworks,
+  splitFundingAmount,
+  type BridgePlan,
+} from "@/domain/bridge";
+import {
+  bridgeAction,
+  connectFundingSource,
+  pendingBridgeHashes,
+  pendingRelayerIds,
+  readFundingSource,
+  sendBridgeDeposit,
+  sendBridgeWithdrawal,
+  sendDepositBatch,
+  sendWithdrawalBatch,
+} from "@/domain/bridge-wallet";
 import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
-import { useTradeDraft } from "./use-trade-draft";
-import { useEffect, useState, type SetStateAction } from "react";
+import { useWorkspace } from "@/domain/store";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -11,15 +26,11 @@ import {
   RefreshCw,
   Wallet as WalletIcon,
 } from "lucide-react";
+import { useEffect, useState, type SetStateAction } from "react";
 import { formatUnits, zeroAddress } from "viem";
-import { useWorkspace } from "@/domain/store";
-import {
-  fundingNetworks,
-  fundingNetwork,
-  bridgeStatusLabel,
-  type BridgePlan,
-  splitFundingAmount,
-} from "@/domain/bridge";
+import { CounterText } from "./counter-text";
+import { ProviderBrand } from "./provider-brand";
+import { SegmentedControl } from "./segmented-control";
 import {
   Button,
   CheckBox,
@@ -27,26 +38,15 @@ import {
   Empty,
   ErrorMessage,
   Field,
-  Input,
   InfoTip,
+  Input,
   money,
   Panel,
   Select,
   shortAddress,
   SummaryCards,
 } from "./ui";
-import { CounterText } from "./counter-text";
-import {
-  bridgeAction,
-  connectFundingSource,
-  readFundingSource,
-  pendingBridgeHashes,
-  sendBridgeDeposit,
-  sendDepositBatch,
-  sendBridgeWithdrawal,
-  pendingRelayerIds,
-  sendWithdrawalBatch,
-} from "@/domain/bridge-wallet";
+import { useTradeDraft } from "./use-trade-draft";
 type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
   const allWallets = useWorkspace((s) => s.data.wallets);

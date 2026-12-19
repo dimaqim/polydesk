@@ -1,7 +1,7 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
 import { fundingNetwork } from "@/domain/bridge";
-import { createPublicClient, http, erc20Abi, formatUnits } from "viem";
 import { polygonClient } from "@/lib/polygon";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { createPublicClient, erc20Abi, formatUnits, http } from "viem";
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   if (!(await authenticatedSupabase()))

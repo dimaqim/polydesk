@@ -1,42 +1,42 @@
-import "server-only";
+import {
+  processBackgroundQueue,
+  QueueHalt,
+  type BackgroundQueuePorts,
+} from "@/domain/background-queue";
+import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
+import {
+  verifiedOrderAverage,
+  type ExecutionTrade,
+} from "@/domain/order-execution";
+import type { OrderQueue, QueuePlan, QueueStep } from "@/domain/order-queue";
+import { polymarketEnvironment } from "@/domain/polymarket-environment";
+import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
+import type { Market } from "@/domain/types";
 import {
   createPublicClient,
   createSecureClient,
   OrderSide,
   OrderType,
   type ApiKeyCreds,
-  type Signer,
   type SignedOrder,
+  type Signer,
 } from "@polymarket/client";
 import { privateKey } from "@polymarket/client/viem";
-import { privateKeyToAddress } from "viem/accounts";
+import "server-only";
 import {
+  createPublicClient as createChainClient,
   erc20Abi,
+  fallback,
   formatUnits,
   hashTypedData,
-  parseUnits,
-  createPublicClient as createChainClient,
   http,
-  fallback,
+  parseUnits,
 } from "viem";
-import { adminSupabase } from "./supabase/admin";
-import { openSession, sealSession } from "./session-cipher";
-import { sessionContext, readOwnerSessionKeys } from "./trading-authority";
-import { clobGrant, savedSessionSchema } from "@/domain/saved-session";
-import { polymarketEnvironment } from "@/domain/polymarket-environment";
-import { POLYMARKET_COLLATERAL } from "@/domain/contracts";
+import { privateKeyToAddress } from "viem/accounts";
 import { polygon } from "viem/chains";
-import {
-  processBackgroundQueue,
-  QueueHalt,
-  type BackgroundQueuePorts,
-} from "@/domain/background-queue";
-import {
-  verifiedOrderAverage,
-  type ExecutionTrade,
-} from "@/domain/order-execution";
-import type { OrderQueue, QueuePlan, QueueStep } from "@/domain/order-queue";
-import type { Market } from "@/domain/types";
+import { openSession, sealSession } from "./session-cipher";
+import { adminSupabase } from "./supabase/admin";
+import { readOwnerSessionKeys, sessionContext } from "./trading-authority";
 const timeoutFetch: typeof fetch = (u, i) =>
   fetch(u, { ...i, signal: AbortSignal.timeout(8000) });
 const payloadContext = (q: OrderQueue) =>

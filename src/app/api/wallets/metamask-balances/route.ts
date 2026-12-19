@@ -1,5 +1,5 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
 import { readOwnerBalances, type OwnerBalance } from "@/lib/metamask-balances";
+import { authenticatedSupabase } from "@/lib/supabase/server";
 export const maxDuration = 30;
 const cache = new Map<
   string,

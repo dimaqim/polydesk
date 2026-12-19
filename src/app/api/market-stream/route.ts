@@ -1,32 +1,54 @@
-import { authenticatedSupabase } from "@/lib/supabase/server";
-import { Agent, WebSocket } from "undici";
+import { MarketStreamBook } from "@/domain/market-stream";
 import { addressLookup, publicJson } from "@/domain/public-http";
 import type { Market } from "@/domain/types";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { Agent, WebSocket } from "undici";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const dispatcher = new Agent({
-  connect: { timeout: 5000, lookup: addressLookup(0) },
-});
+const dispatchers = Array.from(
+  { length: 4 },
+  (_, attempt) =>
+    new Agent({ connect: { timeout: 2500, lookup: addressLookup(attempt) } }),
+);
 
 /** Public quote stream fallback. No trading credentials or wallet signatures pass through it. */
 export async function GET(request: Request) {
   const auth = await authenticatedSupabase();
   if (!auth) return new Response(null, { status: 401 });
-  const marketId = new URL(request.url).searchParams.get("marketId");
-  if (!marketId || marketId.length > 100)
+  const params = new URL(request.url).searchParams;
+  const ids = [
+    ...new Set(
+      (params.get("marketIds") ?? params.get("marketId") ?? "").split(","),
+    ),
+  ];
+  if (
+    !ids.length ||
+    ids.length > 50 ||
+    ids.some((id) => !id || id.length > 100)
+  )
     return new Response(null, { status: 400 });
-  const row = await auth.client
+  const rows = await auth.client
     .from("watchlist")
     .select("metadata")
-    .eq("market_id", marketId)
-    .single();
-  if (row.error || !row.data) return new Response(null, { status: 404 });
-  const market = row.data.metadata as Market;
-  const tokens = market.outcomes
-    .map((o) => o.tokenId)
-    .filter((id): id is string => !!id && /^\d{1,200}$/.test(id));
-  if (market.source !== "polymarket" || !tokens.length || tokens.length > 50)
+    .in("market_id", ids);
+  if (rows.error || !rows.data || rows.data.length !== ids.length)
+    return new Response(null, { status: 404 });
+  const markets = rows.data.map((row) => row.metadata as Market);
+  const tokens = [
+    ...new Set(
+      markets.flatMap((m) =>
+        m.outcomes.flatMap((o) =>
+          o.tokenId && /^\d{1,200}$/.test(o.tokenId) ? [o.tokenId] : [],
+        ),
+      ),
+    ),
+  ];
+  if (
+    markets.some((m) => m.source !== "polymarket") ||
+    !tokens.length ||
+    tokens.length > 100
+  )
     return new Response(null, { status: 400 });
   const encoder = new TextEncoder();
   let stop = () => {};
@@ -34,12 +56,14 @@ export async function GET(request: Request) {
     start(controller) {
       let closed = false;
       let lastReceived = Date.now();
+      let lastUpstream: number | undefined;
       let socketLive = false,
         snapshotBusy = false;
-      const socket = new WebSocket(
-        "wss://ws-subscriptions-clob.polymarket.com/ws/market",
-        { dispatcher },
-      );
+      const book = new MarketStreamBook(new Set(tokens));
+      let socket: WebSocket;
+      let attempt = 0;
+      let reconnect: ReturnType<typeof setTimeout> | undefined;
+      let handshake: ReturnType<typeof setTimeout> | undefined;
       const send = (message: string) => {
         if (closed) return;
         if ((controller.desiredSize ?? 0) < -16) {
@@ -49,14 +73,11 @@ export async function GET(request: Request) {
         controller.enqueue(encoder.encode(message));
       };
       const deadline = setTimeout(() => stop(), 55000);
-      const handshake = setTimeout(() => {
-        if (!socketLive) socket.close();
-      }, 8000);
       async function snapshot() {
         if (closed || socketLive || snapshotBusy) return;
         snapshotBusy = true;
         try {
-          const books = await Promise.all(
+          const books = await Promise.allSettled(
             tokens.map((token) =>
               publicJson(
                 `https://clob.polymarket.com/book?token_id=${encodeURIComponent(token)}`,
@@ -65,11 +86,19 @@ export async function GET(request: Request) {
           );
           if (closed || socketLive) return;
           // Preserve real exchange timestamps and full snapshots. Never synthesize quotes.
-          const frames = books.map((book) => ({
-            ...(book as Record<string, unknown>),
-            event_type: "book",
-          }));
+          const frames = books.flatMap((result) =>
+            result.status === "fulfilled"
+              ? [
+                  {
+                    ...(result.value as Record<string, unknown>),
+                    event_type: "book",
+                  },
+                ]
+              : [],
+          );
+          if (!frames.length || !book.apply(frames).updates.length) return;
           lastReceived = Date.now();
+          lastUpstream = lastReceived;
           send('event: transport\ndata: "snapshot"\n\n');
           send(`data: ${JSON.stringify(JSON.stringify(frames))}\n\n`);
         } catch {
@@ -85,13 +114,16 @@ export async function GET(request: Request) {
           return;
         }
         if (socket.readyState === WebSocket.OPEN) socket.send("PING");
-        send(": keepalive\n\n");
+        send(
+          `event: heartbeat\ndata: ${JSON.stringify({ upstreamAge: lastUpstream === undefined ? null : Date.now() - lastUpstream })}\n\n`,
+        );
       }, 10000);
       stop = () => {
         if (closed) return;
         closed = true;
         clearTimeout(deadline);
         clearTimeout(handshake);
+        clearTimeout(reconnect);
         clearInterval(heartbeat);
         clearInterval(snapshots);
         request.signal.removeEventListener("abort", stop);
@@ -106,33 +138,69 @@ export async function GET(request: Request) {
         }
       };
       request.signal.addEventListener("abort", stop, { once: true });
-      socket.onopen = () => {
-        clearTimeout(handshake);
-        socket.send(
-          JSON.stringify({
-            type: "market",
-            assets_ids: tokens,
-            custom_feature_enabled: true,
-          }),
-        );
-      };
-      socket.onmessage = (event) => {
-        lastReceived = Date.now();
-        if (typeof event.data !== "string" || event.data === "PONG") return;
-        if (event.data.length > 2e6) {
-          stop();
-          return;
-        }
-        socketLive = true;
-        send('event: transport\ndata: "websocket"\n\n');
-        // Encode the original frame as JSON, preserving exact book deltas.
-        send(`data: ${JSON.stringify(event.data)}\n\n`);
-      };
-      socket.onerror = socket.onclose = () => {
+      function connectSocket() {
         if (closed) return;
-        socketLive = false;
-        void snapshot();
-      };
+        const ws = new WebSocket(
+          "wss://ws-subscriptions-clob.polymarket.com/ws/market",
+          { dispatcher: dispatchers[attempt++ % dispatchers.length] },
+        );
+        socket = ws;
+        handshake = setTimeout(() => {
+          if (ws === socket && !socketLive) ws.close();
+        }, 5000);
+        ws.onopen = () => {
+          if (closed || ws !== socket) return;
+          clearTimeout(handshake);
+          ws.send(
+            JSON.stringify({
+              type: "market",
+              assets_ids: tokens,
+              custom_feature_enabled: true,
+            }),
+          );
+        };
+        ws.onmessage = (event) => {
+          if (closed || ws !== socket || typeof event.data !== "string") return;
+          if (event.data === "PONG") {
+            lastReceived = Date.now();
+            lastUpstream = lastReceived;
+            return;
+          }
+          if (event.data.length > 2e6) {
+            stop();
+            return;
+          }
+          try {
+            const parsed = book.apply(JSON.parse(event.data));
+            if (!parsed.updates.length && !parsed.resolved) return;
+            socketLive = book.ready;
+            lastReceived = Date.now();
+            lastUpstream = lastReceived;
+          } catch {
+            return;
+          }
+          send('event: transport\ndata: "websocket"\n\n');
+          // Encode the original frame as JSON, preserving exact book deltas.
+          send(`data: ${JSON.stringify(event.data)}\n\n`);
+        };
+        const disconnected = () => {
+          if (closed || ws !== socket) return;
+          clearTimeout(handshake);
+          socketLive = false;
+          void snapshot();
+          if (!reconnect)
+            reconnect = setTimeout(() => {
+              reconnect = undefined;
+              connectSocket();
+            }, 1500);
+        };
+        ws.onerror = () => {
+          ws.close();
+          disconnected();
+        };
+        ws.onclose = disconnected;
+      }
+      connectSocket();
       send(": connected\n\n");
       void snapshot();
       if (request.signal.aborted) stop();

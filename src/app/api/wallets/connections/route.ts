@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { authenticatedSupabase } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/request-origin";
+import { authenticatedSupabase } from "@/lib/supabase/server";
+import { z } from "zod";
 const headers = { "Cache-Control": "private, no-store" };
 export async function POST(request: Request) {
   if (!sameOrigin(request))

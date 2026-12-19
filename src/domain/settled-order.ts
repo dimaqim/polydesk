@@ -9,7 +9,7 @@ import type { Order } from "./types";
 // Official Polygon CTF Exchange V2 contracts and ITrading.OrderFilled ABI.
 // https://docs.polymarket.com/resources/contracts
 // https://github.com/Polymarket/ctf-exchange-v2/blob/main/src/exchange/interfaces/ITrading.sol
-export const ctfExchanges = new Set([
+const ctfExchanges = new Set([
   "0xe111180000d2663c0091e4f400237545b87b996b",
   "0xe2222d279d744050d28e00520010520000310f59",
 ]);

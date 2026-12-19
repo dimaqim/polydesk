@@ -68,14 +68,12 @@ describe("public WebSocket order book", () => {
     const result = s.apply({
       event_type: "price_change",
       timestamp: "2000",
-      price_changes: bids
-        .slice(0, 10)
-        .map((l) => ({
-          asset_id: "123",
-          price: l.price,
-          size: "0",
-          side: "BUY",
-        })),
+      price_changes: bids.slice(0, 10).map((l) => ({
+        asset_id: "123",
+        price: l.price,
+        size: "0",
+        side: "BUY",
+      })),
     }).updates[0];
     expect(result.bids).toHaveLength(100);
     expect(result.bids.at(-1)?.price).toBe(0.391);

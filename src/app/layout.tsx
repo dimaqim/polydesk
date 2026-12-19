@@ -1,12 +1,12 @@
-import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
-import "@radix-ui/colors/slate.css";
-import "@radix-ui/colors/slate-dark.css";
-import "@radix-ui/colors/violet.css";
-import "@radix-ui/colors/violet-dark.css";
-import "./app.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
+import "@radix-ui/colors/slate-dark.css";
+import "@radix-ui/colors/slate.css";
+import "@radix-ui/colors/violet-dark.css";
+import "@radix-ui/colors/violet.css";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import "./app.css";
 const onestLatin = localFont({
   src: "./fonts/onest-latin-variable.woff2",
   weight: "100 900",

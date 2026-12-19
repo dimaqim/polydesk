@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseMarketUrl } from "../src/domain/market-url";
-import { findMarket } from "../src/domain/engine";
+import { findMarket } from "../src/domain/portfolio";
 import { seed } from "./fixtures/workspace";
 import { migrate } from "../src/domain/persistence";
 import { loadPublicEvent } from "../src/domain/public-market";

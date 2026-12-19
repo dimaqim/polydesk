@@ -17,3 +17,5 @@ qa/
 .codex/
 .aws/
 !.env.example
+
+ui-kit/

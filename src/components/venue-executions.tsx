@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
 import { useWorkspace } from "@/domain/store";
 import type { VenueExecution } from "@/domain/venue-execution";
-import { cents, dateTime, money, number } from "./ui";
+import { LoaderCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { DealLane, DealStat } from "./deal-card";
+import { cents, dateTime, money, number } from "./ui";
 export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
   const workspaceId = useWorkspace((s) => s.workspaceId);
   const key = useWorkspace((s) =>

@@ -21,17 +21,15 @@ beforeEach(async () => {
   state.orders = [];
   state.markets[0].status = "Open";
   state.markets[0].acceptingOrders = true;
-  state.positions = state.wallets
-    .slice(0, 4)
-    .map((w, i) => ({
-      ...state.positions[0],
-      id: `p-${i}`,
-      walletId: w.id,
-      marketId: state.markets[0].id,
-      outcomeId: state.markets[0].outcomes[0].id,
-      quantity: 12.3456,
-      status: "Open",
-    }));
+  state.positions = state.wallets.slice(0, 4).map((w, i) => ({
+    ...state.positions[0],
+    id: `p-${i}`,
+    walletId: w.id,
+    marketId: state.markets[0].id,
+    outcomeId: state.markets[0].outcomes[0].id,
+    quantity: 12.3456,
+    status: "Open",
+  }));
   mocks.load.mockImplementation(async () => ({
     id: "workspace",
     revision: 1,

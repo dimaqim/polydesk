@@ -1,49 +1,49 @@
 "use client";
 import {
+  chooseWalletAccount,
+  requireWalletAccount,
+  walletError,
+} from "@/domain/injected-wallet";
+import { sessionSetupStep } from "@/domain/session-setup";
+import type { Wallet } from "@/domain/types";
+import {
+  activeTradingSession,
+  ownerClients,
+  pendingTradingKeys,
+  relayerOwners,
+  restoringTradingSessions,
+  subscribeWalletSessions,
+  tradingSessionErrors,
+  walletSessionsVersion,
+} from "@/domain/wallet-sessions";
+import type { SessionKey } from "@polymarket/client";
+import {
+  Check,
+  ExternalLink,
+  KeyRound,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+import {
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { sessionSetupStep } from "@/domain/session-setup";
-import {
-  Check,
-  ExternalLink,
-  ShieldCheck,
-  KeyRound,
-  RefreshCw,
-} from "lucide-react";
-import type { SessionKey } from "@polymarket/client";
-import type { Wallet } from "@/domain/types";
-import {
-  ownerClients,
-  activeTradingSession,
-  subscribeWalletSessions,
-  walletSessionsVersion,
-  relayerOwners,
-  pendingTradingKeys,
-  tradingSessionErrors,
-  restoringTradingSessions,
-} from "@/domain/wallet-sessions";
+import { ConnectWallet } from "./connect-wallet";
 import {
   Badge,
   Button,
   DetailRow,
   ErrorMessage,
   Field,
-  Input,
   InfoTip,
-  shortAddress,
+  Input,
   Modal,
   accessDeadline,
+  shortAddress,
 } from "./ui";
-import {
-  walletError,
-  chooseWalletAccount,
-  requireWalletAccount,
-} from "@/domain/injected-wallet";
-import { ConnectWallet } from "./connect-wallet";
 type Readiness = {
   verified: boolean;
   deployed: boolean;

@@ -48,6 +48,9 @@ export class MarketStreamBook {
   get ready() {
     return [...this.tokens].every((token) => this.books.has(token));
   }
+  readyFor(tokens: readonly string[]) {
+    return tokens.length > 0 && tokens.every((token) => this.books.has(token));
+  }
   apply(
     input: unknown,
     now = Date.now(),
