@@ -1,3 +1,11 @@
+# Коррекция кошельков — 19 декабря
+
+По прямому выбору пользователя аватары кошельков — цветные объёмные PNG-персонажи и предметы Microsoft Fluent Emoji. Никаких контурных пиктограмм или букв в рамках вместо аватаров. 50 локальных изображений закреплены по ID кошелька; редактирование имени и переходы между страницами не меняют изображение. Lucide остаётся библиотекой функциональных иконок.
+
+Таблица кошельков: общая сетка colgroup для заголовка и строк, одинаковый правый край логотипа и числовых значений, отдельный столбец 112px для действий. «Вернуть» 96px и не выходит за ячейку. Активные и удалённые сохраняют высоту панели выбора; в архиве нет действий над активным выбором. Подсказка дополнительных сетей располагается на строке сети, не сдвигает сумму.
+
+---
+
 ## Единый интерфейс счетов и статусов
 
 Схема счетов показывает только активные связи. У карточек одинаковая высота и одинаковый набор строк: владелец, пополнение, адрес Polymarket, торговый доступ, действие. Архив доступен в «Кошельки → Удалённые», но не загромождает схему. Сеть Main находится в выровненной строке «Пополнение»; повторяющий текст «Запомнено» убран. В заголовках таблицы кошельков — только официальные логотипы MetaMask и Polymarket с доступными именами. Статусы имеют одинаковые компактные размеры и точку, не растягиваются на ширину ячейки. InfoTip — центрированная круглая кнопка 24px, иконка 16px, подсказка привязана к ней и ограничена экраном.
@@ -72,12 +80,9 @@ Lightweight Charts: точные сегменты, crosshair, tooltip, zoom/rese
 
 Поддерживаются канонические и локализованные ссылки /event/, /market/, /sports/ и /esports/, в том числе присланные пользователем CS2-матчи. Только публичное чтение Gamma/CLOB, сервер валидирует host/path, неизвестным рынкам не генерируются котировки. На событии по умолчанию выбирается основной матч, а не первая карта. Реальные котировки — снимок с кнопкой обновления. Исполнение и кошельки остаются локальными; подключение настоящей торговли не было частью задания.
 
-
 Live market data uses the public Polymarket WebSocket, never 15-second quote polling. Preserve drafts, wallet checks, individual allocations, limit price and chart zoom during updates/reconnect. Distinguish connecting/live/reconnecting/offline and wait for full snapshots before accepting deltas. Agentation is enabled in signed-in desktop workspaces, including production; annotations stay local and the optional agent sync uses the loopback endpoint 127.0.0.1:4747.
 
-
 Latest Page Feedback (supersedes earlier header/number notes): workspace avatar, search, notifications, workspace breadcrumb, Overview date and New trade action are removed. Keep compact page spacing, theme/settings controls and mobile More navigation. Show periods with a space and lowercase Russian unit. CounterText/CounterScope animate financial values/counts at entry and update with accurate accessible copies and stable width; editable values/identifiers/dates are static. Keep metric typography isolated from label CSS. Funding adjacent amount/select controls share 42px height. Mesh drift GLSL remains, compilation/render in an OffscreenCanvas Worker, 160k pixels /30fps; same-palette CSS fills the card from its first paint.
-
 
 Latest reference-led polish: a persistent violet Mesh drift background spans every route. Keep working panels opaque. Use explicit near-white/lilac page colors in light mode and subdued plum/graphite in dark; CSS supplies the first frame and fallback. Page canvas: 240000 pixels maximum, 20 fps, time scale .12; capital canvas: 160000 pixels, 30 fps. Both compile/render in a Worker, pause while hidden, and freeze for reduced motion. Never mount a canvas per metric card.
 
@@ -129,13 +134,13 @@ Funding token identity: show native USDC and Polygon USDC.e as separate asset/ne
 
 The only navigation entry for orders and holdings is **Мои ставки** (`/positions`). Both tables are visible on that page; `/orders` redirects there. Settings has no UI or navigation entry; `/settings` redirects to the overview, with saved execution preferences retained.
 
-| Before | After | Reason |
-| --- | --- | --- |
-| Separate order and position pages | One page with order execution and purchased shares | Manage an order and sell holdings in one place |
-| Legacy hidden-position controls | No hidden section or hide actions | Completed positions have their own explicit state |
-| Resolved zero-value token residue | Pruned from verified snapshots, remaining loss moved into completed PnL | Remove untradeable remnants without altering the financial result |
-| Initial rolling-number animation | Stable initial values; changes animate only after data updates | Avoid flicker on route changes |
-| Token list changed table row heights | One primary token/network with remaining balances in a tooltip | Keep wallet rows stable during refresh |
-| API setup button repeated per wallet | Wallet name opens a structured modal; aligned menu and removal controls | Keep daily actions compact |
+| Before                               | After                                                                   | Reason                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Separate order and position pages    | One page with order execution and purchased shares                      | Manage an order and sell holdings in one place                    |
+| Legacy hidden-position controls      | No hidden section or hide actions                                       | Completed positions have their own explicit state                 |
+| Resolved zero-value token residue    | Pruned from verified snapshots, remaining loss moved into completed PnL | Remove untradeable remnants without altering the financial result |
+| Initial rolling-number animation     | Stable initial values; changes animate only after data updates          | Avoid flicker on route changes                                    |
+| Token list changed table row heights | One primary token/network with remaining balances in a tooltip          | Keep wallet rows stable during refresh                            |
+| API setup button repeated per wallet | Wallet name opens a structured modal; aligned menu and removal controls | Keep daily actions compact                                        |
 
 Wallet avatars use a curated library of 50 Lucide icons and a stable assignment by wallet identity. No external image requests. Metric cards share a compact height and fixed help-icon placement. Account connections have a subtle three-second line pulse, disabled with reduced motion. Funding and activity use the same borders, typography and spacing as account management.

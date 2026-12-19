@@ -255,7 +255,10 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
               </option>
             ))}
           </Select>
-          <Button onClick={() => setGroup(true)} disabled={!selected.length}>
+          <Button
+            onClick={() => setGroup(true)}
+            disabled={archived || !selected.length}
+          >
             <Plus size={15} />
             {ru("Save group")}
           </Button>
@@ -275,25 +278,33 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
         <ErrorMessage>{connectionError}</ErrorMessage>
         <div className="selection-toolbar">
           <span>
-            <CounterText>{selected.length}</CounterText>
-            {ru(" selected")}
+            {archived ? (
+              "Удалённые подключения"
+            ) : (
+              <>
+                <CounterText>{selected.length}</CounterText>
+                {ru(" selected")}
+              </>
+            )}
           </span>
-          <div>
-            <Button
-              variant="ghost"
-              onClick={() =>
-                store.select(rows.filter((w) => w.enabled).map((w) => w.id))
-              }
-            >
-              {ru("Select all shown")}
-            </Button>
-            <Button variant="ghost" onClick={() => store.select([])}>
-              {ru("Clear")}
-            </Button>
-            <Link className="button primary" href="/trade">
-              {ru("Trade selected")}
-            </Link>
-          </div>
+          {!archived && (
+            <div>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  store.select(rows.filter((w) => w.enabled).map((w) => w.id))
+                }
+              >
+                {ru("Select all shown")}
+              </Button>
+              <Button variant="ghost" onClick={() => store.select([])}>
+                {ru("Clear")}
+              </Button>
+              <Link className="button primary" href="/trade">
+                {ru("Trade selected")}
+              </Link>
+            </div>
+          )}
         </div>
         <div
           className="wallet-table-slot"
@@ -310,6 +321,18 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           {rows.length ? (
             <div className="table-wrap">
               <table className="data-table wallets-table">
+                <colgroup>
+                  <col className="wallet-col-check" />
+                  <col className="wallet-col-name" />
+                  <col className="wallet-col-equity" />
+                  <col className="wallet-col-metamask" />
+                  <col className="wallet-col-available" />
+                  <col className="wallet-col-reserved" />
+                  <col className="wallet-col-pnl" />
+                  <col className="wallet-col-counts" />
+                  <col className="wallet-col-status" />
+                  <col className="wallet-col-actions" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th className="check-cell">
@@ -350,22 +373,27 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                     </th>
                     <th>
                       <button
+                        className="wallet-column-heading"
+                        aria-label="Сортировать по балансу Polymarket"
                         onClick={() => {
                           setSort("equity");
                           setDescending(!descending);
                         }}
                       >
-                        <ProviderBrand provider="polymarket" iconOnly />
                         <ArrowUpDown size={12} />
+                        <ProviderBrand provider="polymarket" iconOnly />
                       </button>
                     </th>
                     <th>
-                      <ProviderBrand provider="metamask" iconOnly />
-                      <InfoTip label="Что показано в MetaMask">
-                        USDC и USDC.e на адресе владельца: Polygon, Ethereum,
-                        Arbitrum и Base. ETH, POL и другие токены сюда не
-                        входят. Это отдельные деньги, они ещё не на Polymarket.
-                      </InfoTip>
+                      <span className="wallet-column-heading">
+                        <InfoTip label="Что показано в MetaMask">
+                          USDC и USDC.e на адресе владельца: Polygon, Ethereum,
+                          Arbitrum и Base. ETH, POL и другие токены сюда не
+                          входят. Это отдельные деньги, они ещё не на
+                          Polymarket.
+                        </InfoTip>
+                        <ProviderBrand provider="metamask" iconOnly />
+                      </span>
                     </th>
                     <th>Можно поставить</th>
                     <th>В заявках</th>
@@ -465,6 +493,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                         <td className="row-menu">
                           {w.archived ? (
                             <Button
+                              className="wallet-restore-action"
                               disabled={connectionBusy}
                               onClick={() => void restore(w.id)}
                             >

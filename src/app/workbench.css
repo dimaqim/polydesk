@@ -1154,27 +1154,6 @@ body {
   align-items: center;
   gap: 8px;
 }
-.metamask-balance {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-end;
-  min-width: 100px;
-}
-.metamask-balance > span {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.metamask-balance strong {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.metamask-balance small {
-  font-size: 0.6875rem;
-  color: var(--muted);
-}
 .account-funding-flow .provider-brand {
   font-size: 0.875rem;
 }
@@ -1571,11 +1550,14 @@ body {
   place-items: center;
   border-radius: 11px;
   color: var(--text);
-  background: color-mix(in srgb, var(--wallet-color) 12%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--wallet-color) 24%, var(--border));
+  background: transparent;
+  border: 0;
 }
-.wallet-mark > svg {
-  color: color-mix(in srgb, var(--wallet-color) 70%, var(--text));
+.wallet-mark > .wallet-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   flex: none;
 }
 .overview-sidebar:has(> .capital-portrait:only-child) {
@@ -2032,7 +2014,7 @@ body {
 }
 .wallets-panel .wallets-table {
   width: 100%;
-  min-width: 1000px;
+  min-width: 1200px;
   table-layout: fixed;
 }
 .wallets-panel .wallets-table th {
@@ -2042,35 +2024,75 @@ body {
   padding: 8px;
   vertical-align: middle;
 }
-.wallets-panel .wallets-table th:nth-child(1) {
-  width: 4%;
+.wallets-table .wallet-col-check {
+  width: 40px;
 }
-.wallets-panel .wallets-table th:nth-child(2) {
-  width: 17%;
+.wallets-table .wallet-col-name {
+  width: 168px;
 }
-.wallets-panel .wallets-table th:nth-child(3) {
-  width: 11%;
+.wallets-table .wallet-col-equity {
+  width: 96px;
 }
-.wallets-panel .wallets-table th:nth-child(4) {
-  width: 12%;
+.wallets-table .wallet-col-metamask {
+  width: 136px;
 }
-.wallets-panel .wallets-table th:nth-child(5) {
-  width: 10%;
+.wallets-table .wallet-col-available {
+  width: 112px;
 }
-.wallets-panel .wallets-table th:nth-child(6) {
-  width: 9%;
+.wallets-table .wallet-col-reserved {
+  width: 88px;
 }
-.wallets-panel .wallets-table th:nth-child(7) {
-  width: 11%;
+.wallets-table .wallet-col-pnl {
+  width: 120px;
 }
-.wallets-panel .wallets-table th:nth-child(8) {
-  width: 7%;
+.wallets-table .wallet-col-counts {
+  width: 96px;
 }
-.wallets-panel .wallets-table th:nth-child(9) {
-  width: 12%;
+.wallets-table .wallet-col-status {
+  width: 132px;
 }
-.wallets-panel .wallets-table th:nth-child(10) {
-  width: 7%;
+.wallets-table .wallet-col-actions {
+  width: 112px;
+}
+.wallets-panel .wallets-table th:nth-child(n + 3):nth-child(-n + 8),
+.wallets-panel .wallets-table td:nth-child(n + 3):nth-child(-n + 8) {
+  text-align: right;
+}
+.wallets-panel .wallets-table th:nth-child(9),
+.wallets-panel .wallets-table.data-table td:nth-child(9) {
+  text-align: left;
+  padding-left: 16px;
+}
+.wallets-panel .wallets-table .check-cell {
+  padding-inline: 12px 8px;
+}
+.wallet-column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+}
+.wallets-panel .wallets-table th .info-tip {
+  margin: 0;
+}
+.wallets-panel .selection-toolbar {
+  min-height: 52px;
+}
+.wallets-panel .wallets-table .wallet-restore-action {
+  width: 96px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  font-size: 13px;
+  gap: 6px;
+  justify-content: center;
+}
+.wallet-restore-action svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 .wallets-panel .wallets-table tbody tr {
   height: 64px;
@@ -2129,10 +2151,6 @@ body {
   height: 16px;
   stroke-width: 1.75;
 }
-.wallets-panel .wallets-table th .info-tip {
-  margin-left: 4px;
-  vertical-align: middle;
-}
 .metamask-balance {
   height: 42px;
   min-height: 42px;
@@ -2154,14 +2172,20 @@ body {
   line-height: 1.35;
 }
 .metamask-primary > small {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 20px;
+  margin-top: 0;
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--muted);
 }
-.metamask-balance > .info-tip {
+.metamask-primary .info-tip {
   margin-left: 0;
 }
-.metamask-balance > .info-tip > button {
+.metamask-primary .info-tip > button {
   width: 20px;
   min-height: 20px;
   height: 20px;

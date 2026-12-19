@@ -7,3 +7,5 @@ Latest learned constraints, November 28, 2026: the user rejected tiny text, flat
 Shader identity: use the user-supplied 21st.dev Mesh drift code in the capital card and a persistent ambient page background, explicit deep plum palette in dark mode and near-white/lilac in light. Never parse computed CSS hex values for shader uniforms. Preserve opaque panel surfaces, visibility pausing and static reduced motion. Both variants render off-thread with separate bounded pixel/frame budgets.
 
 Authority for implementation and responsive composition: DESIGN.md.
+
+Latest correction, December 19, 2026: wallet avatars must be colourful dimensional characters/objects (game-like PNG artwork), not Lucide/outline icons or monograms. User explicitly chose this style. Use the local curated Microsoft Fluent 3D assets; keep interface actions in Lucide. Align financial header content with the right edge of its values, not merely the cell boxes. Test populated archived-wallet rows: restore buttons must stay inside their column and table at desktop widths.

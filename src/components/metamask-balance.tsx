@@ -77,29 +77,31 @@ export function MetaMaskBalance({
               : "—"}
         </strong>
         <small>
-          {primary?.network ??
-            (entry && !unknown.length
-              ? "Нет средств"
-              : loading
-                ? "Проверяем"
-                : "Нет данных")}
+          {(!!error || unknown.length > 0 || positive.length > 1) && (
+            <InfoTip label="Балансы MetaMask по сетям">
+              <div className="metamask-balance-details">
+                {entry?.balances.map((b) => (
+                  <div key={b.chainId + b.symbol}>
+                    {b.symbol} · {b.network}:{" "}
+                    {b.amount === null
+                      ? "не удалось проверить"
+                      : number(b.amount, 4)}
+                  </div>
+                ))}
+                {error && <div>{error}</div>}
+              </div>
+            </InfoTip>
+          )}
+          <span>
+            {primary?.network ??
+              (entry && !unknown.length
+                ? "Нет средств"
+                : loading
+                  ? "Проверяем"
+                  : "Нет данных")}
+          </span>
         </small>
       </span>
-      {(!!error || unknown.length > 0 || positive.length > 1) && (
-        <InfoTip label="Балансы MetaMask по сетям">
-          <div className="metamask-balance-details">
-            {entry?.balances.map((b) => (
-              <div key={b.chainId + b.symbol}>
-                {b.symbol} · {b.network}:{" "}
-                {b.amount === null
-                  ? "не удалось проверить"
-                  : number(b.amount, 4)}
-              </div>
-            ))}
-            {error && <div>{error}</div>}
-          </div>
-        </InfoTip>
-      )}
     </div>
   );
 }

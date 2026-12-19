@@ -1,115 +1,78 @@
-import {
-  Cat,
-  Dog,
-  Bird,
-  Fish,
-  Rabbit,
-  Squirrel,
-  Turtle,
-  Snail,
-  PawPrint,
-  Origami,
-  Feather,
-  Leaf,
-  Flower,
-  Flower2,
-  Clover,
-  Sprout,
-  Trees,
-  TreePine,
-  Mountain,
-  Sun,
-  Moon,
-  Cloud,
-  Snowflake,
-  Flame,
-  Droplet,
-  Waves,
-  Wind,
-  Earth,
-  Orbit,
-  Telescope,
-  Compass,
-  Anchor,
-  Sailboat,
-  Ship,
-  Rocket,
-  Plane,
-  Car,
-  TrainFront,
-  Bike,
-  Music,
-  Guitar,
-  Headphones,
-  Camera,
-  Gamepad2,
-  Joystick,
-  Crown,
-  Gem,
-  Shield,
-  KeyRound,
-  Lightbulb,
-} from "lucide-react";
-export const walletIcons = [
-  Cat,
-  Dog,
-  Bird,
-  Fish,
-  Rabbit,
-  Squirrel,
-  Turtle,
-  Snail,
-  PawPrint,
-  Origami,
-  Feather,
-  Leaf,
-  Flower,
-  Flower2,
-  Clover,
-  Sprout,
-  Trees,
-  TreePine,
-  Mountain,
-  Sun,
-  Moon,
-  Cloud,
-  Snowflake,
-  Flame,
-  Droplet,
-  Waves,
-  Wind,
-  Earth,
-  Orbit,
-  Telescope,
-  Compass,
-  Anchor,
-  Sailboat,
-  Ship,
-  Rocket,
-  Plane,
-  Car,
-  TrainFront,
-  Bike,
-  Music,
-  Guitar,
-  Headphones,
-  Camera,
-  Gamepad2,
-  Joystick,
-  Crown,
-  Gem,
-  Shield,
-  KeyRound,
-  Lightbulb,
+import Image from "next/image";
+
+/** Local Microsoft Fluent 3D PNGs; attribution lives beside the assets. */
+export const walletAvatars = [
+  "robot",
+  "alien",
+  "fox",
+  "tiger-face",
+  "unicorn",
+  "dragon-face",
+  "panda",
+  "koala",
+  "lion",
+  "monkey-face",
+  "cat-face",
+  "dog-face",
+  "raccoon",
+  "wolf",
+  "bear",
+  "hamster",
+  "rabbit-face",
+  "penguin",
+  "owl",
+  "octopus",
+  "spouting-whale",
+  "shark",
+  "turtle",
+  "butterfly",
+  "lady-beetle",
+  "hedgehog",
+  "t-rex",
+  "sauropod",
+  "parrot",
+  "peacock",
+  "rocket",
+  "flying-saucer",
+  "satellite",
+  "racing-car",
+  "motorcycle",
+  "helicopter",
+  "sailboat",
+  "crown",
+  "gem-stone",
+  "video-game",
+  "joystick",
+  "headphone",
+  "camera",
+  "crystal-ball",
+  "compass",
+  "fire",
+  "glowing-star",
+  "basketball",
+  "soccer-ball",
+  "four-leaf-clover",
 ] as const;
-/** Stable decoration: the wallet identity, rather than its editable name, selects the icon. */
-export function walletIconIndex(identity: string) {
+
+/** The wallet ID, rather than its editable name, keeps the avatar stable. */
+export function walletAvatarIndex(identity: string) {
   let value = 0;
   for (const char of identity.toLowerCase())
     value = (Math.imul(value, 31) + char.charCodeAt(0)) >>> 0;
-  return value % walletIcons.length;
+  return value % walletAvatars.length;
 }
 export function WalletAvatar({ identity }: { identity: string }) {
-  const Icon = walletIcons[walletIconIndex(identity)];
-  return <Icon size={21} strokeWidth={1.75} aria-hidden="true" />;
+  const avatar = walletAvatars[walletAvatarIndex(identity)];
+  return (
+    <Image
+      className="wallet-avatar-image"
+      src={`/wallet-avatars/${avatar}.png`}
+      alt=""
+      aria-hidden="true"
+      width={36}
+      height={36}
+      unoptimized
+      draggable={false}
+    />
+  );
 }

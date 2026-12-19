@@ -1475,6 +1475,19 @@ test("four-account trading management and unified bets stay aligned across deskt
   state.snapshots = [];
   state.funding = [];
   state.rules = [];
+  // A populated archive exercises the restore control, not only an empty state.
+  state.wallets.push(
+    ...Array.from({ length: 5 }, (_, i) => ({
+      ...state.wallets[0],
+      id: crypto.randomUUID(),
+      name: `Удалённый ${i + 1}`,
+      tradingWalletAddress: `0x${String(i + 5).repeat(40)}`,
+      archived: true,
+      enabled: false,
+      cash: 0,
+      realized: 0,
+    })),
+  );
   let revision = 1;
   await context.route("**/api/workspace", async (route) => {
     if (route.request().method() === "POST") {
@@ -1719,8 +1732,82 @@ test("four-account trading management and unified bets stay aligned across deskt
   await expect(page.getByText("0 USDC / USDC.e", { exact: true })).toHaveCount(
     0,
   );
+  // Header controls and monetary values share a right edge. Checking cell boxes
+  // alone misses the original bug: the boxes aligned, their contents did not.
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    const geometry = await page.locator(".wallets-table").evaluate((table) => {
+      const heads = table.querySelectorAll("thead th");
+      const rows = table.querySelectorAll("tbody tr");
+      const poly = heads[2]
+        .querySelector(".provider-logo")!
+        .getBoundingClientRect();
+      const meta = heads[3]
+        .querySelector(".provider-logo")!
+        .getBoundingClientRect();
+      return Array.from(rows).map((row) => {
+        const money = row.children[2]
+          .querySelector(".counter-text")!
+          .getBoundingClientRect();
+        const balance = row.children[3]
+          .querySelector("strong")!
+          .getBoundingClientRect();
+        const statusCell = row.children[8];
+        const status = statusCell
+          .querySelector(".badge")!
+          .getBoundingClientRect();
+        const statusHead = heads[8].getBoundingClientRect();
+        return [
+          Math.abs(poly.right - money.right),
+          Math.abs(meta.right - balance.right),
+          Math.abs(
+            status.left -
+              statusHead.left -
+              parseFloat(getComputedStyle(heads[8]).paddingLeft),
+          ),
+        ];
+      });
+    });
+    expect(geometry.flat().every((delta) => delta <= 1)).toBe(true);
+    const images = await page
+      .locator(".wallets-table .wallet-avatar-image")
+      .evaluateAll((ns) =>
+        ns.every(
+          (n) =>
+            n instanceof HTMLImageElement && n.complete && n.naturalWidth > 0,
+        ),
+      );
+    expect(images).toBe(true);
+  }
+  await page.setViewportSize({ width: 1506, height: 749 });
   const tableTop = await page.locator(".wallet-table-slot").boundingBox();
   await page.getByRole("button", { name: "Удалённые", exact: true }).click();
+  await expect(page.locator(".wallet-restore-action")).toHaveCount(5);
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    const contained = await page
+      .locator(".wallets-table tbody tr")
+      .evaluateAll((rows) =>
+        rows.every((row) => {
+          const cell = row.lastElementChild!.getBoundingClientRect();
+          const button = row
+            .querySelector(".wallet-restore-action")!
+            .getBoundingClientRect();
+          const table = row.closest("table")!.getBoundingClientRect();
+          return (
+            button.left >= cell.left &&
+            button.right <= cell.right &&
+            button.right <= table.right
+          );
+        }),
+      );
+    expect(contained).toBe(true);
+  }
+  await page.setViewportSize({ width: 1506, height: 749 });
+  await page.screenshot({
+    path: "qa/Кошельки архив.png",
+    animations: "disabled",
+  });
   const archiveTop = await page.locator(".wallet-table-slot").boundingBox();
   expect(archiveTop!.y).toBeCloseTo(tableTop!.y, 0);
   expect(Math.abs(archiveTop!.height - tableTop!.height)).toBeLessThanOrEqual(
