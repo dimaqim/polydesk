@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fundingSourceSchema } from "./bridge";
 import { tradeDraftSchema } from "./trade-draft";
 import type { State } from "./types";
+import { assertOrderQuantities, normalizeBudgetBuy } from "./order-quantity";
 const num = z.number().finite();
 const nonnegative = num.nonnegative();
 const id = z.string().min(1).max(200);
@@ -112,6 +113,7 @@ const schema = z.object({
       z.object({
         id,
         batchId: id,
+        originalQuantity: nonnegative.optional(),
         walletId: id,
         marketId: id,
         outcomeId: id,
@@ -246,8 +248,13 @@ const schema = z.object({
   }),
   processed: z.array(id).max(100000),
 });
-export function migrate(raw: unknown): State {
+export function migrate(
+  raw: unknown,
+  options?: { venueSnapshots?: boolean },
+): State {
   const s = schema.parse(raw) as State;
+  // Only the server snapshot reader enables compatibility for historical venue records.
+  if (options?.venueSnapshots) s.orders = s.orders.map(normalizeBudgetBuy);
   if (new Set(s.wallets.map((w) => w.id)).size !== s.wallets.length)
     throw Error("Duplicate wallet IDs.");
   for (const item of [...s.orders, ...s.positions, ...s.rules]) {
@@ -278,13 +285,7 @@ export function migrate(raw: unknown): State {
     ].some((id) => !s.wallets.some((w) => w.id === id))
   )
     throw Error("Unknown wallet selection.");
-  for (const o of s.orders)
-    if (
-      Math.abs(o.quantity - o.filled - o.remaining) > 0.001 ||
-      o.filled > o.quantity + 0.001 ||
-      (o.active && !["Open", "Partial"].includes(o.status))
-    )
-      throw Error("Inconsistent order quantities or status.");
+  for (const o of s.orders) assertOrderQuantities(o);
   return s;
 }
 export const localPersistenceProvider = {

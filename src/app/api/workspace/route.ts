@@ -32,7 +32,11 @@ export async function GET(request: Request) {
       { status: 503, headers },
     );
   try {
-    workspaceFromCloud(data);
+    const workspace = workspaceFromCloud(data);
+    return Response.json(
+      { ...data, orders: workspace.data.orders },
+      { headers },
+    );
   } catch {
     return Response.json(
       {
@@ -42,7 +46,6 @@ export async function GET(request: Request) {
       { status: 422, headers },
     );
   }
-  return Response.json(data, { headers });
 }
 export async function POST(request: Request) {
   if (!sameOrigin(request))

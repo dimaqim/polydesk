@@ -65,12 +65,15 @@ export function workspaceFromCloud(raw: unknown): {
   )
     throw Error("Сервер вернул некорректное рабочее пространство.");
   const preferences = source.preferences ?? {};
-  const data = migrate({
-    ...emptyWorkspace(),
-    ...source,
-    ...preferences,
-    settings: { ...DEFAULT_SETTINGS, ...preferences.settings },
-  });
+  const data = migrate(
+    {
+      ...emptyWorkspace(),
+      ...source,
+      ...preferences,
+      settings: { ...DEFAULT_SETTINGS, ...preferences.settings },
+    },
+    { venueSnapshots: true },
+  );
   const activeIds = new Set(
     data.wallets.filter((w) => !w.archived).map((w) => w.id),
   );

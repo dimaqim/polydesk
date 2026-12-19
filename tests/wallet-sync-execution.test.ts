@@ -275,3 +275,79 @@ it("never attributes another wallet's order to the authenticated account", async
   expect(mocks.snapshot.mock.calls[0][1].p_orders).toEqual([]);
   expect((await response.json()).verifiedOrderIds).toEqual([]);
 });
+it("stores the actual extra shares of a budget market BUY without an impossible overfill", async () => {
+  mocks.order.mockResolvedValue({
+    ...venueOrder,
+    orderType: "FOK",
+    price: "0.76",
+    originalSize: "3.8947",
+    sizeMatched: "3.946664",
+  });
+  mocks.trades.mockResolvedValue([
+    {
+      id: "budget-fill",
+      takerOrderId: orderId,
+      assetId: "asset",
+      side: "BUY",
+      price: "0.75",
+      size: "3.946664",
+      status: "CONFIRMED",
+      updatedAt: "2026-12-19T01:55:49Z",
+      makerOrders: [],
+    },
+  ]);
+  expect((await POST(request())).status).toBe(200);
+  expect(mocks.snapshot.mock.calls[0][1].p_orders[0]).toMatchObject({
+    type: "Market",
+    tif: "FOK",
+    originalQuantity: 3.8947,
+    quantity: 3.946664,
+    filled: 3.946664,
+    remaining: 0,
+    status: "Filled",
+    active: false,
+    averagePrice: 0.75,
+  });
+});
+it("does not persist impossible share-based limit overfills", async () => {
+  mocks.order.mockResolvedValue({
+    ...venueOrder,
+    originalSize: "3",
+    sizeMatched: "4",
+  });
+  expect((await POST(request())).status).toBe(200);
+  expect(mocks.snapshot.mock.calls[0][1].p_orders).toEqual([]);
+});
+it("re-reads an older completed budget BUY whose estimated quantity is below its fills", async () => {
+  mocks.previous.mockReturnValue([
+    {
+      id: orderId,
+      payload: {
+        source: "Polymarket",
+        type: "Market",
+        tif: "FOK",
+        side: "Buy",
+        status: "Filled",
+        active: false,
+        remaining: 0,
+        quantity: 3.8947,
+        filled: 3.946664,
+        averagePrice: 0.75,
+      },
+    },
+  ]);
+  mocks.order.mockResolvedValue({
+    ...venueOrder,
+    orderType: "FOK",
+    price: "0.76",
+    originalSize: "3.8947",
+    sizeMatched: "3.946664",
+  });
+  expect((await POST(request())).status).toBe(200);
+  expect(mocks.order).toHaveBeenCalledWith({ orderId });
+  expect(mocks.snapshot.mock.calls[0][1].p_orders[0]).toMatchObject({
+    quantity: 3.946664,
+    filled: 3.946664,
+    originalQuantity: 3.8947,
+  });
+});

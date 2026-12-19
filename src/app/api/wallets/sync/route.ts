@@ -21,6 +21,11 @@ import { z } from "zod";
 import type { Market, Order, Position } from "@/domain/types";
 import { verifiedOrderAverage } from "@/domain/order-execution";
 import { reconcileSettledOrder } from "@/domain/settled-order";
+import {
+  assertOrderQuantities,
+  normalizeBudgetBuy,
+  isBudgetBuyOverfill,
+} from "@/domain/order-quantity";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const input = z.object({
@@ -206,7 +211,11 @@ export async function POST(request: Request) {
           ...(previous.data ?? [])
             .filter((r) => {
               const order = r.payload as Order;
-              return order.active || (order.filled > 0 && !order.averagePrice);
+              return (
+                order.active ||
+                (order.filled > 0 && !order.averagePrice) ||
+                isBudgetBuyOverfill(order)
+              );
             })
             .map((r) => r.id),
         ]);
@@ -269,7 +278,7 @@ export async function POST(request: Request) {
               averagePrice = 0;
             }
           }
-          orders.push({
+          const snapshot = normalizeBudgetBuy({
             id: order.id,
             batchId:
               body.orderIds.includes(order.id) && body.operationId
@@ -313,6 +322,8 @@ export async function POST(request: Request) {
             history: [],
             fills: [],
           });
+          assertOrderQuantities(snapshot);
+          orders.push(snapshot);
         }
         // Credentials stay in this request; order status comes from authenticated venue reads.
       }

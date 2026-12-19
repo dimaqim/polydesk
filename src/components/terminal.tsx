@@ -301,23 +301,34 @@ export function Terminal() {
             <div className="workspace-error" role="alert">
               {ru(store.error)}
               <Button onClick={() => void useWorkspace.getState().retrySave()}>
-                Повторить сохранение
+                {store.ready ? "Повторить сохранение" : "Повторить загрузку"}
               </Button>
-              <IconButton
-                label={ru("Dismiss workspace error")}
-                onClick={store.dismissError}
-              >
-                <X size={16} />
-              </IconButton>
+              {store.ready && (
+                <IconButton
+                  label={ru("Dismiss workspace error")}
+                  onClick={store.dismissError}
+                >
+                  <X size={16} />
+                </IconButton>
+              )}
             </div>
           ),
         )}
         {!store.ready ? (
-          <div className="app-loading" role="status">
-            <div />
-            <div />
-            <span>{ru("Loading your workspace…")}</span>
-          </div>
+          store.error ? (
+            <div className="panel workspace-load-failure">
+              <h2>Не удалось загрузить кабинет</h2>
+              <p>
+                Обновление данных прервалось. Повторите загрузку кнопкой выше.
+              </p>
+            </div>
+          ) : (
+            <div className="app-loading" role="status">
+              <div />
+              <div />
+              <span>{ru("Loading your workspace…")}</span>
+            </div>
+          )
         ) : (
           <CounterScope key={current}>
             <div className="page-content">

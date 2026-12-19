@@ -80,6 +80,8 @@ export interface Fill {
   time: string;
 }
 export interface Order {
+  /** Original venue share estimate retained when a budget BUY receives extra shares. */
+  originalQuantity?: number;
   id: string;
   batchId: string;
   walletId: string;

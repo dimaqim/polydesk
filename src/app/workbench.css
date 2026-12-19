@@ -863,3 +863,14 @@ body {
   overflow-wrap: normal;
   word-break: normal;
 }
+.workspace-load-failure {
+  padding: 24px;
+}
+.workspace-load-failure h2 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+}
+.workspace-load-failure p {
+  margin: 0;
+  color: var(--muted);
+}

@@ -1364,3 +1364,44 @@ test("desktop stream keeps its book through stale workspace reads and genuine em
     animations: "disabled",
   });
 });
+
+test("workspace read errors stop the loading screen and can be retried without saving or placing orders", async ({
+  page,
+  context,
+}) => {
+  let fail = true;
+  let writes = 0;
+  await context.route("**/api/workspace", async (route) => {
+    if (route.request().method() !== "GET") {
+      writes++;
+      return route.continue();
+    }
+    if (fail)
+      return route.fulfill({
+        status: 422,
+        json: {
+          error:
+            "Сохранённые данные требуют проверки. Обратитесь к администратору.",
+        },
+      });
+    return route.continue();
+  });
+  await page.goto("/login");
+  await page.getByLabel("Электронная почта", { exact: true }).fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Не удалось загрузить кабинет",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".app-loading")).toHaveCount(0);
+  fail = false;
+  await page
+    .getByRole("button", { name: "Повторить загрузку", exact: true })
+    .click();
+  await expect(page.locator(".page-content")).toBeVisible();
+  await expect(page.locator(".workspace-error")).toHaveCount(0);
+  expect(writes).toBe(0);
+});
