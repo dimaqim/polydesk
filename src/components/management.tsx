@@ -11,12 +11,18 @@ import {
   walletStats,
 } from "@/domain/engine";
 import { useWorkspace } from "@/domain/store";
+import {
+  cycleOrderSort,
+  sortOrders,
+  type OrderSort,
+  type OrderSortKey,
+} from "@/domain/order-sort";
 import type { OrderType } from "@/domain/types";
 import { orderTypeName, ru } from "@/lib/locale";
 import {
   ArrowUpDown,
+  X,
   Copy,
-  Download,
   Plus,
   RefreshCw,
   Trash2,
@@ -36,10 +42,8 @@ import {
   Button,
   cents,
   CheckBox,
-  csv,
   dateTime,
   DetailRow,
-  download,
   Empty,
   ErrorMessage,
   Field,
@@ -783,69 +787,33 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
 export function OrdersPage() {
   const store = useWorkspace();
   const s = store.data;
-  const { search, setSearch, filter, setFilter } = useFilters("orders");
-  const [wallet, setWallet] = useState("All");
-  const [sort, setSort] = useState("Newest");
-  const [group, setGroup] = useState("None");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [sort, setSort] = useState<OrderSort>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [cancel, setCancel] = useState<string[]>([]);
   const [edit, setEdit] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [error, setError] = useState("");
-  const rows = s.orders
-    .filter(
-      (o) =>
-        (filter === "All" ||
-          (filter === "Active" && o.active) ||
-          o.status === filter) &&
-        (wallet === "All" || o.walletId === wallet) &&
-        (
-          ru(getOutcome(s, o.marketId, o.outcomeId).market.name) +
-          " " +
-          o.id +
-          " " +
-          o.batchId
-        )
-          .toLowerCase()
-          .includes(search.toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort === "Price"
-        ? b.price - a.price
-        : sort === "Oldest"
-          ? a.created.localeCompare(b.created)
-          : b.created.localeCompare(a.created),
-    );
-  const groups =
-    group === "None"
-      ? [{ label: "", orders: rows }]
-      : Array.from(
-          new Set(
-            rows.map((o) =>
-              group === "Market"
-                ? o.marketId
-                : group === "Wallet"
-                  ? o.walletId
-                  : o.batchId,
-            ),
-          ),
-        ).map((id) => ({
-          label:
-            group === "Market"
-              ? s.markets.find((m) => m.id === id)!.shortName
-              : group === "Wallet"
-                ? s.wallets.find((w) => w.id === id)!.name
-                : `Batch ${id.slice(0, 8)}`,
-          orders: rows.filter(
-            (o) =>
-              (group === "Market"
-                ? o.marketId
-                : group === "Wallet"
-                  ? o.walletId
-                  : o.batchId) === id,
-          ),
-        }));
+  const rows = sortOrders(s.orders, sort);
+  const groups = [{ label: "", orders: rows }];
+  const sortHeader = (key: OrderSortKey, label: string) => (
+    <th
+      aria-sort={
+        sort?.key === key
+          ? sort.direction === 1
+            ? "descending"
+            : "ascending"
+          : "none"
+      }
+    >
+      <button
+        className="order-sort-button"
+        onClick={() => setSort(cycleOrderSort(sort, key))}
+      >
+        {label}
+        <ArrowUpDown size={12} aria-hidden="true" />
+      </button>
+    </th>
+  );
   const order = s.orders.find((o) => o.id === detail);
   return (
     <>
@@ -882,120 +850,7 @@ export function OrdersPage() {
         ]}
       />
       <AccountRefresh />
-      <Panel className="orders-panel">
-        <div className="filter-bar">
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            placeholder={ru("Search markets, orders or batches…")}
-          />
-          <Select
-            aria-label={ru("Order status filter")}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            {[
-              "All",
-              "Active",
-              "Filled",
-              "Partial",
-              "Open",
-              "Rejected",
-              "Cancelled",
-              "Expired",
-            ].map((v) => (
-              <option key={v} value={v}>
-                {ru(v)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={ru("Filter by wallet")}
-            value={wallet}
-            onChange={(e) => setWallet(e.target.value)}
-          >
-            <option value="All">{ru("All wallets")}</option>
-            {s.wallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {ru(w.name)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={ru("Group orders")}
-            value={group}
-            onChange={(e) => setGroup(e.target.value)}
-          >
-            {["None", "Market", "Wallet", "Batch"].map((v) => (
-              <option value={v} key={v}>
-                {ru("Group: ")}
-                {ru(v)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={ru("Sort orders")}
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            {["Newest", "Oldest", "Price"].map((v) => (
-              <option key={v} value={v}>
-                {ru(v)}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="selection-toolbar">
-          <span>
-            <CounterText>{rows.length}</CounterText>
-            {ru(" orders · ")}
-            <CounterText>{selected.length}</CounterText>
-            {ru(" selected")}
-          </span>
-          <div>
-            <Button
-              variant="ghost"
-              onClick={() =>
-                download(
-                  "polydesk-orders.csv",
-                  csv(
-                    rows.map((o) => ({
-                      id: o.id,
-                      batch: o.batchId,
-                      wallet: s.wallets.find((w) => w.id === o.walletId)?.name,
-                      market: getOutcome(s, o.marketId, o.outcomeId).market
-                        .name,
-                      side: o.side,
-                      status: o.status,
-                      quantity: o.quantity,
-                      filled: o.filled,
-                      remaining: o.remaining,
-                      limitPrice: o.type === "Limit" ? o.price : "",
-                      averageFillPrice:
-                        o.averagePrice > 0 ? o.averagePrice : "",
-                      fee: o.fee,
-                    })),
-                  ),
-                  "text/csv",
-                )
-              }
-            >
-              <Download size={14} />
-              {ru("Export")}
-            </Button>
-            <Button
-              variant="danger"
-              disabled={
-                !selected.some(
-                  (id) => s.orders.find((o) => o.id === id)?.active,
-                )
-              }
-              onClick={() => setCancel(selected)}
-            >
-              {ru("Cancel selected")}
-            </Button>
-          </div>
-        </div>
+      <Panel className="orders-panel orders-clean">
         {rows.length ? (
           groups.map((g) => (
             <div key={g.label}>
@@ -1013,36 +868,14 @@ export function OrdersPage() {
                 <table className="data-table orders-table">
                   <thead>
                     <tr>
-                      <th className="check-cell">
-                        <CheckBox
-                          checked={g.orders.every((o) =>
-                            selected.includes(o.id),
-                          )}
-                          onChange={() =>
-                            setSelected(
-                              g.orders.every((o) => selected.includes(o.id))
-                                ? selected.filter(
-                                    (id) => !g.orders.some((o) => o.id === id),
-                                  )
-                                : [
-                                    ...new Set([
-                                      ...selected,
-                                      ...g.orders.map((o) => o.id),
-                                    ]),
-                                  ],
-                            )
-                          }
-                          label={ru(`Select all ${g.label || "orders"}`)}
-                        />
-                      </th>
                       <th>{ru("Market / wallet")}</th>
                       <th>{ru("Outcome")}</th>
-                      <th>{ru("Side / type")}</th>
+                      {sortHeader("side", "Сторона / тип")}
                       <th>Лимит / исполнение</th>
-                      <th>Доли</th>
-                      <th>Исполнение</th>
+                      {sortHeader("quantity", "Доли")}
+                      {sortHeader("filled", "Исполнение")}
                       <th>{ru("Status")}</th>
-                      <th>{ru("Created")}</th>
+                      {sortHeader("created", "Создано")}
                       <th />
                     </tr>
                   </thead>
@@ -1054,23 +887,7 @@ export function OrdersPage() {
                         o.outcomeId,
                       );
                       return (
-                        <tr
-                          className={selected.includes(o.id) ? "selected" : ""}
-                          key={o.id}
-                        >
-                          <td className="check-cell">
-                            <CheckBox
-                              label={ru(`Select order ${o.id.slice(0, 8)}`)}
-                              checked={selected.includes(o.id)}
-                              onChange={() =>
-                                setSelected(
-                                  selected.includes(o.id)
-                                    ? selected.filter((x) => x !== o.id)
-                                    : [...selected, o.id],
-                                )
-                              }
-                            />
-                          </td>
+                        <tr key={o.id}>
                           <td className="primary-cell">
                             <button
                               className="market-cell"
@@ -1140,9 +957,21 @@ export function OrdersPage() {
                             <Status status={o.status} />
                           </td>
                           <td data-label={ru("Created")} className="muted">
-                            {ru(dateTime(o.created))}
+                            <time dateTime={o.created}>
+                              {ru(dateTime(o.created))}
+                            </time>
                           </td>
                           <td className="row-menu">
+                            {o.active && (
+                              <Button
+                                variant="ghost"
+                                className="icon-button"
+                                aria-label={`Отменить заявку ${o.id}`}
+                                onClick={() => setCancel([o.id])}
+                              >
+                                <X size={14} />
+                              </Button>
+                            )}
                             <Menu
                               items={[
                                 {
@@ -1180,9 +1009,7 @@ export function OrdersPage() {
         ) : (
           <Empty
             title={ru("No orders here yet")}
-            description={ru(
-              "Create a demo order in Trade, or change the filters.",
-            )}
+            description={ru("Создайте заявку на странице «Торговля».")}
             action={
               <Link className="button primary" href="/trade">
                 {ru("Open terminal")}
@@ -1307,7 +1134,6 @@ export function OrdersPage() {
               try {
                 await store.cancel(cancel);
                 setCancel([]);
-                setSelected([]);
               } catch (e) {
                 setError((e as Error).message);
               }

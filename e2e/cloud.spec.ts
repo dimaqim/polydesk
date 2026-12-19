@@ -1677,5 +1677,43 @@ test("four-account trading management, card contrast and reversible finished-pos
   expect(centering.width).toBe(centering.height);
   expect(centering.dx).toBeLessThanOrEqual(1);
   expect(centering.dy).toBeLessThanOrEqual(1);
+  await page.goto("/orders");
+  await expect(page.locator(".orders-clean tbody tr")).toHaveCount(5);
+  await expect(
+    page.locator(".orders-clean input, .orders-clean [role=combobox]"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Экспорт", exact: true }),
+  ).toHaveCount(0);
+  const sideHeader = page.getByRole("button", {
+    name: "Сторона / тип",
+    exact: true,
+  });
+  await sideHeader.click();
+  await expect(page.locator(".orders-clean tbody tr").first()).toContainText(
+    "Продажа",
+  );
+  await sideHeader.click();
+  await expect(page.locator(".orders-clean tbody tr").first()).toContainText(
+    "Покупка",
+  );
+  await sideHeader.click();
+  await expect(sideHeader.locator("..")).toHaveAttribute("aria-sort", "none");
+  for (const width of [1512, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 827 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+    const cells = await page
+      .locator(".orders-clean tr")
+      .evaluateAll((rows) =>
+        rows.map((r) => r.children[7].getBoundingClientRect().left),
+      );
+    expect(Math.max(...cells) - Math.min(...cells)).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({
+    path: "qa/Заявки чистая таблица.png",
+    animations: "disabled",
+  });
   expect(submissions).toBe(0);
 });

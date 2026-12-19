@@ -1394,3 +1394,107 @@ body {
   min-height: 48px;
   padding: 4px 8px;
 }
+.orders-panel.orders-clean .orders-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.orders-clean .orders-table th:nth-child(1) {
+  width: 23%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(2) {
+  width: 10%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(3) {
+  width: 11%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(4) {
+  width: 14%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(5) {
+  width: 7%;
+  text-align: right;
+}
+.orders-clean .orders-table th:nth-child(6) {
+  width: 11%;
+  text-align: right;
+}
+.orders-clean .orders-table th:nth-child(7) {
+  width: 11%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(8) {
+  width: 10%;
+  text-align: left;
+}
+.orders-clean .orders-table th:nth-child(9) {
+  width: 3%;
+  text-align: right;
+}
+.orders-panel.orders-clean .orders-table th {
+  padding: 12px 8px;
+  font-size: 0.75rem;
+  white-space: normal;
+  vertical-align: middle;
+}
+.orders-panel.orders-clean .orders-table td {
+  padding: 12px 8px;
+  font-size: 0.8125rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.orders-panel.orders-clean .orders-table td:nth-child(n) {
+  text-align: left;
+  white-space: normal;
+}
+.orders-panel.orders-clean .orders-table td:nth-child(5),
+.orders-panel.orders-clean .orders-table td:nth-child(6) {
+  text-align: right;
+}
+.orders-clean .order-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: inherit;
+  line-height: 1.4;
+  min-height: 28px;
+}
+.orders-clean th[aria-sort="descending"] .order-sort-button,
+.orders-clean th[aria-sort="ascending"] .order-sort-button {
+  color: var(--text);
+}
+.orders-clean .orders-table .market-cell {
+  gap: 8px;
+}
+.orders-clean .orders-table .market-cell > span:last-child {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.orders-clean .orders-table .market-mark {
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+}
+.orders-clean .orders-table td:nth-child(6) strong {
+  display: block;
+  font-weight: 500;
+}
+.orders-clean .orders-table td:nth-child(8) time {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: left;
+}
+.orders-clean .orders-table .row-menu {
+  display: table-cell;
+  text-align: center;
+}
+.orders-clean .orders-table .row-menu .button {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
