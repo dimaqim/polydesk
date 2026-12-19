@@ -9,6 +9,7 @@ export default defineConfig([
     "test-results/**",
     "playwright-report/**",
     ".agents/**",
+    "design-lab/vendor/**",
   ]),
   { rules: { "react-hooks/set-state-in-effect": "off" } },
 ]);

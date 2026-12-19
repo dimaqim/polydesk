@@ -14,6 +14,7 @@ it("rejects absent/wrong scheduler credentials before touching any queue", async
     "",
     "Bearer wrong",
     "Bearer test-worker-secreu",
+    `Bearer ${"é".repeat("test-worker-secret".length)}`,
   ]) {
     const r = await POST(
       new Request("https://polydesk.invalid/api/trade-queues/worker", {
