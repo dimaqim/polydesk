@@ -14,12 +14,10 @@ import {
   queueApi,
   queueControl,
   recoverQueueOrder,
-  requireQueueSessions,
   checkTradingRegion,
   startOrderQueueRunner,
   useOrderQueues,
   prepareQueueOrders,
-  preparedWalletIds,
   discardQueuePreparation,
 } from "@/domain/order-queue-client";
 import {
@@ -103,18 +101,10 @@ export function QueueLaunch({
     setError("");
     try {
       await checkTradingRegion();
-      await prepareQueueOrders(
-        preview.plan,
-        0,
-        preview.plan.steps,
-        setProgress,
-      );
-      requireQueueSessions(preview.plan);
       setStartAttempted(true);
       await queueApi({
         action: "start",
         token: preview.token,
-        preparedWalletIds: preparedWalletIds(preview.plan),
       });
       window.dispatchEvent(new Event("pd-queue-change"));
       setPreview(null);
@@ -190,9 +180,9 @@ export function QueueLaunch({
               ))}
             </ol>
             <p className="muted">
-              Следующий аккаунт — после полного исполнения предыдущего. Оставьте
-              вкладку открытой. При закрытии очередь остановится, уже
-              размещённая заявка останется на Polymarket.
+              Следующий аккаунт — после полного подтверждённого исполнения
+              предыдущего. Очередь работает на сервере, даже если закрыть
+              вкладку или выключить компьютер.
             </p>
             <p className="muted">
               На каждом выбранном Deposit Wallet должен быть включён постоянный
@@ -273,6 +263,9 @@ export function OrderQueuePanel() {
       />
       <div className="queue-body">
         <div className="queue-heading">
+          {q.execution === "server" && (
+            <Badge>На сервере · вкладку можно закрыть</Badge>
+          )}
           <div>
             <strong>{q.plan.marketName}</strong>
             <span>
@@ -317,7 +310,7 @@ export function OrderQueuePanel() {
           </ol>
         </details>
         <div className="queue-actions">
-          {!finished && (
+          {!finished && q.execution !== "server" && (
             <Button
               disabled={busy}
               onClick={() =>
@@ -355,7 +348,10 @@ export function OrderQueuePanel() {
               Пауза
             </Button>
           )}
-          {q.status === "Paused" && (
+          {(q.status === "Paused" ||
+            (q.execution === "server" &&
+              q.status === "NeedsReview" &&
+              step?.status === "Ready")) && (
             <Button
               disabled={busy}
               variant="primary"
@@ -407,7 +403,9 @@ export function OrderQueuePanel() {
             </Button>
           </div>
         )}
-        <ErrorMessage>{localError || (!finished ? error : "")}</ErrorMessage>
+        <ErrorMessage>
+          {localError || (!finished ? q.last_error || error : "")}
+        </ErrorMessage>
         {progress && <p role="status">{progress}</p>}
         {!finished && (
           <Link className="text-link" href="/wallets">

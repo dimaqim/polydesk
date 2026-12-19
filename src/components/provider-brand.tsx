@@ -19,13 +19,21 @@ export function ProviderLogo({
 }
 export function ProviderBrand({
   provider,
+  iconOnly = false,
 }: {
   provider: "metamask" | "polymarket";
+  iconOnly?: boolean;
 }) {
+  const name = provider === "metamask" ? "MetaMask" : "Polymarket";
   return (
-    <span className="provider-brand">
+    <span
+      className="provider-brand"
+      role={iconOnly ? "img" : undefined}
+      aria-label={iconOnly ? name : undefined}
+      title={iconOnly ? name : undefined}
+    >
       <ProviderLogo provider={provider} />
-      {provider === "metamask" ? "MetaMask" : "Polymarket"}
+      {!iconOnly && name}
     </span>
   );
 }

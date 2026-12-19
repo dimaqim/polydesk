@@ -14,6 +14,7 @@ export type QueueStep = {
     | "Submitting"
     | "Open"
     | "Partial"
+    | "Settling"
     | "Filled"
     | "Cancelled"
     | "Expired"
@@ -50,6 +51,9 @@ export type OrderQueue = {
   status:
     "Running" | "Paused" | "NeedsReview" | "Stopping" | "Stopped" | "Completed";
   revision: number;
+  execution?: "browser" | "server";
+  last_error?: string | null;
+  checked_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -153,6 +157,7 @@ export const queueStepLabel = (status: QueueStep["status"]) =>
     Submitting: "Отправка · не повторять",
     Open: "В стакане",
     Partial: "Частично исполнена",
+    Settling: "Исполнена · ждём подтверждение сделки",
     Filled: "Исполнена",
     Cancelled: "Отменена",
     Expired: "Истекла",

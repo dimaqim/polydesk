@@ -286,9 +286,14 @@ export async function queueControl(
   q: OrderQueue,
   action: "pause" | "resume" | "stop",
 ) {
-  if (action === "resume") requireQueueSessions(q.plan, q.cursor, q.steps);
+  if (action === "resume" && q.execution !== "server")
+    requireQueueSessions(q.plan, q.cursor, q.steps);
   const result = await queueApi({ action, id: q.id });
-  if (action === "stop" && result.queue.status === "Stopping")
+  if (
+    action === "stop" &&
+    result.queue.status === "Stopping" &&
+    q.execution !== "server"
+  )
     await cancelQueueOrder(result.queue);
   return result;
 }
@@ -327,6 +332,7 @@ export function startOrderQueueRunner(workspaceId: string) {
   let stream: Awaited<ReturnType<SecureClient["subscribe"]>> | undefined;
   let streamKey = "";
   let streaming = false;
+  let serverState = "";
   const epoch = walletSessionEpoch();
   const valid = () =>
     !stopped &&
@@ -390,6 +396,22 @@ export function startOrderQueueRunner(workspaceId: string) {
       for (const done of queues as OrderQueue[])
         if (["Stopped", "Completed"].includes(done.status))
           discardQueuePreparation(done.id);
+      const serverSnapshot = JSON.stringify(
+        (queues as OrderQueue[])
+          .filter((q) => q.execution === "server")
+          .map((q) => [
+            q.id,
+            q.cursor,
+            q.status,
+            q.steps.map((s) => [s.orderId, s.filled, s.status]),
+          ]),
+      );
+      if (serverState && serverState !== serverSnapshot)
+        void useWorkspace
+          .getState()
+          .refresh()
+          .catch(() => {});
+      serverState = serverSnapshot;
       const q = (queues as OrderQueue[]).find(
         (q) => !["Stopped", "Completed"].includes(q.status),
       );
@@ -398,6 +420,12 @@ export function startOrderQueueRunner(workspaceId: string) {
         stream = undefined;
         streamKey = "";
         delay = 5000;
+        return;
+      }
+      if (q.execution === "server") {
+        // Browser observes only. PostgreSQL schedules server work even with no open tabs.
+        if (valid()) useOrderQueues.setState({ error: "" });
+        delay = 4000;
         return;
       }
       const step = q.steps[q.cursor];
@@ -512,7 +540,9 @@ export function startOrderQueueRunner(workspaceId: string) {
       useOrderQueues
         .getState()
         .queues.some(
-          (q) => !["Completed", "Stopped", "Paused"].includes(q.status),
+          (q) =>
+            q.execution !== "server" &&
+            !["Completed", "Stopped", "Paused"].includes(q.status),
         )
     )
       event.preventDefault();

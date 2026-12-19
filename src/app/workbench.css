@@ -1254,3 +1254,143 @@ body {
 .composer .composer-body {
   gap: 6px;
 }
+/* Shared status and help controls: intrinsic dimensions, no table span stretching. */
+.status-badge,
+.data-table .status-badge,
+.trade-deals-table td > .status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-height: 22px;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: visible;
+  color: var(--muted);
+  background: var(--surface-inset);
+}
+.status-badge.status-positive {
+  color: var(--positive);
+  background: var(--positive-soft);
+  border-color: transparent;
+}
+.status-badge.status-negative {
+  color: var(--negative);
+  background: var(--negative-soft);
+  border-color: transparent;
+}
+.status-badge.status-warning {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--panel));
+  border-color: transparent;
+}
+.status-badge .status-dot {
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0;
+}
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  vertical-align: middle;
+  line-height: 1;
+}
+.info-tip > button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  line-height: 1;
+  box-sizing: border-box;
+  flex: none;
+}
+.info-tip > button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+.info-tip > button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.account-map-grid {
+  align-items: stretch;
+  grid-auto-rows: 1fr;
+}
+.account-map-grid > .account-map-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.account-map-card .compact-section-heading {
+  min-height: 28px;
+  align-items: center;
+}
+.account-map-card .compact-section-heading h2 {
+  margin: 0;
+}
+.account-map-card .account-trading-link {
+  flex: 1;
+  padding-top: 12px;
+  gap: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.account-map-card .account-trading-link > .button {
+  margin-top: auto;
+  align-self: stretch;
+  justify-self: stretch;
+}
+.account-map-card .account-access-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.account-funding-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 0.8125rem;
+}
+.account-funding-row > span {
+  color: var(--muted);
+}
+.account-funding-row > a {
+  margin-left: auto;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-map-card .account-address > div {
+  min-height: 48px;
+  padding: 4px 8px;
+}

@@ -321,6 +321,19 @@ describe("Sequential runner", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(place).toHaveBeenCalledTimes(1);
   });
+  it("server queues are observation-only even with no browser trading sessions", async () => {
+    q.execution = "server";
+    mocks.clients.clear();
+    cleanups.push(startOrderQueueRunner(mocks.workspace));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(place).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(sign).not.toHaveBeenCalled();
+    expect(useOrderQueues.getState().error).toBe("");
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
   it("never retries an ambiguous post", async () => {
     place.mockRejectedValue(Error("network error after send"));
     cleanups.push(startOrderQueueRunner(mocks.workspace));

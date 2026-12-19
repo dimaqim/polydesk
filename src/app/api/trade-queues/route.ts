@@ -1,3 +1,9 @@
+import { QueueHalt } from "@/domain/background-queue";
+import { after } from "next/server";
+import {
+  assertBackgroundQueueAccess,
+  runBackgroundQueues,
+} from "@/lib/background-queue-worker";
 import { assertOrderQuantities } from "@/domain/order-quantity";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { savedClobGrant } from "@/lib/trading-authority";
@@ -23,7 +29,7 @@ import {
 } from "@/domain/order-queue";
 import { isRequestedMarket } from "@/domain/market-groups";
 import type { Market, Order } from "@/domain/types";
-export const maxDuration = 45;
+export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 const schema = z.object({
@@ -259,6 +265,7 @@ export async function POST(request: Request) {
         throw new QueueError(
           "Состав счетов изменён. Проверьте очередь заново.",
         );
+      await assertBackgroundQueueAccess(plan);
       const result = await admin
         .from("trade_queues")
         .insert({
@@ -270,6 +277,7 @@ export async function POST(request: Request) {
             preSigned: b.preparedWalletIds?.includes(s.walletId) ?? false,
           })),
           status: "Running",
+          execution: "server",
         })
         .select()
         .single();
@@ -278,6 +286,11 @@ export async function POST(request: Request) {
           "Уже есть незавершённая очередь. Завершите или остановите её.",
         );
       if (result.error) throw result.error;
+      after(() =>
+        runBackgroundQueues(plan.id)
+          .then(() => {})
+          .catch(() => {}),
+      );
       return Response.json({ queue: result.data }, { headers });
     }
     const result = await auth.client
@@ -321,9 +334,14 @@ export async function POST(request: Request) {
     }
     if (b.action === "resume") {
       if (
-        q.status !== "Paused" ||
+        (q.status !== "Paused" &&
+          !(
+            q.execution === "server" &&
+            q.status === "NeedsReview" &&
+            step?.status === "Ready"
+          )) ||
         !step ||
-        !["Ready", "Open", "Partial"].includes(step.status)
+        !["Ready", "Open", "Partial", "Settling"].includes(step.status)
       )
         throw new QueueError("Сначала проверьте результат текущей заявки.");
       return update({ status: "Running" });
@@ -339,6 +357,10 @@ export async function POST(request: Request) {
             : "Stopping",
       });
     }
+    if (q.execution === "server")
+      throw new QueueError(
+        "Эту очередь исполняет сервер. Используйте паузу, продолжение или остановку.",
+      );
     if (!step) throw new QueueError("В очереди нет текущей заявки.");
     if (b.action === "uncertain") {
       if (step.attempt !== b.attempt || step.status !== "Submitting")
@@ -515,6 +537,7 @@ export async function POST(request: Request) {
       {
         error:
           error instanceof QueueError ||
+          error instanceof QueueHalt ||
           error instanceof z.ZodError ||
           (error instanceof Error &&
             /^(Введите|Цена|Минимальная|Заявка Polymarket)/.test(error.message))

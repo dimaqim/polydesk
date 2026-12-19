@@ -68,7 +68,10 @@ export function AccountsPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const source = data.settings.fundingSource;
-  const groups = accountMap(data.wallets, source?.address ?? previousMain);
+  const groups = accountMap(
+    data.wallets,
+    source?.address ?? previousMain,
+  ).filter((group) => group.main || group.trading.length);
   useEffect(() => {
     if (source?.address) return;
     const controller = new AbortController();
@@ -188,24 +191,19 @@ export function AccountsPage() {
               }
               value={group.owner}
             />
-            {group.main && (
-              <>
-                <InfoTip label="Для чего нужен Main">
-                  Пополняет аккаунты Polymarket. Подпись Main не заменяет
-                  разрешения Бобы, Стаса или Славика.
-                </InfoTip>
-                {source && (
-                  <p>
-                    Запомнено:{" "}
-                    {fundingNetwork(source.chainId, source.token).symbol} ·{" "}
-                    {fundingNetwork(source.chainId, source.token).chain.name}.
-                  </p>
-                )}
-                <Link className="text-link" href="/funding">
-                  Баланс и выбор сети Main
-                </Link>
-              </>
-            )}
+            <div className="account-funding-row">
+              <span>Пополнение</span>
+              <Link href="/funding">
+                {group.main && source
+                  ? `${fundingNetwork(source.chainId, source.token).symbol} · ${fundingNetwork(source.chainId, source.token).chain.name}`
+                  : "Переводы"}
+              </Link>
+              <InfoTip label={`Пополнение ${group.name}`}>
+                {group.main
+                  ? "Main пополняет аккаунты Polymarket. Сеть и токен выбираются в переводах."
+                  : "Деньги в MetaMask и баланс Polymarket находятся на разных адресах. Пополняйте аккаунт через страницу переводов."}
+              </InfoTip>
+            </div>
             {group.trading.map((wallet) => {
               const key = wallet.tradingWalletAddress.toLowerCase();
               const session = activeTradingSession(key);
@@ -219,16 +217,17 @@ export function AccountsPage() {
                   <div className="account-access-status">
                     <Badge tone={session?.persistent ? "positive" : "neutral"}>
                       {session?.persistent
-                        ? "Торговля без MetaMask включена"
+                        ? "Торговый доступ включён"
                         : restoring
-                          ? "Проверяем сохранённый доступ…"
-                          : "Требуется настройка торговли"}
+                          ? "Проверяем доступ…"
+                          : "Нужна настройка"}
                     </Badge>
                     {session?.persistent && (
-                      <small>
-                        До {accessDeadline(session.session.validUntil)} · ключ
-                        не разрешает вывод средств.
-                      </small>
+                      <InfoTip label={`Срок доступа ${wallet.name}`}>
+                        До {accessDeadline(session.session.validUntil)}. Этот
+                        ключ разрешает торговлю, вывод средств подтверждает
+                        владелец отдельно.
+                      </InfoTip>
                     )}
                   </div>
                   {tradingSessionErrors.get(key) && (
@@ -236,8 +235,8 @@ export function AccountsPage() {
                   )}
                   <Button onClick={() => setSelected(wallet)}>
                     {session?.persistent
-                      ? "Проверить разрешения"
-                      : "Настроить торговлю без MetaMask"}
+                      ? "Настройки доступа"
+                      : "Настроить доступ"}
                   </Button>
                 </div>
               );
@@ -280,21 +279,6 @@ export function AccountsPage() {
                   </p>
                 )}
               </>
-            )}
-            {!!group.archived.length && (
-              <details className="account-archive">
-                <summary>Старые подключения: {group.archived.length}</summary>
-                <InfoTip label="Что хранится в архиве">
-                  Архив PolyDesk не удаляет аккаунты и средства. Старое название
-                  не меняет владельца адреса.
-                </InfoTip>
-                {group.archived.map((wallet) => (
-                  <div key={wallet.id}>
-                    <span>{wallet.name}</span>
-                    <code>{wallet.tradingWalletAddress}</code>
-                  </div>
-                ))}
-              </details>
             )}
           </Panel>
         ))}

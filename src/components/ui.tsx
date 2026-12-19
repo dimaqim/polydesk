@@ -506,10 +506,10 @@ export function Status({ status }: { status: string }) {
         ? "warning"
         : "neutral";
   return (
-    <Badge tone={tone}>
-      <span className="status-dot" />
+    <span className={`badge status-badge status-${tone}`}>
+      <span className="status-dot" aria-hidden="true" />
       {ru(status === "Partial" ? "Partially filled" : status)}
-    </Badge>
+    </span>
   );
 }
 export function Empty({

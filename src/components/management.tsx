@@ -336,12 +336,12 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                         setDescending(!descending);
                       }}
                     >
-                      <ProviderBrand provider="polymarket" />
+                      <ProviderBrand provider="polymarket" iconOnly />
                       <ArrowUpDown size={12} />
                     </button>
                   </th>
                   <th>
-                    <ProviderBrand provider="metamask" />
+                    <ProviderBrand provider="metamask" iconOnly />
                     <InfoTip label="Что показано в MetaMask">
                       USDC и USDC.e на адресе владельца: Polygon, Ethereum,
                       Arbitrum и Base. ETH, POL и другие токены сюда не входят.

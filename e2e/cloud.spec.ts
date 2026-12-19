@@ -1651,5 +1651,31 @@ test("four-account trading management, card contrast and reversible finished-pos
     path: "qa/Кошельки два баланса.png",
     animations: "disabled",
   });
+  await page.goto("/accounts");
+  await expect(page.locator(".account-map-card")).toHaveCount(4);
+  await expect(page.getByText(/Старые подключения|Запомнено:/)).toHaveCount(0);
+  const heights = await page
+    .locator(".account-map-card")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+  const help = page.getByRole("button", {
+    name: "Пополнение Main",
+    exact: true,
+  });
+  await help.hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  const centering = await help.evaluate((button) => {
+    const a = button.getBoundingClientRect(),
+      s = button.querySelector("svg")!.getBoundingClientRect();
+    return {
+      width: a.width,
+      height: a.height,
+      dx: Math.abs(a.left + a.width / 2 - s.left - s.width / 2),
+      dy: Math.abs(a.top + a.height / 2 - s.top - s.height / 2),
+    };
+  });
+  expect(centering.width).toBe(centering.height);
+  expect(centering.dx).toBeLessThanOrEqual(1);
+  expect(centering.dy).toBeLessThanOrEqual(1);
   expect(submissions).toBe(0);
 });
