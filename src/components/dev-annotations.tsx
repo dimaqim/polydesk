@@ -16,12 +16,8 @@ export default function DevAnnotations() {
     },
     [path],
   );
-  // This user's local review tool is available in the optimized preview too.
-  if (
-    mobile ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
-  )
-    return null;
+  // Enabled on the signed-in production workspace for the owner's UI feedback.
+  if (mobile) return null;
   return (
     <>
       <span
@@ -37,7 +33,11 @@ export default function DevAnnotations() {
       />
       <Agentation
         appName="PolyDesk"
-        endpoint="http://127.0.0.1:4747"
+        endpoint={
+          ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
+            ? "http://127.0.0.1:4747"
+            : undefined
+        }
         onSessionCreated={onSessionCreated}
       />
     </>
