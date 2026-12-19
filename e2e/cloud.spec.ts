@@ -1769,15 +1769,16 @@ test("four-account trading management and unified bets stay aligned across deskt
       });
     });
     expect(geometry.flat().every((delta) => delta <= 1)).toBe(true);
-    const images = await page
-      .locator(".wallets-table .wallet-avatar-image")
-      .evaluateAll((ns) =>
-        ns.every(
-          (n) =>
-            n instanceof HTMLImageElement && n.complete && n.naturalWidth > 0,
-        ),
-      );
-    expect(images).toBe(true);
+    const images = () =>
+      page
+        .locator(".wallets-table .wallet-avatar-image")
+        .evaluateAll((ns) =>
+          ns.every(
+            (n) =>
+              n instanceof HTMLImageElement && n.complete && n.naturalWidth > 0,
+          ),
+        );
+    await expect.poll(images).toBe(true);
   }
   await page.setViewportSize({ width: 1506, height: 749 });
   const tableTop = await page.locator(".wallet-table-slot").boundingBox();
