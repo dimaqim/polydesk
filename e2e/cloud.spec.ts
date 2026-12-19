@@ -1555,19 +1555,20 @@ test("four-account trading management and unified bets stay aligned across deskt
       },
     }),
   );
+  let externalSold = false;
   await context.route("**/api/wallets/executions", (r) =>
     r.fulfill({
       json: {
         trades: [
           {
-            id: "external-sale",
+            id: externalSold ? "external-sale" : "original-buy",
             walletId: state.wallets[0].id,
             walletName: "Main",
             assetId: "123",
             market: "Тестовый матч",
             eventSlug: m.eventSlug,
             outcome: "Команда A",
-            side: "SELL",
+            side: externalSold ? "SELL" : "BUY",
             quantity: 2,
             price: 0.63,
             time: Date.now(),
@@ -1586,6 +1587,33 @@ test("four-account trading management and unified bets stay aligned across deskt
   await login(page);
   await page.goto("/trade");
   await expect(page.locator(".brand")).toHaveCount(0);
+  const background = page.locator(".liquid-metal-background");
+  await expect(background).toHaveAttribute("data-state", "ready");
+  expect(
+    Number(await background.getAttribute("data-pixels")),
+  ).toBeLessThanOrEqual(64000);
+  await expect(background.locator("canvas")).toHaveCount(1);
+  expect(
+    await background.evaluate((el) => getComputedStyle(el).pointerEvents),
+  ).toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(background).toHaveAttribute("data-animated", "false");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(background).toHaveAttribute("data-animated", "true");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(background).toHaveAttribute("data-state", "paused");
+  await page.evaluate(() => {
+    delete (document as unknown as { visibilityState?: string })
+      .visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(background).toHaveAttribute("data-state", "ready");
   const nav = page.locator(".desktop-nav");
   expect(
     await nav.evaluate((el) => el.getBoundingClientRect().width),
@@ -1672,7 +1700,12 @@ test("four-account trading management and unified bets stay aligned across deskt
   ).toHaveCount(5);
   await expect(activity.locator(".venue-executions tbody tr")).toHaveCount(1);
   await expect(activity.locator(".venue-executions tbody tr")).toContainText(
+    "Покупка",
+  );
+  externalSold = true; // Venue changed outside PolyDesk; no reload, click or user order submission.
+  await expect(activity.locator(".venue-executions tbody tr")).toContainText(
     "Продажа",
+    { timeout: 12000 },
   );
   await page.setViewportSize({ width: 1440, height: 600 });
   const composer = page.locator(".trade-layout > .composer");

@@ -9,7 +9,7 @@ export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
   const key = useWorkspace((s) =>
     s.data.wallets
       .filter((w) => !w.archived)
-      .map((w) => `${w.id}:${w.syncedAt}`)
+      .map((w) => w.id)
       .join("|"),
   );
   const [state, setState] = useState<{
@@ -68,10 +68,15 @@ export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
       }
     }
     void read();
-    const timer = setInterval(() => void read(), 10000);
+    const foreground = () => {
+      if (document.visibilityState === "visible") void read();
+    };
+    document.addEventListener("visibilitychange", foreground);
+    const timer = setInterval(() => void read(), 5000);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", foreground);
       controller.abort();
     };
   }, [workspaceId, key]);

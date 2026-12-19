@@ -120,11 +120,16 @@ it("closes and discards pending events after archive or logout", async () => {
   for (const fn of mocks.listeners) fn();
   expect(mocks.clients.get("0xabc").subscribe).toHaveBeenCalledTimes(1);
 });
-it("never opens a wallet prompt or read without an authenticated in-memory client", async () => {
+it("reconciles public holdings without an in-memory signer or a wallet prompt", async () => {
   mocks.clients.clear();
   stop = startWalletUpdates("workspace");
   await vi.advanceTimersByTimeAsync(60000);
-  expect(mocks.sync).not.toHaveBeenCalled();
+  expect(mocks.sync).toHaveBeenCalled();
+  expect(
+    mocks.sync.mock.calls.every(
+      (call) => call[1] === false && call[4] === undefined,
+    ),
+  ).toBe(true);
 });
 it("restores saved access on startup and starts verified subscriptions without a wallet prompt", async () => {
   const client = mocks.clients.get("0xabc");
@@ -172,4 +177,21 @@ it("subscribes and reads with both the owner and session signers instead of repl
   expect(mocks.sync.mock.calls.map((call) => call[4])).toEqual(
     expect.arrayContaining([session, mocks.clients.get("0xabc")]),
   );
+});
+it("pauses unsigned reconciliation in hidden tabs and removes an archived public watcher", async () => {
+  mocks.clients.clear();
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(500);
+  const before = mocks.sync.mock.calls.length;
+  vi.stubGlobal("document", { visibilityState: "hidden" });
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(mocks.sync).toHaveBeenCalledTimes(before);
+  vi.stubGlobal("document", { visibilityState: "visible" });
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(mocks.sync.mock.calls.length).toBeGreaterThan(before);
+  const resumed = mocks.sync.mock.calls.length;
+  mocks.state.data.wallets[0].archived = true;
+  for (const fn of mocks.listeners) fn();
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(mocks.sync).toHaveBeenCalledTimes(resumed);
 });

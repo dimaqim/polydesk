@@ -34,6 +34,10 @@ import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { CounterScope } from "./counter-text";
 import { OrderQueueRunner } from "./order-queue";
+const LiquidMetalBackground = dynamic(
+  () => import("./liquid-metal-background"),
+  { ssr: false },
+);
 const DevAnnotations = dynamic(() => import("./dev-annotations"), {
   ssr: false,
 });
@@ -232,6 +236,7 @@ export function Terminal() {
       className={`app-shell ${store.compact ? "density-compact" : ""}`}
       style={{ "--shell-height": `${headerHeight}px` } as React.CSSProperties}
     >
+      <LiquidMetalBackground />
       {store.ready && <OrderQueueRunner workspaceId={store.workspaceId} />}
       <a className="skip-link" href="#main">
         {ru("Skip to content")}

@@ -178,3 +178,7 @@ The only navigation entry for orders and holdings is **Мои ставки** (`/
 | API setup button repeated per wallet | Wallet name opens a structured modal; aligned menu and removal controls | Keep daily actions compact                                        |
 
 Wallet avatars use a curated library of 50 Lucide icons and a stable assignment by wallet identity. No external image requests. Metric cards share a compact height and fixed help-icon placement. Account connections have a subtle three-second line pulse, disabled with reduced motion. Funding and activity use the same borders, typography and spacing as account management.
+
+Latest background selection: the supplied Liquid Metal shader replaces the earlier ambient treatment. One persistent, decorative canvas renders in an OffscreenCanvas worker, at most 64,000 pixels and ten frames per second. Light silver colours and opaque panels preserve readability. Hidden tabs stop rendering; reduced motion gets a still frame; unavailable WebGL gets a CSS fallback. No pointer tracking or per-frame React updates.
+
+Account updates retain confirmed data while reconciling verified upstream snapshots. Accounts without an in-memory signer use authenticated server reads without opening MetaMask. Visible-tab execution history refreshes every five seconds and on return to the tab; external sales appear as separate executions. Accepted instructions and executions remain distinct: a successful submission alone does not mean a fill.

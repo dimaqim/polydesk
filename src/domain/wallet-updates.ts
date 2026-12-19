@@ -15,7 +15,7 @@ export function startWalletUpdates(workspaceId: string) {
   let stopped = false;
   type Watch = {
     walletId: string;
-    client: SecureClient;
+    client?: SecureClient;
     closed: boolean;
     stream?: Awaited<ReturnType<SecureClient["subscribe"]>>;
     timer?: ReturnType<typeof setTimeout>;
@@ -57,7 +57,8 @@ export function startWalletUpdates(workspaceId: string) {
     void watch.stream?.close().catch(() => {});
   }
   function signal(id: string, watch: Watch) {
-    if (!valid() || watch.closed) return;
+    if (!valid() || watch.closed || document.visibilityState !== "visible")
+      return;
     watch.pending = true;
     if (watch.busy || watch.timer) return;
     watch.timer = setTimeout(
@@ -101,7 +102,7 @@ export function startWalletUpdates(workspaceId: string) {
     }
     const desired = new Map<
       string,
-      { walletId: string; client: SecureClient }
+      { walletId: string; client?: SecureClient }
     >();
     for (const wallet of useWorkspace.getState().data.wallets) {
       if (wallet.archived) continue;
@@ -118,9 +119,14 @@ export function startWalletUpdates(workspaceId: string) {
           walletId: wallet.id,
           client: session.client,
         });
+      if (
+        !owner &&
+        !(session && session.session.validUntil * 1000 > Date.now() + 30000)
+      )
+        desired.set(`${wallet.id}:public`, { walletId: wallet.id });
     }
     for (const [id, watch] of watches)
-      if (desired.get(id)?.client !== watch.client) {
+      if (!desired.has(id) || desired.get(id)?.client !== watch.client) {
         close(watch);
         watches.delete(id);
       }
@@ -135,6 +141,10 @@ export function startWalletUpdates(workspaceId: string) {
         last: 0,
       };
       watches.set(id, watch);
+      if (!client) {
+        signal(id, watch);
+        continue;
+      }
       void (async () => {
         try {
           const stream = await client.subscribe([{ topic: "user" }]);
