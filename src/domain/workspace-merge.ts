@@ -1,6 +1,7 @@
 import type { State } from "./types";
 import { workspaceDocument, type CloudDocument } from "./cloud";
 import { newestDraft } from "./trade-draft";
+import { preserveLiveMarkets } from "./live-market";
 
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -75,7 +76,7 @@ export function rebaseWorkspace(
     treasury: local.treasury,
     settings,
     wallets,
-    markets,
+    markets: preserveLiveMarkets(local.markets, markets),
     hiddenMarkets: [...hidden],
     selectedWallets: changed(
       base.preferences.selectedWallets,

@@ -8,13 +8,13 @@ import { ru } from "@/lib/locale";
 import {
   Activity,
   ArrowDownUp,
-  BookOpen,
+  ClipboardList,
   ChartNoAxesCombined,
   Check,
   LayoutDashboard,
-  ListFilter,
+  Layers3,
+  Network,
   MoreHorizontal,
-  Plus,
   Settings,
   Wallet,
   X,
@@ -23,7 +23,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { OrdersPage, PositionsPage, WalletsPage } from "./management";
 import { fastSpring } from "./motion-tokens";
@@ -40,10 +40,10 @@ const DevAnnotations = dynamic(() => import("./dev-annotations"), {
 const nav = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "wallets", label: "Wallets", icon: Wallet },
-  { id: "accounts", label: "Схема счетов", icon: Wallet },
+  { id: "accounts", label: "Схема счетов", icon: Network },
   { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
-  { id: "orders", label: "Orders", icon: BookOpen },
-  { id: "positions", label: "Positions", icon: ListFilter },
+  { id: "orders", label: "Orders", icon: ClipboardList },
+  { id: "positions", label: "Positions", icon: Layers3 },
   { id: "funding", label: "Funding", icon: ArrowDownUp },
   { id: "activity", label: "Activity", icon: Activity },
 ];
@@ -67,6 +67,19 @@ export function Terminal() {
   );
   const [more, setMore] = useState(false);
   const [addWalletOpen, setAddWalletOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(72);
+  useLayoutEffect(() => {
+    if (!header.current) return;
+    const measure = () =>
+      setHeaderHeight(
+        Math.ceil(header.current!.getBoundingClientRect().height),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header.current);
+    return () => observer.disconnect();
+  }, [current]);
   useEffect(() => {
     if (!store.workspaceId) return;
     let disposed = false;
@@ -204,12 +217,15 @@ export function Terminal() {
   const reduced = useReducedMotion();
   if (![...nav.map((n) => n.id), "settings"].includes(current)) return null;
   return (
-    <div className={`app-shell ${store.compact ? "density-compact" : ""}`}>
+    <div
+      className={`app-shell ${store.compact ? "density-compact" : ""}`}
+      style={{ "--shell-height": `${headerHeight}px` } as React.CSSProperties}
+    >
       {store.ready && <OrderQueueRunner workspaceId={store.workspaceId} />}
       <a className="skip-link" href="#main">
         {ru("Skip to content")}
       </a>
-      <header className="topbar">
+      <header className="topbar" ref={header}>
         <Link href="/" className="brand" aria-label={ru("PolyDesk overview")}>
           <svg
             className="brand-monogram"
@@ -230,6 +246,7 @@ export function Terminal() {
               className={current === n.id ? "active" : ""}
               aria-current={current === n.id ? "page" : undefined}
             >
+              <n.icon size={16} strokeWidth={1.75} aria-hidden="true" />
               {ru(n.label)}
               {current === n.id && (
                 <motion.span
@@ -278,26 +295,7 @@ export function Terminal() {
         </div>
       </header>
       <main id="main" className={`page-container page-${current}`}>
-        {current !== "trade" && (
-          <div className="page-header">
-            <div>
-              <div className="title-row">
-                <h1>{ru(label)}</h1>
-              </div>
-            </div>
-            <div className="page-actions">
-              {current === "wallets" ? (
-                <Button
-                  variant="primary"
-                  onClick={() => setAddWalletOpen(true)}
-                >
-                  <Plus size={16} />
-                  {ru("Add demo wallet")}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        )}
+        <h1 className="sr-only">{ru(label)}</h1>
         {ru(
           store.error && (
             <div className="workspace-error" role="alert">
@@ -328,7 +326,7 @@ export function Terminal() {
               ) : current === "trade" ? (
                 <TradeWorkspace />
               ) : current === "wallets" ? (
-                <WalletsPage />
+                <WalletsPage onAdd={() => setAddWalletOpen(true)} />
               ) : current === "accounts" ? (
                 <AccountsPage />
               ) : current === "orders" ? (

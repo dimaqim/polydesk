@@ -47,7 +47,7 @@ async function login(
   await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
 }
 
-async function expectRenderedPlex(
+async function expectRenderedProductFonts(
   page: import("@playwright/test").Page,
   selectors: string[],
 ) {
@@ -70,7 +70,10 @@ async function expectRenderedPlex(
       expect(
         fonts.every(
           (font) =>
-            font.isCustomFont && font.familyName.startsWith("IBM Plex Sans"),
+            font.isCustomFont &&
+            ["Urbanist", "Manrope"].some((family) =>
+              font.familyName.startsWith(family),
+            ),
         ),
         JSON.stringify({ selector, fonts }),
       ).toBe(true);
@@ -80,11 +83,15 @@ async function expectRenderedPlex(
   }
 }
 
-test("Russian headings, labels and buttons render actual IBM Plex Sans glyphs without Arial fallback", async ({
+test("Russian headings, labels and buttons render self-hosted Urbanist and Manrope without Arial fallback", async ({
   page,
 }) => {
   await page.goto("/login");
-  await expectRenderedPlex(page, ["h1", "label", "button[type=submit]"]);
+  await expectRenderedProductFonts(page, [
+    "h1",
+    "label",
+    "button[type=submit]",
+  ]);
 });
 
 test("private routes require a real verified session", async ({
@@ -143,6 +150,9 @@ test("empty accounts render all nine pages in both themes without seeded funds o
         await page.goto(`/${section}`);
         await expect(page.locator(".page-content")).toBeVisible();
         await expect(page.locator(".topbar .theme-sun")).toHaveCount(0);
+        await expect(page.locator(".page-header")).toHaveCount(0);
+        if (width >= 1024)
+          await expect(page.locator(".desktop-nav a > svg")).toHaveCount(8);
         if (section === "accounts") {
           if (width >= 768) {
             for (const href of ["/funding", "/activity", "/accounts"])
@@ -200,6 +210,24 @@ test("empty accounts render all nine pages in both themes without seeded funds o
           });
           await help.hover();
           await expect(page.getByRole("tooltip")).toBeVisible();
+          const placement = await help.evaluate((el) => {
+            const anchor = el.getBoundingClientRect();
+            const tip = document
+              .querySelector('[role="tooltip"]')!
+              .getBoundingClientRect();
+            return {
+              gap: Math.min(
+                Math.abs(tip.top - anchor.bottom),
+                Math.abs(anchor.top - tip.bottom),
+              ),
+              top: tip.top,
+              bottom: tip.bottom,
+              height: innerHeight,
+            };
+          });
+          expect(placement.gap).toBeLessThanOrEqual(9);
+          expect(placement.top).toBeGreaterThanOrEqual(11);
+          expect(placement.bottom).toBeLessThanOrEqual(placement.height - 11);
           await help.focus();
           await page.keyboard.press("Escape");
           await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -209,9 +237,11 @@ test("empty accounts render all nine pages in both themes without seeded funds o
           await expect(page.getByRole("tooltip")).toHaveCount(0);
         }
         if (width === 1512)
-          await expectRenderedPlex(
+          await expectRenderedProductFonts(
             page,
-            section === "trade" ? [".empty-trade-panel h2"] : ["h1"],
+            section === "trade"
+              ? [".empty-trade-panel h2"]
+              : [".desktop-nav a"],
           );
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
@@ -545,9 +575,7 @@ test("saved Main restores fresh balances without MetaMask and survives RPC failu
   });
   await expect(asset).toContainText("USDC.e · Polygon");
   await expect(refresh).toBeEnabled();
-  await expect(page.locator(".funding-main-note")).toContainText(
-    "Main сохранён",
-  );
+  await expect(page.locator(".funding-main-note")).toContainText("0x1111…1111");
   await asset.click();
   await page
     .getByRole("option", { name: "USDC · Ethereum", exact: true })
@@ -586,7 +614,9 @@ test("saved Main restores fresh balances without MetaMask and survives RPC failu
   ).toBe(0);
   await page.goto("/accounts");
   await expect(page.locator(".account-map-card")).toContainText(main);
-  for (const width of [1512, 1024, 768, 390, 320]) {
+  for (const width of process.env.DESKTOP_ONLY === "1"
+    ? [1512, 1280, 1024]
+    : [1512, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 827 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -1117,6 +1147,23 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   for (const width of [1512, 1280, 1024]) {
     await page.setViewportSize({ width, height: 827 });
     await expect(page.locator(".composer-submit")).toBeInViewport();
+    await expect(page.locator(".comparison-canvas")).toBeInViewport();
+    const panels = page.locator(
+      ".trade-layout > .market-catalog, .trade-layout > .composer",
+    );
+    const before = await panels.evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().top),
+    );
+    await page.locator(".trade-center").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const after = await panels.evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().top),
+    );
+    expect(after).toEqual(before);
+    await page.locator(".trade-center").evaluate((el) => {
+      el.scrollTop = 0;
+    });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
@@ -1178,4 +1225,142 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
     })),
   ).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("desktop stream keeps its book through stale workspace reads and genuine empty snapshots", async ({
+  page,
+  context,
+}) => {
+  test.skip(
+    process.env.LIVE_MARKET_TEST !== "1",
+    "Uses real upstream market metadata and controlled public quote frames.",
+  );
+  test.setTimeout(120000);
+  await login(page);
+  const cookie = (await context.cookies())
+    .filter((item) => item.name.startsWith("sb-"))
+    .map((item) => `${item.name}=${item.value}`)
+    .join("; ");
+  const timestamp = Math.floor(Date.now() / 300000) * 300;
+  const link = `https://polymarket.com/event/btc-updown-5m-${timestamp}`;
+  const upstream = await page.request.get(
+    `https://polydesk-ten.vercel.app/api/markets?details=0&url=${encodeURIComponent(link)}`,
+    { headers: { cookie }, timeout: 45000 },
+  );
+  expect(upstream.ok(), await upstream.text()).toBe(true);
+  const marketData = await upstream.json();
+  await context.route("**/api/markets?**", (route) =>
+    route.fulfill({ json: marketData }),
+  );
+  let stream: import("@playwright/test").WebSocketRoute | undefined;
+  let assets: string[] = [];
+  let time = Date.now();
+  const frame = (empty = false) =>
+    JSON.stringify(
+      assets.map((asset_id) => ({
+        event_type: "book",
+        asset_id,
+        timestamp: String(++time),
+        bids: empty ? [] : [{ price: "0.41", size: "12345" }],
+        asks: empty ? [] : [{ price: "0.43", size: "23456" }],
+      })),
+    );
+  await context.routeWebSocket(
+    "wss://ws-subscriptions-clob.polymarket.com/**",
+    (socket) => {
+      stream = socket;
+      socket.onMessage((message) => {
+        if (message === "PING") {
+          socket.send("PONG");
+          return;
+        }
+        const subscription = JSON.parse(String(message));
+        assets = subscription.assets_ids;
+        socket.send(frame());
+      });
+    },
+  );
+  await page.goto("/trade");
+  await page
+    .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+    .fill(link);
+  await page
+    .getByRole("button", { name: "Открыть рынок", exact: true })
+    .click();
+  await expect(page.locator('[data-feed-status="live"]')).toBeVisible();
+  const bidQuantity = page
+    .locator(".book-row.bid")
+    .first()
+    .locator("span")
+    .nth(1);
+  await expect
+    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
+    .toBe("12345");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const initial = await page.locator(".order-book").boundingBox();
+  // Model an old database snapshot, keeping all financial records unchanged.
+  let reads = 0;
+  await context.route("**/api/workspace", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const raw = await response.json();
+    for (const market of raw.markets)
+      for (const outcome of market.outcomes) {
+        outcome.bids = [];
+        outcome.asks = [];
+        outcome.history = [];
+      }
+    reads++;
+    await route.fulfill({ response, json: raw });
+  });
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
+    .toBe("12345");
+  // A genuinely empty upstream snapshot must clear levels, not revive cached liquidity.
+  stream!.send(frame(true));
+  await expect(page.locator(".book-row")).toHaveCount(0);
+  await expect(
+    page.getByText("Нет заявок на покупку", { exact: true }),
+  ).toBeVisible();
+  const empty = await page.locator(".order-book").boundingBox();
+  expect(empty?.height).toBe(initial?.height);
+  stream!.send(frame());
+  await expect
+    .poll(async () => (await bidQuantity.textContent())?.replace(/\D/g, ""))
+    .toBe("12345");
+  const help = page.getByRole("button", {
+    name: "Ликвидность стакана",
+    exact: true,
+  });
+  await help.scrollIntoViewIfNeeded();
+  await help.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toBeVisible();
+  const geometry = await help.evaluate((el) => {
+    const a = el.getBoundingClientRect(),
+      t = document.querySelector('[role="tooltip"]')!.getBoundingClientRect();
+    return {
+      gap: Math.min(Math.abs(t.top - a.bottom), Math.abs(a.top - t.bottom)),
+      left: t.left,
+      right: t.right,
+      bottom: t.bottom,
+      width: innerWidth,
+      height: innerHeight,
+    };
+  });
+  expect(geometry.gap).toBeLessThanOrEqual(9);
+  expect(geometry.left).toBeGreaterThanOrEqual(11);
+  expect(geometry.right).toBeLessThanOrEqual(geometry.width - 11);
+  expect(geometry.bottom).toBeLessThanOrEqual(geometry.height - 11);
+  await page.screenshot({
+    path: "qa/Поток стакана.png",
+    animations: "disabled",
+  });
 });

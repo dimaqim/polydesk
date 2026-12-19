@@ -13,18 +13,18 @@ import "./accounts.css";
 import "./workbench.css";
 import { Providers } from "@/components/providers";
 import { Terminal } from "@/components/terminal";
-const plex = localFont({
-  src: "./fonts/ibm-plex-sans-latin-wght-normal.woff2",
-  weight: "100 700",
+const urbanist = localFont({
+  src: "./fonts/urbanist-latin-variable.woff2",
+  weight: "100 900",
   style: "normal",
   variable: "--font-ui",
   display: "swap",
   // Keep the Cyrillic face ahead of system fallbacks.
   adjustFontFallback: false,
 });
-const plexCyrillic = localFont({
-  src: "./fonts/ibm-plex-sans-cyrillic-wght-normal.woff2",
-  weight: "100 700",
+const manropeCyrillic = localFont({
+  src: "./fonts/manrope-cyrillic-variable.woff2",
+  weight: "200 800",
   style: "normal",
   variable: "--font-ui-cyrillic",
   display: "swap",
@@ -59,7 +59,7 @@ export default function RootLayout({
       lang="ru"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${plex.variable} ${plexCyrillic.variable} ${plexMono.variable}`}
+      className={`${urbanist.variable} ${manropeCyrillic.variable} ${plexMono.variable}`}
     >
       <body>
         <Providers>

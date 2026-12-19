@@ -280,11 +280,13 @@ export function FundingPage() {
         items={[
           {
             label: `Main · ${network.symbol}`,
+            visual: "wallets",
             value: source ? money(source.balance) : "—",
             badge: network.chain.name,
           },
           {
             label: "На торговых счетах",
+            visual: "capital",
             value:
               wallets.length && wallets.every((w) => w.balanceKnown)
                 ? money(wallets.reduce((n, w) => n + w.cash, 0))
@@ -293,18 +295,20 @@ export function FundingPage() {
           },
           {
             label: withdrawal ? "Счета к выводу" : "Счета к пополнению",
+            visual: "wallets",
             value: String(selected.length),
             badge: "Выбрано",
           },
           {
             label: "Сумма переводов",
+            visual: "route",
             value: Number.isFinite(total) ? money(total) : "—",
             badge: withdrawal ? "pUSD" : network.symbol,
           },
         ]}
       />
       <div className="bridge-workspace">
-        <Panel className="bridge-form">
+        <Panel className="bridge-form bridge-source">
           <div className="compact-section-heading">
             <h2>Перевод средств</h2>
             <InfoTip label="Как работает перевод">
@@ -488,8 +492,12 @@ export function FundingPage() {
                 </DetailRow>
               </>
             )}
+          </>
+        </Panel>
+        <Panel className="bridge-form bridge-recipients">
+          <>
             <div className="compact-section-heading">
-              <h3>Счета и суммы</h3>
+              <h2>Счета и суммы</h2>
               {supportedAsset && (
                 <span className="funding-minimum">
                   От {money(supportedAsset.minCheckoutUsd)} на счёт
@@ -602,6 +610,7 @@ export function FundingPage() {
               />
             )}
             <Button
+              variant="primary"
               disabled={!!busy || !source || !selected.length}
               onClick={() =>
                 run("Проверяем маршруты и комиссии…", async () => {

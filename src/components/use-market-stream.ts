@@ -12,7 +12,7 @@ type FeedState = {
   updated?: number;
   transport?: "websocket" | "snapshot";
 };
-export function useMarketStream(market: Market, suspended: boolean) {
+export function useMarketStream(market: Market) {
   const tokenKey = JSON.stringify(
     market.outcomes.map((o) => o.tokenId).filter(Boolean),
   );
@@ -21,7 +21,7 @@ export function useMarketStream(market: Market, suspended: boolean) {
     status: "connecting",
   });
   const enabled =
-    market.source === "polymarket" && market.status !== "Closed" && !suspended;
+    market.source === "polymarket" && market.status !== "Closed";
   useEffect(() => {
     const tokens: string[] = JSON.parse(tokenKey);
     if (!enabled || !tokens.length) return;

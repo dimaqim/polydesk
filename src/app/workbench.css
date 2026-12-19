@@ -487,3 +487,379 @@
 .composer .composer-price-amount {
   flex-shrink: 0;
 }
+
+/* Urbanist + Manrope pairing from Upscale; hierarchy stays compact for the terminal. */
+body {
+  font-weight: 400;
+  line-height: 1.5;
+}
+.panel-head h2,
+.compact-section-heading h2,
+.account-guide h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.modal-head h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.desktop-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.desktop-nav a > svg {
+  flex: 0 0 16px;
+}
+.wallet-connections-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.info-tip-floating {
+  max-height: min(240px, calc(100dvh - 24px));
+  transform: none;
+}
+
+/* Illustrations describe the metric, not an invented financial history. */
+.summary-strip.metric-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.summary-strip.metric-grid > .metric-card {
+  --metric-start: #6851ae;
+  --metric-end: #332557;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 150px;
+  padding: 16px 18px;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid #ffffff24;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 85% -30%, #ffffff25, transparent 65%),
+    linear-gradient(130deg, var(--metric-start), var(--metric-end));
+  box-shadow: inset 0 1px 0 #ffffff20;
+}
+.summary-strip.metric-grid > .metric-palette-1 {
+  --metric-start: #346baa;
+  --metric-end: #193864;
+}
+.summary-strip.metric-grid > .metric-palette-2 {
+  --metric-start: #21766b;
+  --metric-end: #103f3d;
+}
+.summary-strip.metric-grid > .metric-palette-3 {
+  --metric-start: #5967ad;
+  --metric-end: #2d3565;
+}
+.summary-strip.metric-grid > .metric-positive {
+  --metric-start: #21766b;
+  --metric-end: #103f3d;
+}
+.summary-strip.metric-grid > .metric-negative {
+  --metric-start: #a34865;
+  --metric-end: #5a2945;
+}
+.metric-card .summary-card-heading {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  z-index: 1;
+}
+.metric-card .summary-card-heading > span:first-child {
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.metric-card .info-tip > button {
+  color: #ffffffd9;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.summary-strip.metric-grid .metric-card > strong {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-size: clamp(26px, 2.5vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.summary-strip.metric-grid .metric-card > small {
+  position: relative;
+  z-index: 1;
+  color: #ffffffe6;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding-right: 60px;
+}
+.metric-diagram {
+  position: absolute;
+  width: 106px;
+  height: 61px;
+  right: 10px;
+  bottom: 6px;
+  color: #fff;
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: -1;
+}
+.metric-gridline {
+  opacity: 0.35;
+  stroke-width: 1;
+}
+
+/* A bounded workspace avoids sticky threshold jumps when quotes change. */
+@media (min-width: 1024px) {
+  .page-trade {
+    height: calc(100dvh - var(--shell-height, 72px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-block: 12px;
+  }
+  .page-trade > .page-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .page-trade .market-url {
+    flex-shrink: 0;
+  }
+  .page-trade .trade-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns:
+      minmax(170px, min(var(--catalog-width, 220px), 20vw))
+      minmax(0, 1fr) 420px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    overflow: hidden;
+    overflow-anchor: none;
+  }
+  .page-trade .trade-layout > .market-catalog {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    top: auto;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .page-trade .market-catalog .event-catalog {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .trade-center {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .trade-layout > .composer {
+    grid-column: 3;
+    grid-row: 1;
+    position: relative;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .page-trade .trade-layout > .composer > .composer-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .page-trade .composer > .panel-head,
+  .page-trade .composer-submit {
+    flex-shrink: 0;
+    position: relative;
+    bottom: auto;
+  }
+  .page-trade .trade-center > .panel {
+    margin-bottom: 12px;
+  }
+  .page-trade .order-book .book-half {
+    height: 260px;
+    max-height: none;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .page-trade .book-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+  .bridge-workspace {
+    grid-template-columns: minmax(240px, 0.85fr) minmax(340px, 1.2fr) minmax(
+        250px,
+        0.9fr
+      );
+    gap: 16px;
+    align-items: start;
+  }
+  .bridge-source {
+    grid-column: 1;
+  }
+  .bridge-recipients {
+    grid-column: 2;
+  }
+  .bridge-review {
+    grid-column: 3;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .page-trade .trade-layout {
+    grid-template-columns: 170px minmax(0, 1fr) 360px;
+    gap: 8px;
+  }
+  .page-trade .market-header {
+    padding: 10px;
+  }
+  .bridge-workspace {
+    grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  }
+  .bridge-review {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 768px) and (max-width: 1350px) {
+  .desktop-nav {
+    gap: 2px;
+  }
+  .desktop-nav a {
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 0.8125rem;
+  }
+}
+.book-empty {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.bridge-form,
+.bridge-review {
+  padding: 16px;
+  gap: 12px;
+}
+.bridge-form .field {
+  margin: 0;
+  gap: 6px;
+}
+.bridge-source .funding-direction {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.bridge-source .funding-direction > button {
+  padding: 10px 8px;
+  gap: 6px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.bridge-source .funding-direction > button > svg {
+  width: 16px;
+  height: 16px;
+}
+.bridge-source .funding-direction strong {
+  font-size: 0.8125rem;
+}
+.bridge-source .funding-direction small,
+.bridge-source .direction-radio {
+  display: none;
+}
+.bridge-source .funding-direction > button.selected {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--panel);
+  box-shadow: none;
+}
+.bridge-source .button {
+  width: 100%;
+}
+.bridge-source .detail-row {
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.bridge-recipients > .button,
+.bridge-recipients > a {
+  width: 100%;
+}
+.bridge-distribution {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.bridge-account-list {
+  gap: 6px;
+}
+.bridge-account-row {
+  grid-template-columns: 18px minmax(0, 1fr) 92px;
+  padding: 10px;
+  gap: 8px;
+}
+.bridge-account-row .input {
+  min-height: 36px;
+  padding: 7px 8px;
+}
+.bridge-account-row small {
+  font-size: 0.75rem;
+}
+.bridge-history {
+  margin-top: 16px;
+  padding: 16px;
+}
+.bridge-plan {
+  padding: 12px;
+}
+@media (max-width: 767px) {
+  .summary-strip.metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.page-trade .market-metrics {
+  padding: 10px 16px;
+  gap: 12px;
+}
+.page-trade .comparison-toolbar {
+  padding-bottom: 8px;
+}
+.page-trade .comparison-legends {
+  margin-bottom: 8px;
+}
+.composer .trade-metric dd.trade-metric-pending {
+  overflow-wrap: normal;
+  word-break: normal;
+}

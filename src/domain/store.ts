@@ -4,6 +4,7 @@ import { clearWalletSessions } from "./wallet-sessions";
 import { uid } from "./utils";
 import type { TradeDraft } from "./trade-draft";
 import { rebaseWorkspace } from "./workspace-merge";
+import { preserveLiveMarkets } from "./live-market";
 import { emptyWorkspace } from "./empty";
 import { eventKey } from "./market-groups";
 import { fetchWorkspace, saveWorkspace, workspaceDocument } from "./cloud";
@@ -147,6 +148,10 @@ export const useWorkspace = create<Store>((set, get) => {
   };
   const commit = (data: State, message?: string) => {
     if (!get().ready) throw Error("Дождитесь загрузки рабочего пространства.");
+    data = {
+      ...data,
+      markets: preserveLiveMarkets(get().data.markets, data.markets),
+    };
     pending = data;
     mutation++;
     set({
@@ -259,7 +264,14 @@ export const useWorkspace = create<Store>((set, get) => {
         revision = workspace.revision;
         base = workspaceDocument(workspace.data);
         set({
-          data: { ...workspace.data, treasury: get().data.treasury },
+          data: {
+            ...workspace.data,
+            markets: preserveLiveMarkets(
+              get().data.markets,
+              workspace.data.markets,
+            ),
+            treasury: get().data.treasury,
+          },
           workspaceId: workspace.id,
           ready: true,
           syncStatus: "saved",
@@ -436,6 +448,7 @@ export const useWorkspace = create<Store>((set, get) => {
         ],
         hiddenMarkets: current.hiddenMarkets.filter((id) => id !== selectedId),
       });
+      data.markets = preserveLiveMarkets(current.markets, data.markets);
       // Background quote enrichment is transient. Persist only an explicit catalog edit.
       if (selectedId) commit(data);
       else set({ data });
@@ -458,8 +471,14 @@ export const useWorkspace = create<Store>((set, get) => {
                 price: outcome.tokenId === winner ? 1 : 0,
                 bids: [],
                 asks: [],
+                quoteUpdatedAt: Date.now(),
               };
-            if (!quote || market.status === "Closed") return outcome;
+            if (
+              !quote ||
+              market.status === "Closed" ||
+              quote.time < (outcome.quoteUpdatedAt ?? 0)
+            )
+              return outcome;
             const price = quote.price ?? outcome.price;
             const time = Math.floor(quote.time / 1000) * 1000;
             const history = [...outcome.history];
@@ -469,6 +488,7 @@ export const useWorkspace = create<Store>((set, get) => {
               history[history.length - 1] = { time, value: price };
             return {
               ...outcome,
+              quoteUpdatedAt: quote.time,
               price,
               bids: quote.bids,
               asks: quote.asks,

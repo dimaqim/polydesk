@@ -30,6 +30,8 @@ export interface Level {
   quantity: number;
 }
 export interface Outcome {
+  /** Browser-only timestamp of the last validated stream book. */
+  quoteUpdatedAt?: number;
   id: string;
   tokenId?: string;
   name: string;

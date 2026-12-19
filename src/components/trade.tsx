@@ -591,7 +591,7 @@ export function TradeComposer({
               </div>
               <div className="trade-metric">
                 <dt>Комиссия Polymarket</dt>
-                <dd className="trade-metric-pending">По исполнению</dd>
+                <dd className="trade-metric-pending">По сделке</dd>
               </div>
             </dl>
           </section>
@@ -980,7 +980,7 @@ function LoadedTradeWorkspace() {
   const [loadingMarket, setLoadingMarket] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
-  const feed = useMarketStream(market, loadingMarket);
+  const feed = useMarketStream(market);
   const hasTokens = market.outcomes.every((o) => !!o.tokenId);
   const [tab, setTab] = useState("Order book");
   const changeMarket = (m: Market) => {
@@ -1047,45 +1047,8 @@ function LoadedTradeWorkspace() {
             true,
           );
           if (controller.signal.aborted) return;
-          // Refreshing must not undo a user's removal from the catalog.
-          // Metadata refresh must never overwrite a newer WebSocket book or history.
-          const current = useWorkspace.getState().data.markets;
-          const merged = result.markets.map((next) => {
-            const previous = current.find((m) => m.id === next.id);
-            return previous &&
-              hasTokens &&
-              next.id === market.id &&
-              next.status !== "Closed"
-              ? {
-                  ...next,
-                  outcomes: next.outcomes.map((o) => {
-                    const old = previous.outcomes.find((p) => p.id === o.id);
-                    return old && old.tokenId === o.tokenId
-                      ? {
-                          ...o,
-                          price:
-                            old.bids.length || old.asks.length
-                              ? old.price
-                              : o.price,
-                          bids: old.bids.length ? old.bids : o.bids,
-                          asks: old.asks.length ? old.asks : o.asks,
-                          history: [
-                            ...new Map(
-                              [...o.history, ...old.history].map((p) => [
-                                p.time,
-                                p,
-                              ]),
-                            ).values(),
-                          ]
-                            .sort((a, b) => a.time - b.time)
-                            .slice(-10000),
-                        }
-                      : o;
-                  }),
-                }
-              : next;
-          });
-          useWorkspace.getState().addMarkets(merged);
+          // The store preserves stream books and catalog removals for every refresh path.
+          useWorkspace.getState().addMarkets(result.markets);
           setQuoteError("");
         } catch {
           if (controller.signal.aborted) return;
@@ -1110,7 +1073,6 @@ function LoadedTradeWorkspace() {
     market.eventSlug,
     market.status,
     loadingMarket,
-    hasTokens,
   ]);
   return (
     <>
@@ -1377,97 +1339,96 @@ function LoadedTradeWorkspace() {
                   }
                 />
                 {tab === "Order book" ? (
-                  !outcome.bids.length && !outcome.asks.length ? (
-                    <Empty
-                      title="Стакан недоступен"
-                      description="Для этого исхода Polymarket не вернул активный стакан. "
-                    />
-                  ) : (
-                    <div className="order-book">
-                      <div
-                        className="book-half"
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Заявки на продажу"
-                      >
-                        <div className="book-label">
-                          <span>{ru("Price (USD)")}</span>
-                          <span>{ru("Shares")}</span>
-                          <span>{ru("Total")}</span>
+                  <div className="order-book">
+                    <div
+                      className="book-half"
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Заявки на продажу"
+                    >
+                      <div className="book-label">
+                        <span>{ru("Price (USD)")}</span>
+                        <span>{ru("Shares")}</span>
+                        <span>{ru("Total")}</span>
+                      </div>
+                      {!outcome.asks.length && (
+                        <p className="book-empty">Нет заявок на продажу</p>
+                      )}
+                      {outcome.asks.map((l, i, ls) => (
+                        <div
+                          className="book-row ask"
+                          key={l.price}
+                          style={
+                            {
+                              "--depth": `${Math.min(100, l.quantity / 8)}%`,
+                            } as React.CSSProperties
+                          }
+                        >
+                          <span>{ru(cents(l.price))}</span>
+                          <span>{ru(number(l.quantity))}</span>
+                          <span>
+                            {ru(
+                              money(
+                                ls
+                                  .slice(0, i + 1)
+                                  .reduce(
+                                    (n, x) => n + x.price * x.quantity,
+                                    0,
+                                  ),
+                              ),
+                            )}
+                          </span>
                         </div>
-                        {outcome.asks.map((l, i, ls) => (
-                          <div
-                            className="book-row ask"
-                            key={l.price}
-                            style={
-                              {
-                                "--depth": `${Math.min(100, l.quantity / 8)}%`,
-                              } as React.CSSProperties
-                            }
-                          >
-                            <span>{ru(cents(l.price))}</span>
-                            <span>{ru(number(l.quantity))}</span>
-                            <span>
-                              {ru(
-                                money(
-                                  ls
-                                    .slice(0, i + 1)
-                                    .reduce(
-                                      (n, x) => n + x.price * x.quantity,
-                                      0,
-                                    ),
-                                ),
-                              )}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div
-                        className="book-half"
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Заявки на покупку"
-                      >
-                        <div className="book-label">
-                          <span>{ru("Price (USD)")}</span>
-                          <span>{ru("Shares")}</span>
-                          <span>{ru("Total")}</span>
-                        </div>
-                        {outcome.bids.map((l, i, ls) => (
-                          <div
-                            className="book-row bid"
-                            key={l.price}
-                            style={
-                              {
-                                "--depth": `${Math.min(100, l.quantity / 8)}%`,
-                              } as React.CSSProperties
-                            }
-                          >
-                            <span>{ru(cents(l.price))}</span>
-                            <span>{ru(number(l.quantity))}</span>
-                            <span>
-                              {ru(
-                                money(
-                                  ls
-                                    .slice(0, i + 1)
-                                    .reduce(
-                                      (n, x) => n + x.price * x.quantity,
-                                      0,
-                                    ),
-                                ),
-                              )}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="book-footer">
-                        <InfoTip label="Ликвидность стакана">
-                          Все счета используют общий стакан. Крупная заявка
-                          может исполниться по нескольким ценам.
-                        </InfoTip>
-                      </div>
+                      ))}
                     </div>
-                  )
+                    <div
+                      className="book-half"
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Заявки на покупку"
+                    >
+                      <div className="book-label">
+                        <span>{ru("Price (USD)")}</span>
+                        <span>{ru("Shares")}</span>
+                        <span>{ru("Total")}</span>
+                      </div>
+                      {!outcome.bids.length && (
+                        <p className="book-empty">Нет заявок на покупку</p>
+                      )}
+                      {outcome.bids.map((l, i, ls) => (
+                        <div
+                          className="book-row bid"
+                          key={l.price}
+                          style={
+                            {
+                              "--depth": `${Math.min(100, l.quantity / 8)}%`,
+                            } as React.CSSProperties
+                          }
+                        >
+                          <span>{ru(cents(l.price))}</span>
+                          <span>{ru(number(l.quantity))}</span>
+                          <span>
+                            {ru(
+                              money(
+                                ls
+                                  .slice(0, i + 1)
+                                  .reduce(
+                                    (n, x) => n + x.price * x.quantity,
+                                    0,
+                                  ),
+                              ),
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="book-footer">
+                      <InfoTip label="Ликвидность стакана">
+                        Все счета используют общий стакан. Крупная заявка может
+                        исполниться по нескольким ценам.
+                      </InfoTip>
+                    </div>
+                  </div>
                 ) : (
                   <div className="mini-positions">
                     {s.positions

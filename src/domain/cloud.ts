@@ -19,7 +19,16 @@ export function workspaceDocument(data: State) {
       enabled: w.enabled,
       color: w.color,
     })),
-    markets: data.markets.filter((m) => m.source === "polymarket"),
+    markets: data.markets
+      .filter((m) => m.source === "polymarket")
+      .map((market) => ({
+        ...market,
+        outcomes: market.outcomes.map((outcome) => {
+          const copy = { ...outcome };
+          delete copy.quoteUpdatedAt;
+          return copy;
+        }),
+      })),
   };
 }
 function withoutNulls(value: unknown): unknown {

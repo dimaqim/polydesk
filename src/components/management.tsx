@@ -77,7 +77,7 @@ function useFilters(key: string) {
     },
   };
 }
-export function WalletsPage() {
+export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
   const store = useWorkspace();
   const [refreshing, setRefreshing] = useState(false);
   const s = store.data;
@@ -146,6 +146,7 @@ export function WalletsPage() {
         items={[
           {
             label: "Всего кошельков",
+            visual: "wallets",
             badge: "Счета",
             value: activeWallets.length,
             detail:
@@ -154,6 +155,7 @@ export function WalletsPage() {
           },
           {
             label: "Капитал выбранных",
+            visual: "capital",
             badge: "Выбрано",
             value: money(
               s.wallets
@@ -164,12 +166,14 @@ export function WalletsPage() {
           },
           {
             label: "Доступно для торговли",
+            visual: "liquidity",
             badge: "pUSD",
             detail: "Свободный баланс всех кошельков",
             value: money(portfolio(s).available),
           },
           {
             label: "В открытых позициях",
+            visual: "positions",
             value: money(portfolio(s).exposure),
             badge: "В работе",
             detail: "Текущая стоимость открытых позиций",
@@ -187,6 +191,12 @@ export function WalletsPage() {
             }}
             label="Подключения кошельков"
           />
+          {onAdd && (
+            <Button variant="primary" onClick={onAdd}>
+              <Plus size={16} />
+              Добавить кошелёк
+            </Button>
+          )}
         </div>
         <div className="filter-bar">
           <Button
@@ -818,24 +828,28 @@ export function OrdersPage() {
         items={[
           {
             label: "Активные заявки",
+            visual: "orders",
             badge: "В работе",
             detail: "Ожидают полного исполнения",
             value: s.orders.filter((o) => o.active).length,
           },
           {
             label: "Исполненные заявки",
+            visual: "complete",
             badge: "Готово",
             detail: "Заявки, исполненные полностью",
             value: s.orders.filter((o) => o.status === "Filled").length,
           },
           {
             label: "Частично исполнены",
+            visual: "partial",
             badge: "Частично",
             detail: "Исполнена часть объёма заявки",
             value: s.orders.filter((o) => o.status === "Partial").length,
           },
           {
             label: "Комиссии за исполнение",
+            visual: "fees",
             badge: "За всё время",
             detail: "Сумма комиссий по исполнениям",
             value: money(s.orders.reduce((n, o) => n + o.fee, 0)),
@@ -1363,26 +1377,40 @@ export function PositionsPage() {
         items={[
           {
             label: "Открытые позиции",
+            visual: "positions",
             value: money(totals.exposure),
             badge: "В работе",
             detail: `${s.positions.filter((p) => p.status === "Open").length} открытых позиций`,
           },
           {
             label: "Нереализованный результат",
+            visual: "trend",
             badge: "Открытые",
             detail: "Прибыль и убыток по текущим котировкам",
             value: signed(totals.pnl - totals.realized),
-            tone: totals.pnl - totals.realized >= 0 ? "positive" : "negative",
+            tone:
+              totals.pnl - totals.realized === 0
+                ? undefined
+                : totals.pnl - totals.realized > 0
+                  ? "positive"
+                  : "negative",
           },
           {
             label: "Реализованный результат",
+            visual: "trend",
             badge: "Закрытые",
             detail: "Результат по закрытым позициям",
             value: signed(totals.realized),
-            tone: totals.realized >= 0 ? "positive" : "negative",
+            tone:
+              totals.realized === 0
+                ? undefined
+                : totals.realized > 0
+                  ? "positive"
+                  : "negative",
           },
           {
             label: "Рынков в портфеле",
+            visual: "markets",
             badge: "Рынки",
             detail: "События с открытыми позициями",
             value: new Set(

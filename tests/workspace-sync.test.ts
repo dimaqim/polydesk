@@ -92,3 +92,50 @@ it("does not restore an old user's in-flight refresh after logout", async () => 
   expect(useWorkspace.getState().workspaceId).toBe("");
   expect(useWorkspace.getState().ready).toBe(false);
 });
+it("wallet synchronization updates balances without wiping the active live book", async () => {
+  const { seed } = await import("./fixtures/workspace");
+  const remote = seed();
+  remote.markets[0].source = "polymarket";
+  remote.markets[0].status = "Open";
+  remote.markets[0].outcomes[0].tokenId = "123";
+  remote.wallets[0].cash = 7;
+  useWorkspace.setState({ data: structuredClone(remote) });
+  useWorkspace.getState().updateQuotes(remote.markets[0].id, [
+    {
+      tokenId: "123",
+      time: 9000000000000,
+      price: 0.51,
+      bids: [{ price: 0.5, quantity: 12 }],
+      asks: [],
+    },
+  ]);
+  mock.load.mockResolvedValue({ id: "workspace", revision: 2, data: remote });
+  await useWorkspace.getState().refresh();
+  expect(useWorkspace.getState().data.wallets[0].cash).toBe(7);
+  expect(useWorkspace.getState().data.markets[0].outcomes[0]).toMatchObject({
+    price: 0.51,
+    bids: [{ price: 0.5, quantity: 12 }],
+    asks: [],
+  });
+});
+it("preference validation does not remove the stream freshness marker", async () => {
+  const { seed } = await import("./fixtures/workspace");
+  const state = seed();
+  state.markets[0].source = "polymarket";
+  state.markets[0].status = "Open";
+  state.markets[0].outcomes[0].tokenId = "123";
+  useWorkspace.setState({ data: state });
+  useWorkspace
+    .getState()
+    .updateQuotes(state.markets[0].id, [
+      { tokenId: "123", time: Date.now(), price: 0.51, bids: [], asks: [] },
+    ]);
+  useWorkspace.getState().settings({ compact: true });
+  expect(useWorkspace.getState().data.settings.compact).toBe(true);
+  expect(useWorkspace.getState().data.markets[0].outcomes[0]).toMatchObject({
+    price: 0.51,
+    bids: [],
+    asks: [],
+    quoteUpdatedAt: expect.any(Number),
+  });
+});

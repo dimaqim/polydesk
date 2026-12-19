@@ -43,6 +43,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -172,25 +173,47 @@ export function InfoTip({
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const trigger = useRef<HTMLButtonElement>(null);
+  const tooltip = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
-      const rect = root.current?.getBoundingClientRect();
-      if (rect)
-        setPosition({
-          top: Math.min(window.innerHeight - 180, rect.bottom + 8),
-          left: Math.max(
-            12,
-            Math.min(window.innerWidth - 332, rect.right - 320),
-          ),
-        });
+      const anchor = trigger.current?.getBoundingClientRect();
+      const box = tooltip.current?.getBoundingClientRect();
+      if (!anchor || !box) return;
+      const gutter = 12;
+      const below = anchor.bottom + 8;
+      const top =
+        below + box.height <= window.innerHeight - gutter
+          ? below
+          : anchor.top - box.height - 8;
+      const next = {
+        top: Math.max(
+          gutter,
+          Math.min(window.innerHeight - box.height - gutter, top),
+        ),
+        left: Math.max(
+          gutter,
+          Math.min(window.innerWidth - box.width - gutter, anchor.left),
+        ),
+      };
+      setPosition((old) =>
+        old?.top === next.top && old.left === next.left ? old : next,
+      );
     };
     place();
+    const observer = new ResizeObserver(place);
+    if (tooltip.current) observer.observe(tooltip.current);
+    if (trigger.current) observer.observe(trigger.current);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
       clearTimeout(leave.current);
@@ -199,7 +222,11 @@ export function InfoTip({
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (
+        !root.current?.contains(event.target as Node) &&
+        !tooltip.current?.contains(event.target as Node)
+      )
+        setOpen(false);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
@@ -218,7 +245,11 @@ export function InfoTip({
         leave.current = setTimeout(() => setOpen(false), 140);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          !tooltip.current?.contains(event.relatedTarget)
+        )
+          setOpen(false);
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -229,6 +260,7 @@ export function InfoTip({
     >
       <button
         type="button"
+        ref={trigger}
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
@@ -237,6 +269,7 @@ export function InfoTip({
         }}
         onClick={(event) => {
           event.stopPropagation();
+          setPosition(null);
           setOpen((value) => !value);
         }}
       >
@@ -248,7 +281,8 @@ export function InfoTip({
             className="info-tip-content info-tip-floating"
             id={id}
             role="tooltip"
-            style={position}
+            ref={tooltip}
+            style={{ ...position, visibility: position ? "visible" : "hidden" }}
             onPointerEnter={() => clearTimeout(leave.current)}
             onPointerLeave={() => setOpen(false)}
           >
@@ -824,6 +858,109 @@ export function csv(rows: Record<string, unknown>[]) {
   ].join("\r\n");
 }
 
+type MetricVisual =
+  | "wallets"
+  | "capital"
+  | "liquidity"
+  | "positions"
+  | "orders"
+  | "complete"
+  | "partial"
+  | "fees"
+  | "trend"
+  | "markets"
+  | "route";
+function MetricDiagram({
+  visual,
+  tone,
+}: {
+  visual: MetricVisual;
+  tone?: string;
+}) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <svg
+      className="metric-diagram"
+      viewBox="0 0 140 80"
+      aria-hidden="true"
+      focusable="false"
+      {...common}
+    >
+      {visual === "trend" ? (
+        <>
+          <path className="metric-gridline" d="M8 20H132M8 40H132M8 60H132" />
+          <path
+            d={
+              tone === "negative"
+                ? "M12 18H36L57 40H78L105 65H128M113 65H128V50"
+                : tone === "positive"
+                  ? "M12 65H36L57 44H78L105 18H128M113 18H128V33"
+                  : "M12 42H128M116 30L128 42L116 54"
+            }
+          />
+        </>
+      ) : visual === "route" ? (
+        <>
+          <rect x="10" y="24" width="34" height="32" rx="7" />
+          <path d="M44 40H94M83 29L94 40L83 51" />
+          <rect x="96" y="24" width="34" height="32" rx="7" />
+        </>
+      ) : visual === "wallets" ? (
+        <>
+          <rect x="30" y="14" width="76" height="44" rx="8" />
+          <rect x="18" y="26" width="76" height="44" rx="8" />
+          <path d="M73 42H98V56H73Z" />
+          <circle cx="82" cy="49" r="2" fill="currentColor" />
+        </>
+      ) : visual === "liquidity" ? (
+        <>
+          <path d="M16 24H124M16 40H102M16 56H80" />
+          <circle cx="124" cy="24" r="5" />
+          <circle cx="102" cy="40" r="5" />
+          <circle cx="80" cy="56" r="5" />
+        </>
+      ) : visual === "capital" || visual === "fees" ? (
+        <>
+          <ellipse cx="55" cy="25" rx="31" ry="11" />
+          <path d="M24 25V53C24 67 86 67 86 53V25M24 39C24 53 86 53 86 39" />
+          <circle cx="106" cy="50" r="20" />
+          <path d="M106 39V61M112 42H103C96 42 96 50 103 50H108C115 50 115 58 108 58H99" />
+        </>
+      ) : visual === "markets" || visual === "positions" ? (
+        <>
+          <rect x="14" y="18" width="31" height="46" rx="6" />
+          <rect x="54" y="29" width="31" height="35" rx="6" />
+          <rect x="94" y="12" width="31" height="52" rx="6" />
+          <path d="M22 53H37M62 53H77M102 53H117" />
+        </>
+      ) : (
+        <>
+          <rect x="29" y="10" width="67" height="60" rx="7" />
+          <path d="M42 26H80M42 38H70M42 50H64" />
+          {visual === "complete" ? (
+            <path d="M78 54L89 65L112 39" />
+          ) : visual === "partial" ? (
+            <>
+              <circle cx="100" cy="54" r="17" />
+              <path d="M100 37V54H117" />
+            </>
+          ) : (
+            <>
+              <path d="M87 55H120M109 44L120 55L109 66" />
+            </>
+          )}
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function SummaryCards({
   items,
 }: {
@@ -833,13 +970,14 @@ export function SummaryCards({
     detail?: string;
     tone?: string;
     badge?: string;
+    visual?: MetricVisual;
   }[];
 }) {
   return (
     <div className="summary-strip metric-grid">
       {items.map((item, index) => (
         <div
-          className={`summary-card${index === 0 ? " summary-card-featured" : ""}`}
+          className={`summary-card metric-card metric-palette-${index % 4}${item.tone ? ` metric-${item.tone}` : ""}`}
           key={item.label}
         >
           <div className="summary-card-heading">
@@ -849,11 +987,6 @@ export function SummaryCards({
                 {item.detail}
               </InfoTip>
             )}
-            {item.badge && (
-              <span className="summary-card-badge">
-                <CounterText>{item.badge}</CounterText>
-              </span>
-            )}
           </div>
           <strong className={item.tone}>
             <CounterText>{item.value}</CounterText>
@@ -862,6 +995,9 @@ export function SummaryCards({
             <small>
               <CounterText>{item.detail}</CounterText>
             </small>
+          )}
+          {item.visual && (
+            <MetricDiagram visual={item.visual} tone={item.tone} />
           )}
         </div>
       ))}

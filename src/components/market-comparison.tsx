@@ -75,7 +75,7 @@ export default function MarketComparison({
     const color = (token: string) => style.getPropertyValue(token).trim();
     const instance = createChart(host.current, {
       autoSize: true,
-      height: 300,
+      height: host.current.clientHeight || 220,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: color("--muted"),
@@ -139,9 +139,6 @@ export default function MarketComparison({
           minMove: 0.001,
           formatter: (value: number) => `${number(value * 100, 1)}%`,
         },
-        autoscaleInfoProvider: () => ({
-          priceRange: { minValue: 0, maxValue: 1 },
-        }),
         crosshairMarkerRadius: 4,
       }),
     );
