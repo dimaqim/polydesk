@@ -8,7 +8,7 @@
 | --- | --- |
 | Меню, маршруты, общий каркас | `src/components/terminal.tsx` |
 | Обзор | `src/components/overview.tsx` |
-| Кошельки, поиск, архив, карточка кошелька | `src/components/wallets.tsx` |
+| Кошельки, поиск, добавление/удаление, карточка кошелька | `src/components/wallets.tsx` |
 | Схема счетов | `src/components/accounts.tsx` |
 | Анимированные связи MetaMask → мост → Polymarket | `src/components/account-funding-flow.tsx` и одноимённый CSS Module |
 | Торговая страница, открытие события | `src/components/trade.tsx` |
@@ -26,7 +26,7 @@
 | Шрифты | `src/app/layout.tsx`, четыре WOFF2 в `src/app/fonts/` |
 | Токены, кнопки и состояния элементов | `src/styles/theme.css` |
 | Общая читаемость и мобильная компоновка | `src/styles/readability.css` |
-| Пять видимых групп формы заявки | `src/components/trade-composer.tsx`, `src/styles/trade-composer.css` |
+| Компактная форма заявки и общая прокрутка | `src/components/trade-composer.tsx`, `src/styles/trade-composer.css` |
 | Унаследованная геометрия страниц | `src/styles/legacy/`; подключается только слоем `legacy` в `src/app/app.css` |
 | BG_01 в карточках метрик | `src/domain/ribbon-field.ts`, `src/components/use-ribbon-field.ts`, `src/styles/metric-ribbon.css` |
 | Чёрный Liquid Metal | `src/components/liquid-metal-background.tsx`, `liquid-metal-source.ts` |
@@ -80,3 +80,5 @@ DESKTOP_ONLY=1 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e -- --g
 Ищите экран по таблице выше, затем его понятный `aria-label` или заголовок. Продажа и отмена живут только в `trade-activity.tsx`; таблицы не отправляют операции. История читается хуком независимо от выбранной вкладки. Блок ручного обновления на странице ставок удалён: фоновый `wallet-updates.ts` использует пользовательский поток, сверку публичных долей каждые 5 секунд и проверенные серверные снимки. Не обещайте мгновенное обновление при недоступности upstream и не подменяйте последние подтверждённые данные нулями.
 
 Стили компонентов — в одноимённых таблице файлах. Не добавляйте новый override поверх старого для заменённого блока: удаляйте прежние селекторы. Данные для браузерной проверки разрешены только в mock GET-ответах `e2e/cloud.spec.ts`, не в приложении и не в production-базе.
+
+Пустые состояния сделок — `NoDeals` в `deal-tables.tsx`: значок и короткая надпись без CTA. Ширины таблиц заданы в `deals.css`, длинные названия переносятся внутри первой колонки. Проверка переполнения: заполненный desktop-сценарий в `e2e/cloud.spec.ts`. Список кошельков показывает только действующие подключения; повторное добавление ранее отключённого адреса восстанавливает его через `ConnectWallet`, отдельного экрана архива нет.

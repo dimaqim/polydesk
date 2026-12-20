@@ -68,20 +68,17 @@
   min-height: 220px;
   flex: 1;
 }
-.deal-table-scroll[data-state="inactive"] {
-  display: none;
-}
 .deals-table {
   width: 100%;
   min-width: 760px;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 .orders-table {
   min-width: 840px;
-  table-layout: fixed;
 }
 .orders-table th:nth-child(1) {
   width: 25%;
@@ -111,17 +108,11 @@
 .deals-table.orders-table th {
   white-space: normal;
 }
-.orders-table .deal-identity {
-  min-width: 0;
-}
 .orders-table .deal-actions .button {
   padding-inline: 8px;
   font-size: 13px;
 }
 .orders-table .status-badge {
-  white-space: normal;
-}
-.orders-table time {
   white-space: normal;
 }
 .orders-table td:last-child,
@@ -135,7 +126,7 @@
   font-size: 13px;
   text-align: left;
   padding: 12px 16px;
-  white-space: nowrap;
+  white-space: normal;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -174,8 +165,9 @@
   color: var(--negative);
 }
 .deal-identity {
-  min-width: 220px;
-  max-width: 380px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .deal-identity strong {
   display: block;
@@ -183,6 +175,7 @@
   line-height: 1.5;
   font-weight: 600;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 .deal-actions {
   text-align: right;
@@ -191,7 +184,7 @@
   min-height: 36px;
 }
 .deals-table time {
-  white-space: nowrap;
+  white-space: normal;
   font-size: 13px;
 }
 .deals-empty {
@@ -199,7 +192,9 @@
   min-height: 220px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  text-align: center;
+  flex: 1;
   justify-content: center;
   gap: 16px;
 }
@@ -273,4 +268,53 @@
     padding: 8px 20px;
     border-bottom: 1px solid var(--border);
   }
+}
+
+/* Explicit tracks prevent long market labels from changing or overlapping columns. */
+.executions-table th:nth-child(1) {
+  width: 40%;
+}
+.executions-table th:nth-child(2) {
+  width: 13%;
+}
+.executions-table th:nth-child(3) {
+  width: 10%;
+}
+.executions-table th:nth-child(4) {
+  width: 9%;
+}
+.executions-table th:nth-child(5) {
+  width: 12%;
+}
+.executions-table th:nth-child(6) {
+  width: 16%;
+}
+.holdings-table th:nth-child(1) {
+  width: 28%;
+}
+.holdings-table th:nth-child(2) {
+  width: 16%;
+}
+.holdings-table th:nth-child(3) {
+  width: 16%;
+}
+.holdings-table th:nth-child(4) {
+  width: 13%;
+}
+.holdings-table th:nth-child(5) {
+  width: 14%;
+}
+.holdings-table th:nth-child(6) {
+  width: 13%;
+}
+.deal-table-scroll:has(> .deals-empty) {
+  display: flex;
+  flex-direction: column;
+}
+.deal-table-scroll[data-state="inactive"] {
+  display: none;
+}
+.deals-empty > svg {
+  color: var(--muted);
+  flex: none;
 }

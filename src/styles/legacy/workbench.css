@@ -493,12 +493,6 @@ body {
 .desktop-nav a > svg {
   flex: 0 0 16px;
 }
-.wallet-connections-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .info-tip-floating {
   max-height: min(240px, calc(100dvh - 24px));
   transform: none;
@@ -1695,23 +1689,6 @@ body {
 }
 .wallets-panel .wallets-table th .info-tip {
   margin: 0;
-}
-.wallets-panel .selection-toolbar {
-  min-height: 52px;
-}
-.wallets-panel .wallets-table .wallet-restore-action {
-  width: 96px;
-  max-width: 100%;
-  min-height: 32px;
-  padding: 6px 8px;
-  font-size: 13px;
-  gap: 6px;
-  justify-content: center;
-}
-.wallet-restore-action svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
 }
 .wallets-panel .wallets-table tbody tr {
   height: 64px;

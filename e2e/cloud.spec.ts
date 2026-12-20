@@ -184,30 +184,44 @@ test("empty accounts render the selected light kit with either saved theme witho
         }
         if (section === "")
           await expect(page.locator(".performance-canvas")).toHaveCount(0);
+        if (section === "positions") {
+          for (const name of [
+            /^Заявки/,
+            /^Купленные доли/,
+            /^Исполненные покупки и продажи/,
+          ]) {
+            await page.getByRole("tab", { name }).click();
+            const empty = page.locator(
+              ".deal-table-scroll[data-state='active'] .deals-empty",
+            );
+            await expect(empty).toBeVisible();
+            await expect(empty.locator("svg")).toHaveCount(1);
+            await expect(empty.getByRole("link")).toHaveCount(0);
+            expect(
+              await empty.evaluate((el) => {
+                const parent = el.getBoundingClientRect(),
+                  text = el.querySelector("p")!.getBoundingClientRect();
+                return (
+                  Math.abs(
+                    (text.left + text.right - parent.left - parent.right) / 2,
+                  ) < 2
+                );
+              }),
+            ).toBe(true);
+          }
+          if (theme === "light" && width === 1512)
+            await page.screenshot({
+              path: "qa/Пустые сделки.png",
+              animations: "disabled",
+            });
+        }
         if (section === "wallets" && width === 1512) {
-          const tabs = page.getByRole("group", {
-            name: "Подключения кошельков",
-            exact: true,
-          });
-          const active = tabs.getByRole("button", {
-            name: "Активные",
-            exact: true,
-          });
-          const removed = tabs.getByRole("button", {
-            name: "Удалённые",
-            exact: true,
-          });
-          await removed.click();
-          await expect(removed).toHaveAttribute("aria-pressed", "true");
-          expect(
-            await removed.evaluate(
-              (el) => getComputedStyle(el).backgroundColor,
-            ),
-          ).not.toBe(
-            await active.evaluate((el) => getComputedStyle(el).backgroundColor),
-          );
-          await active.click();
-          await expect(active).toHaveAttribute("aria-pressed", "true");
+          await expect(
+            page.getByRole("button", { name: "Удалённые", exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            page.getByRole("button", { name: "Добавить кошелёк", exact: true }),
+          ).toBeVisible();
         }
         if (section === "funding" && width === 1512) {
           const help = page.getByRole("button", {
@@ -483,7 +497,9 @@ test("wallet connections can be removed, retained in history, restored and separ
       exact: true,
     }),
   ).toHaveCount(0);
-  await page.getByRole("radio", { name: "Торговый счёт", exact: true }).click();
+  await page
+    .getByRole("radio", { name: "Аккаунт Polymarket", exact: true })
+    .click();
   await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
   await page
     .getByLabel("Адрес кошелька Polymarket", { exact: true })
@@ -513,7 +529,7 @@ test("wallet connections can be removed, retained in history, restored and separ
   await page.getByRole("button", { name: "Отмена", exact: true }).click();
   await expect(page.locator(".wallet-cell")).toHaveCount(1);
   await page
-    .getByRole("button", { name: "Удалить все подключения", exact: true })
+    .getByRole("button", { name: "Удалить подключение Боба", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Удалить подключения", exact: true })
@@ -529,11 +545,17 @@ test("wallet connections can be removed, retained in history, restored and separ
   ).toBe(true);
   await page.reload();
   await expect(page.locator(".wallet-cell")).toHaveCount(0);
-  await page.getByRole("button", { name: "Удалённые", exact: true }).click();
-  await expect(page.locator(".wallet-cell")).toHaveCount(1);
-  await page.getByRole("button", { name: "Восстановить", exact: true }).click();
-  await expect(page.locator(".wallet-cell")).toHaveCount(0);
-  await page.getByRole("button", { name: "Активные", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Добавить кошелёк", exact: true })
+    .click();
+  await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
+  await page
+    .getByLabel("Адрес кошелька Polymarket", { exact: true })
+    .fill("0x0000000000000000000000000000000000000001");
+  await page
+    .getByRole("button", { name: "Добавить для просмотра", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".wallet-cell")).toHaveCount(1);
   const restored = await (await page.request.get("/api/workspace")).json();
   expect(restored.wallets[0].archived).toBe(false);
@@ -1548,10 +1570,17 @@ test("four-account trading management keeps clear tables and settings across des
       ref: "order-0",
     },
   ];
+  state.activity.push({
+    ...state.activity[0],
+    id: "ui-journal-second",
+    walletId: state.wallets[1].id,
+    type: "Продажа исполнена",
+    amount: 7,
+  });
   state.snapshots = [];
   state.funding = [];
   state.rules = [];
-  // A populated archive exercises the restore control, not only an empty state.
+  // Archived records never leak into the active wallet list or table geometry.
   state.wallets.push(
     ...Array.from({ length: 5 }, (_, i) => ({
       ...state.wallets[0],
@@ -1655,7 +1684,9 @@ test("four-account trading management keeps clear tables and settings across des
             walletId: state.wallets[0].id,
             walletName: "Main",
             assetId: "123",
-            market: "Тестовый матч",
+            market:
+              "Counter-Strike: ENCELADE vs POOHANK (BO3) - CCT Europe Contenders #12 Playoffs " +
+              "VeryLongMarketName".repeat(5),
             eventSlug: m.eventSlug,
             outcome: "Команда A",
             side: externalSold ? "SELL" : "BUY",
@@ -1867,6 +1898,33 @@ test("four-account trading management keeps clear tables and settings across des
   await expect(activity.locator(".executions-table")).toContainText("Продажа", {
     timeout: 12000,
   });
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    expect(
+      await activity.locator(".executions-table tbody tr").evaluateAll((rows) =>
+        rows.every((row) => {
+          const cells = row.querySelectorAll("td");
+          const title = cells[0].querySelector("strong")!;
+          const range = document.createRange();
+          range.selectNodeContents(title);
+          return (
+            Array.from(range.getClientRects()).every(
+              (rect) =>
+                rect.left >= cells[0].getBoundingClientRect().left &&
+                rect.right <= cells[0].getBoundingClientRect().right + 1,
+            ) &&
+            Array.from(cells).every(
+              (cell) => cell.scrollWidth <= cell.clientWidth + 1,
+            )
+          );
+        }),
+      ),
+    ).toBe(true);
+  }
+  await activity.locator(".executions-table").screenshot({
+    path: "qa/Исполнения длинное название.png",
+    animations: "disabled",
+  });
   await page.setViewportSize({ width: 1440, height: 600 });
   const composer = page.locator(".trade-layout > .composer");
   await page.locator(".composer .wallet-selection-list").hover();
@@ -1997,6 +2055,19 @@ test("four-account trading management keeps clear tables and settings across des
       nodes: v.nodes.map((n) => n.target),
     })),
   ).toEqual([]);
+  await dealTabs
+    .getByRole("tab", { name: /^Исполненные покупки и продажи/ })
+    .click();
+  await expect(page.locator(".executions-table tbody tr")).toHaveCount(1);
+  expect(
+    await page
+      .locator(".executions-table .deal-identity")
+      .evaluate((cell) => cell.scrollWidth <= cell.clientWidth + 1),
+  ).toBe(true);
+  await page.screenshot({
+    path: "qa/Мои ставки история.png",
+    animations: "disabled",
+  });
   await page.goto("/wallets");
   await expect(page.getByText("3,14 USDC", { exact: true })).toHaveCount(4);
   const ribbon = page.locator(".metric-bg-01");
@@ -2195,40 +2266,16 @@ test("four-account trading management keeps clear tables and settings across des
     await expect.poll(images).toBe(true);
   }
   await page.setViewportSize({ width: 1506, height: 749 });
-  const tableTop = await page.locator(".wallet-table-slot").boundingBox();
-  await page.getByRole("button", { name: "Удалённые", exact: true }).click();
-  await expect(page.locator(".wallet-restore-action")).toHaveCount(5);
-  for (const width of [1506, 1280, 1024]) {
-    await page.setViewportSize({ width, height: 749 });
-    const contained = await page
-      .locator(".wallets-table tbody tr")
-      .evaluateAll((rows) =>
-        rows.every((row) => {
-          const cell = row.lastElementChild!.getBoundingClientRect();
-          const button = row
-            .querySelector(".wallet-restore-action")!
-            .getBoundingClientRect();
-          const table = row.closest("table")!.getBoundingClientRect();
-          return (
-            button.left >= cell.left &&
-            button.right <= cell.right &&
-            button.right <= table.right
-          );
-        }),
-      );
-    expect(contained).toBe(true);
-  }
-  await page.setViewportSize({ width: 1506, height: 749 });
-  await page.screenshot({
-    path: "qa/Кошельки архив.png",
-    animations: "disabled",
-  });
-  const archiveTop = await page.locator(".wallet-table-slot").boundingBox();
-  expect(archiveTop!.y).toBeCloseTo(tableTop!.y, 0);
-  expect(Math.abs(archiveTop!.height - tableTop!.height)).toBeLessThanOrEqual(
-    1,
-  );
-  await page.getByRole("button", { name: "Активные", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Удалённые", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".wallet-cell")).toHaveCount(4);
+  await expect(
+    page.locator(".selection-toolbar, .wallet-connections-head"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Удалить все подключения", exact: true }),
+  ).toHaveCount(0);
   const search = page.getByRole("textbox", {
     name: "Поиск по имени или адресу...",
     exact: true,
@@ -2251,21 +2298,6 @@ test("four-account trading management keeps clear tables and settings across des
     .locator(".metric-card")
     .evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().height));
   expect(Math.max(...metricHeights)).toBeLessThanOrEqual(125);
-  const walletTabs = page.getByRole("group", {
-    name: "Подключения кошельков",
-    exact: true,
-  });
-  await walletTabs
-    .getByRole("button", { name: "Активные", exact: true })
-    .focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(
-    walletTabs.getByRole("button", { name: "Удалённые", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(
-    walletTabs.getByRole("button", { name: "Активные", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
   await page.locator(".wallet-cell").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".wallet-detail-metrics")).toBeVisible();
@@ -2287,6 +2319,11 @@ test("four-account trading management keeps clear tables and settings across des
   });
   await page.goto("/");
   await expect(page.locator(".portfolio-allocation")).toHaveCount(0);
+  const walletLink = page.locator(".snapshot-table .table-arrow").first();
+  await walletLink.hover();
+  expect(
+    await walletLink.evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe("rgba(0, 0, 0, 0)");
   await expect(page.locator(".ledger-table")).not.toContainText(
     "Bitcoin · 30 ноября",
   );
@@ -2296,6 +2333,26 @@ test("four-account trading management keeps clear tables and settings across des
   for (const section of ["funding", "activity"]) {
     await page.goto("/" + section);
     await expect(page.locator(".page-content")).toBeVisible();
+    if (section === "funding")
+      await expect(
+        page.getByRole("list", { name: "Этапы перевода" }),
+      ).toHaveCount(0);
+    if (section === "activity") {
+      const events = page.locator(".activity-event");
+      await events.first().hover();
+      await expect(events.first().locator(".activity-highlight")).toBeVisible();
+      await events.nth(1).hover();
+      await expect(events.nth(1).locator(".activity-highlight")).toBeVisible();
+      expect(
+        await events
+          .nth(1)
+          .locator(".activity-highlight")
+          .evaluate((el) => getComputedStyle(el).borderRadius),
+      ).toBe("8px");
+      await events.nth(1).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
     await page.screenshot({
       path: "qa/" + section + " компактно.png",
       animations: "disabled",

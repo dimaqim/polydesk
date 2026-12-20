@@ -335,30 +335,6 @@ export function FundingPage() {
           },
         ]}
       />
-      <ol className="funding-steps" aria-label="Этапы перевода">
-        <li aria-current={!plans.length ? "step" : undefined}>
-          Выбор счетов и суммы
-        </li>
-        <li
-          aria-current={
-            plans.length &&
-            !plans.some((p) => p.transaction_hash || p.relayer_id)
-              ? "step"
-              : undefined
-          }
-        >
-          Расчёт маршрута
-        </li>
-        <li
-          aria-current={
-            plans.some((p) => p.transaction_hash || p.relayer_id)
-              ? "step"
-              : undefined
-          }
-        >
-          Подтверждение владельцем
-        </li>
-      </ol>
       <div className="bridge-workspace">
         <Panel className="bridge-form bridge-source">
           <div className="compact-section-heading">

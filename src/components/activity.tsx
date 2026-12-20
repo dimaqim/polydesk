@@ -2,6 +2,7 @@
 import { activityContext } from "@/domain/activity-context";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
+import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { CounterText } from "./counter-text";
@@ -18,6 +19,8 @@ import {
 } from "./ui";
 export { FundingPage } from "./bridge-funding";
 export function ActivityPage() {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
   const s = useWorkspace((x) => x.data);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("All");
@@ -86,45 +89,66 @@ export function ActivityPage() {
         </Select>
       </div>
       {rows.length ? (
-        <div className="activity-timeline">
-          {dates.map((date) => (
-            <section key={date}>
-              <h2>{ru(date)}</h2>
-              {rows
-                .filter(
-                  (a) =>
-                    new Date(a.time).toLocaleDateString("ru-RU", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                      timeZone: "Europe/Kyiv",
-                    }) === date,
-                )
-                .map((a) => (
-                  <button
-                    className="activity-event"
-                    key={a.id}
-                    onClick={() => setDetail(a.id)}
-                  >
-                    <span className="activity-description">
-                      <strong>{ru(a.type)}</strong>
-                      <span>{activityContext(s, a).market}</span>
-                      <small>{activityContext(s, a).wallet}</small>
-                    </span>
-                    <time className="activity-time" dateTime={a.time}>
-                      {dateTime(a.time)}
-                    </time>
-                    <span className="event-amount">
-                      <CounterText>
-                        {ru(a.amount !== undefined ? money(a.amount) : "—")}
-                      </CounterText>
-                    </span>
-                    <Status status={a.status} />
-                  </button>
-                ))}
-            </section>
-          ))}
-        </div>
+        <LayoutGroup>
+          <div
+            className="activity-timeline"
+            onMouseLeave={() => setHovered(null)}
+          >
+            {dates.map((date) => (
+              <section key={date}>
+                <h2>{ru(date)}</h2>
+                {rows
+                  .filter(
+                    (a) =>
+                      new Date(a.time).toLocaleDateString("ru-RU", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "Europe/Kyiv",
+                      }) === date,
+                  )
+                  .map((a) => (
+                    <button
+                      className="activity-event"
+                      key={a.id}
+                      onClick={() => setDetail(a.id)}
+                      onMouseEnter={() => setHovered(a.id)}
+                      onFocus={() => setHovered(a.id)}
+                      onBlur={() => setHovered(null)}
+                    >
+                      {hovered === a.id && (
+                        <motion.span
+                          className="activity-highlight"
+                          layoutId="activity-hover"
+                          aria-hidden="true"
+                          initial={false}
+                          transition={{
+                            duration: reducedMotion ? 0 : 0.18,
+                            ease: "easeOut",
+                          }}
+                        />
+                      )}
+
+                      <span className="activity-description">
+                        <strong>{ru(a.type)}</strong>
+                        <span>{activityContext(s, a).market}</span>
+                        <small>{activityContext(s, a).wallet}</small>
+                      </span>
+                      <time className="activity-time" dateTime={a.time}>
+                        {dateTime(a.time)}
+                      </time>
+                      <span className="event-amount">
+                        <CounterText>
+                          {ru(a.amount !== undefined ? money(a.amount) : "—")}
+                        </CounterText>
+                      </span>
+                      <Status status={a.status} />
+                    </button>
+                  ))}
+              </section>
+            ))}
+          </div>
+        </LayoutGroup>
       ) : (
         <Empty
           title={ru("No matching activity")}

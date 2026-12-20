@@ -204,189 +204,156 @@ export function TradeComposer({
       <Panel className={`composer ${compact ? "quick-composer" : ""}`}>
         <PanelHead title={ru(compact ? "Quick trade" : "Place an order")} />
         <div className="composer-pinned">
-          <section className="composer-section" aria-label="Рынок и исход">
-            <h3>Рынок и исход</h3>
-            <p className="composer-market-name">{market.shortName}</p>
-            {compact && (
-              <Select
-                aria-label="Рынок"
-                value={marketId}
-                onChange={(e) => onMarket?.(e.target.value)}
-              >
-                {s.markets.map((m) => (
-                  <option value={m.id} key={m.id}>
-                    {ru(m.shortName)}
-                  </option>
-                ))}
-              </Select>
-            )}
+          {compact && (
+            <Select
+              aria-label="Рынок"
+              value={marketId}
+              onChange={(e) => onMarket?.(e.target.value)}
+            >
+              {s.markets.map((m) => (
+                <option value={m.id} key={m.id}>
+                  {ru(m.shortName)}
+                </option>
+              ))}
+            </Select>
+          )}
+          <div className="composer-mode-row">
             <TradeChoices
-              label="Исход"
-              value={selectedOutcome}
-              options={market.outcomes.map((option) => ({
-                value: option.id,
-                label: (
-                  <>
-                    <span>{ru(option.name)}</span>
-                    <strong>
-                      {executionPrice(option, side) !== undefined
-                        ? cents(executionPrice(option, side)!)
-                        : "—"}
-                    </strong>
-                  </>
-                ),
-              }))}
-              onChange={(id) => {
-                setOwnOutcome(id);
-                onOutcome?.(id);
-              }}
+              label="Направление сделки"
+              value={side}
+              tone={side === "Buy" ? "buy" : "sell"}
+              options={[
+                { value: "Buy", label: "Покупка" },
+                { value: "Sell", label: "Продажа" },
+              ]}
+              onChange={(side) =>
+                updateDraft({
+                  side,
+                  maxPrice: side === "Buy" ? ".99" : ".01",
+                  allocation:
+                    side === "Sell" && allocation === "% available"
+                      ? "Per wallet"
+                      : allocation,
+                })
+              }
             />
-          </section>
-          <section
-            className="composer-section"
-            aria-label="Направление и тип заявки"
-          >
-            <h3>Направление и тип заявки</h3>
-            <div className="composer-mode-row">
-              <TradeChoices
-                label="Направление сделки"
-                value={side}
-                tone={side === "Buy" ? "buy" : "sell"}
-                options={[
-                  { value: "Buy", label: "Покупка" },
-                  { value: "Sell", label: "Продажа" },
-                ]}
-                onChange={(side) =>
-                  updateDraft({
-                    side,
-                    maxPrice: side === "Buy" ? ".99" : ".01",
-                    allocation:
-                      side === "Sell" && allocation === "% available"
-                        ? "Per wallet"
-                        : allocation,
-                  })
-                }
-              />
-              <TradeChoices
-                label="Тип заявки"
-                value={type}
-                onChange={changeType}
-                options={[
-                  { value: "Market", label: "Рыночная" },
-                  { value: "Limit", label: "Лимитная" },
-                ]}
-              />
-            </div>
-          </section>
-        </div>
-        <div className="composer-body">
-          <section className="composer-section" aria-label="Кошельки и сумма">
-            <h3>Кошельки и сумма</h3>
-            <div className="two-fields composer-price-amount">
-              {type === "Limit" ? (
-                <Field label="Лимитная цена · USD">
-                  <Input
-                    aria-label={ru("Limit price")}
-                    type="number"
-                    inputMode="decimal"
-                    min="0.0001"
-                    max="0.9999"
-                    step="any"
-                    value={limit}
-                    onChange={(e) => setLimit(e.target.value)}
-                  />
-                </Field>
-              ) : (
-                <div className="field market-reference-price">
-                  <span>
-                    {side === "Buy" ? "Цена покупки" : "Цена продажи"}
-                  </span>
-                  <strong>{best > 0 ? cents(best) : "—"}</strong>
-                </div>
-              )}
-              <Field
-                label={
-                  allocation === "% available"
-                    ? "От доступного · %"
-                    : allocation === "Custom"
-                      ? side === "Buy"
-                        ? "Всего · pUSD"
-                        : "Всего долей"
-                      : side === "Buy"
-                        ? "Сумма · pUSD"
-                        : "Количество долей"
-                }
-              >
+            <TradeChoices
+              label="Тип заявки"
+              value={type}
+              onChange={changeType}
+              options={[
+                { value: "Market", label: "Рыночная" },
+                { value: "Limit", label: "Лимитная" },
+              ]}
+            />
+          </div>
+          <TradeChoices
+            label="Исход"
+            value={selectedOutcome}
+            options={market.outcomes.map((option) => ({
+              value: option.id,
+              label: (
+                <>
+                  <span>{ru(option.name)}</span>
+                  <strong>
+                    {executionPrice(option, side) !== undefined
+                      ? cents(executionPrice(option, side)!)
+                      : "—"}
+                  </strong>
+                </>
+              ),
+            }))}
+            onChange={(id) => {
+              setOwnOutcome(id);
+              onOutcome?.(id);
+            }}
+          />
+          <div className="two-fields composer-price-amount">
+            {type === "Limit" ? (
+              <Field label="Лимитная цена · USD">
                 <Input
-                  aria-label={ru("Trade amount")}
+                  aria-label={ru("Limit price")}
                   type="number"
                   inputMode="decimal"
-                  min="0"
-                  max={allocation === "% available" ? 100 : undefined}
+                  min="0.0001"
+                  max="0.9999"
                   step="any"
-                  value={
-                    allocation === "Custom"
-                      ? round(
-                          allocations.reduce((total, a) => total + a.amount, 0),
-                        )
-                      : amount
-                  }
-                  disabled={allocation === "Custom"}
-                  onChange={(e) => updateDraft({ amount: e.target.value })}
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
                 />
               </Field>
-            </div>
-
-            <WalletSelector
-              ordered={sequential}
-              ids={ids}
-              onChange={act.select}
-              compact
-              allocation={{
-                unit: side === "Buy" ? "pUSD" : "доли",
-                values: Object.fromEntries(
-                  s.wallets.map((w) => [
-                    w.id,
-                    allocation === "Custom"
-                      ? (custom[w.id] ?? "0")
-                      : (allocations
-                          .find((a) => a.walletId === w.id)
-                          ?.amount.toString() ?? "0"),
-                  ]),
-                ),
-                onChange: (id, value) =>
-                  updateDraft({
-                    custom: {
-                      ...custom,
-                      ...Object.fromEntries(
-                        allocations.map((a) => [a.walletId, String(a.amount)]),
-                      ),
-                      [id]: value,
-                    },
-                    allocation: "Custom",
-                  }),
-              }}
-            />
-            <TradeAccess wallets={selected} />
-          </section>
-          <section
-            className="execution-settings composer-section"
-            aria-label="Дополнительные параметры"
-          >
-            <div className="composer-section-heading">
-              <h3>Дополнительные параметры</h3>
-              <InfoTip label="Срок и распределение">
-                «До отмены» — до исполнения или отмены, «До даты» — до
-                указанного времени. «Частично» исполнит доступную часть,
-                «Целиком» — только весь объём. «На кошелёк» повторяет сумму для
-                каждого; общий бюджет делится поровну; процент считается от
-                свободного баланса; вручную — суммы в строках счетов. Предел
-                цены задаётся за одну долю. Допуск 2% при цене 0,50 USD
-                разрешает купить не дороже 0,51 USD или продать не дешевле 0,49
-                USD. Дополнительно действует ваш предел; итог округляется к шагу
-                рынка в защитную сторону.
-              </InfoTip>
-            </div>
+            ) : (
+              <div className="field market-reference-price">
+                <span>{side === "Buy" ? "Цена покупки" : "Цена продажи"}</span>
+                <strong>{best > 0 ? cents(best) : "—"}</strong>
+              </div>
+            )}
+            <Field
+              label={
+                allocation === "% available"
+                  ? "От доступного · %"
+                  : allocation === "Custom"
+                    ? side === "Buy"
+                      ? "Всего · pUSD"
+                      : "Всего долей"
+                    : side === "Buy"
+                      ? "Сумма · pUSD"
+                      : "Количество долей"
+              }
+            >
+              <Input
+                aria-label={ru("Trade amount")}
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max={allocation === "% available" ? 100 : undefined}
+                step="any"
+                value={
+                  allocation === "Custom"
+                    ? round(
+                        allocations.reduce((total, a) => total + a.amount, 0),
+                      )
+                    : amount
+                }
+                disabled={allocation === "Custom"}
+                onChange={(e) => updateDraft({ amount: e.target.value })}
+              />
+            </Field>
+          </div>
+        </div>
+        <div className="composer-body">
+          <WalletSelector
+            ordered={sequential}
+            ids={ids}
+            onChange={act.select}
+            compact
+            allocation={{
+              unit: side === "Buy" ? "pUSD" : "доли",
+              values: Object.fromEntries(
+                s.wallets.map((w) => [
+                  w.id,
+                  allocation === "Custom"
+                    ? (custom[w.id] ?? "0")
+                    : (allocations
+                        .find((a) => a.walletId === w.id)
+                        ?.amount.toString() ?? "0"),
+                ]),
+              ),
+              onChange: (id, value) =>
+                updateDraft({
+                  custom: {
+                    ...custom,
+                    ...Object.fromEntries(
+                      allocations.map((a) => [a.walletId, String(a.amount)]),
+                    ),
+                    [id]: value,
+                  },
+                  allocation: "Custom",
+                }),
+            }}
+          />
+          <TradeAccess wallets={selected} />
+          <section className="execution-settings" aria-label="Параметры заявки">
             <div className="two-fields">
               <ChoiceField
                 label={type === "Market" ? "Как исполнить" : "Срок действия"}
@@ -411,7 +378,24 @@ export function TradeComposer({
                   }))}
                 />
               </ChoiceField>
-              <ChoiceField label="Распределение">
+              <ChoiceField
+                label={
+                  <>
+                    Распределение{" "}
+                    <InfoTip label="Срок и распределение">
+                      «До отмены» — до исполнения или отмены, «До даты» — до
+                      указанного времени. «Частично» исполнит доступную часть,
+                      «Целиком» — только весь объём. «На кошелёк» повторяет
+                      сумму для каждого; общий бюджет делится поровну; процент
+                      считается от свободного баланса; вручную — суммы в строках
+                      счетов. Предел цены задаётся за одну долю. Допуск 2% при
+                      цене 0,50 USD разрешает купить не дороже 0,51 USD или
+                      продать не дешевле 0,49 USD. Дополнительно действует ваш
+                      предел; итог округляется к шагу рынка в защитную сторону.
+                    </InfoTip>
+                  </>
+                }
+              >
                 <TradeChoices
                   label="Распределение"
                   value={allocation}
@@ -449,7 +433,6 @@ export function TradeComposer({
                 />
               </ChoiceField>
             </div>
-
             {tif === "GTD" && (
               <Field label="Срок · местное время">
                 <Input
@@ -508,12 +491,9 @@ export function TradeComposer({
               </div>
             )}
           </section>
-          <section
-            className="trade-calculation composer-section"
-            aria-label="Расчёт заявки"
-          >
+          <section className="trade-calculation" aria-label="Расчёт заявки">
             <div className="trade-calculation-heading">
-              <h3>Итог заявки</h3>
+              <strong>Расчёт заявки</strong>
               <InfoTip label="О расчёте заявки">
                 Это оценка по текущему стакану. Доли, выручка и комиссия зависят
                 от ликвидности и фактического исполнения Polymarket.
@@ -560,9 +540,7 @@ export function TradeComposer({
               </div>
               <div className="trade-metric">
                 <dt>Комиссия Polymarket</dt>
-                <dd className="trade-metric-pending">
-                  По фактическому исполнению
-                </dd>
+                <dd className="trade-metric-pending">По сделке</dd>
               </div>
             </dl>
           </section>

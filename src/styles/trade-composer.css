@@ -1,163 +1,91 @@
-/* Visible order-entry groups. The panel owns scrolling, never the wallet list. */
-.composer {
-  --composer-space: 20px;
-}
-.composer > .panel-head {
-  padding: 16px 20px;
-  position: static;
-}
-.composer > .composer-pinned,
-.composer > .composer-body {
-  display: grid;
-  gap: 0;
-  padding: 0 20px;
-  flex: none;
-  overflow: visible;
-}
-.composer-section {
-  min-width: 0;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--border);
-  display: grid;
-  gap: 16px;
-}
-.composer-section h3 {
-  font-size: 15px;
-  line-height: 1.4;
-  margin: 0;
-  font-weight: 650;
-  color: var(--text);
-}
-.composer-market-name {
-  margin: -4px 0 0;
-  font-size: 14px;
-  color: var(--muted);
-}
-.composer .composer-mode-row {
-  margin: 0;
-}
-.composer .field,
-.composer .choice-field {
-  gap: 8px;
-}
-.composer .input {
-  height: 40px;
-  min-height: 40px;
-  font-size: 15px;
-}
-.composer .trade-choices {
-  gap: 4px;
-}
-.composer .trade-choices > button {
-  font-size: 14px;
-  min-height: 40px;
-  padding: 8px;
-}
-.composer .trade-choices[aria-label="Исход"] {
-  max-height: none;
-  overflow: visible;
-}
-.composer .trade-choices[aria-label="Исход"] > button {
-  min-height: 54px;
-}
-.composer .trade-choices[aria-label="Распределение"] > button {
+/* Inline wallet amounts use the kit's compact density, leaving the queue controls visible. */
+.composer .wallet-inline-amount .input {
+  height: 28px;
+  min-height: 28px;
+  padding: 4px 8px;
   font-size: 13px;
 }
+.composer .ordered-wallets .wallet-choice {
+  min-height: 26px;
+}
+/* Compact order entry: all controls stay visible in one scrolling panel. */
+.composer > .panel-head {
+  padding: 8px 16px;
+}
+.composer > .composer-pinned {
+  gap: 6px;
+}
+.composer .field {
+  gap: 4px;
+}
+.composer .input {
+  height: 36px;
+  padding-block: 6px;
+}
+.composer .composer-body {
+  padding-block: 8px;
+  gap: 8px;
+}
+.composer .ordered-wallets .wallet-allocation-row {
+  min-height: 28px;
+  padding: 0 6px;
+}
+.composer .ordered-wallets .wallet-inline-amount .input {
+  height: 24px;
+  min-height: 24px;
+  padding-block: 2px;
+}
+.composer .trade-access {
+  min-height: 28px;
+  padding-block: 3px;
+}
+.composer .execution-settings {
+  gap: 6px;
+}
+.composer .execution-settings:has(.submission-choice) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.composer
+  .execution-settings:has(.submission-choice)
+  > .two-fields:first-child {
+  display: contents;
+}
+.composer
+  .execution-settings:has(.submission-choice)
+  > .two-fields:first-child
+  > .field:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+.composer
+  .execution-settings:has(.submission-choice)
+  > .two-fields:first-child
+  > .field:last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.composer .execution-settings > .submission-choice {
+  grid-column: 1;
+  grid-row: 2;
+}
+.composer .submission-choice > .trade-choices > button {
+  padding-inline: 5px;
+}
+
+/* One scrolling surface: controls and calculation stay in normal document flow. */
 .composer .wallet-selection-list,
 .composer .ordered-wallets .wallet-selection-list {
   max-height: none;
   overflow: visible;
 }
-.composer .wallet-allocation-row,
-.composer .ordered-wallets .wallet-allocation-row {
-  min-height: 52px;
-  padding: 8px;
-}
-.composer .wallet-choice,
-.composer .ordered-wallets .wallet-choice {
-  min-height: 36px;
-}
-.composer .wallet-inline-amount .input,
-.composer .ordered-wallets .wallet-inline-amount .input {
-  min-height: 36px;
-  height: 36px;
-  font-size: 14px;
-}
-.composer .execution-settings,
-.composer .execution-settings:has(.submission-choice) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-.composer .execution-settings > .two-fields:first-child {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.composer .execution-settings > .two-fields:first-child > .field,
-.composer .execution-settings > .submission-choice {
-  grid-column: auto;
-  grid-row: auto;
-}
-.composer .trade-calculation {
-  border-bottom: 0;
-}
-.composer .trade-calculation-heading {
-  justify-content: space-between;
-}
-.composer .trade-calculation .trade-estimate {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-.composer .trade-metric,
-.composer .trade-metric.emphasized {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-.composer .trade-metric dt {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.composer .trade-metric dd {
-  text-align: right;
-  font-size: 17px;
-  margin: 0;
-}
-.composer .trade-metric.emphasized dd {
-  font-size: 22px;
-  font-weight: 500;
-}
-.composer .trade-metric dd.trade-metric-pending {
-  font-size: 13px;
-  max-width: 155px;
-  color: var(--muted);
+.composer > .composer-body {
+  flex: none;
+  overflow: visible;
 }
 .composer > .composer-submit {
   position: static;
-  padding: 0 20px 20px;
-  margin: 0;
-  border: 0;
-  background: var(--panel);
   flex: none;
-}
-.composer .trade-access {
-  margin: 0;
-  padding: 10px 0;
-  background: transparent;
-  border: 0;
-}
-.composer .market-reference-price strong {
-  font-size: 24px;
 }
 @media (min-width: 1024px) {
   .page-trade .trade-layout > .composer {
@@ -166,50 +94,7 @@
     scrollbar-color: #7e8ca3 #edf0f5;
     scrollbar-gutter: stable;
   }
-  .page-trade .trade-layout > .composer > .composer-body {
-    flex: none;
-    overflow: visible;
-    padding-bottom: 0;
-  }
-  .page-trade .trade-layout > .composer::-webkit-scrollbar {
-    width: 10px;
-  }
-  .page-trade .trade-layout > .composer::-webkit-scrollbar-thumb {
-    background: #7e8ca3;
-    border: 2px solid #edf0f5;
-    border-radius: 5px;
-  }
 }
-@media (max-width: 767px) {
-  .composer .input,
-  .composer .trade-choices > button {
-    min-height: 44px;
-  }
-  .composer .composer-mode-row {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-}
-/* The mobile dialog is already a surface; do not nest another framed card. */
-.mobile-order-dialog .dialog-body {
-  padding: 0;
-}
-.mobile-order-dialog .composer {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.mobile-order-dialog .composer > .panel-head {
-  display: none;
-}
-
-.composer-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 /* On narrower desktops the deal table gets the full content width, not a clipped sidebar. */
 @media (min-width: 1024px) and (max-width: 1439px) {
   .page-trade {
@@ -244,4 +129,11 @@
   .page-trade .trade-center .trade-activity {
     flex: none;
   }
+}
+
+.composer .choice-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }

@@ -3,25 +3,14 @@ import { getOutcome } from "@/domain/portfolio";
 import { sellableShares, sellQuote } from "@/domain/position-management";
 import type { Order, Position, State } from "@/domain/types";
 import type { VenueExecution } from "@/domain/venue-execution";
-import { LoaderCircle } from "lucide-react";
-import Link from "next/link";
+import { LoaderCircle, PackageOpen } from "lucide-react";
 import { Button, cents, dateTime, money, number, signed, Status } from "./ui";
 
-function NoDeals({
-  title,
-  markets = false,
-}: {
-  title: string;
-  markets?: boolean;
-}) {
+function NoDeals({ title }: { title: string }) {
   return (
-    <div className="deals-empty">
+    <div className="deals-empty" role="status">
+      <PackageOpen size={32} strokeWidth={1.5} aria-hidden="true" />
       <p>{title}</p>
-      {markets && (
-        <Link className="button primary" href="/trade">
-          Перейти к рынкам
-        </Link>
-      )}
     </div>
   );
 }
@@ -70,7 +59,7 @@ export function OrdersTable({
   busy: boolean;
   onCancel: (id: string) => void;
 }) {
-  if (!orders.length) return <NoDeals title="Нет заявок в работе" markets />;
+  if (!orders.length) return <NoDeals title="Нет заявок в работе" />;
   return (
     <table className="deals-table orders-table">
       <caption className="sr-only">Заявки в работе</caption>
@@ -160,7 +149,7 @@ export function HoldingsTable({
   pending: (walletId: string, marketId: string, outcomeId: string) => boolean;
   onSell: (id: string) => void;
 }) {
-  if (!positions.length) return <NoDeals title="Нет купленных долей" markets />;
+  if (!positions.length) return <NoDeals title="Нет купленных долей" />;
   return (
     <table className="deals-table holdings-table">
       <caption className="sr-only">Купленные доли</caption>

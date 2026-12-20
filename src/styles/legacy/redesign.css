@@ -1098,14 +1098,6 @@ small {
   background: transparent;
   padding-left: 0;
 }
-.selection-toolbar {
-  padding: var(--space-3) 22px;
-  font-size: 12px;
-  background: var(--panel);
-}
-.selection-toolbar .button {
-  font-size: 12px;
-}
 .table-foot {
   font-size: 12px;
   padding: var(--space-4) 22px;
@@ -2096,15 +2088,6 @@ small {
     font-size: 12px;
     height: 42px;
   }
-  .selection-toolbar {
-    padding: var(--space-3) 14px;
-    font-size: 12px;
-  }
-  .selection-toolbar .button {
-    font-size: 12px;
-    padding-left: var(--space-2);
-    padding-right: var(--space-2);
-  }
   .data-table td {
     font-size: 12px;
   }
@@ -2885,11 +2868,7 @@ body {
   color: var(--accent);
   font-weight: 600;
 }
-.selection-toolbar,
 .table-foot {
-  font-size: 13px;
-}
-.selection-toolbar .button {
   font-size: 13px;
 }
 .market-mark {

@@ -91,30 +91,21 @@ kbd,
 .summary-card-badge {
   display: none;
 }
-.wallet-connections-head {
-  padding: 16px 20px;
-}
-.wallet-connections-head .segmented > button,
 .ledger-header .segmented > button {
   min-height: 36px;
   padding: 8px 16px;
   font-size: 14px;
 }
-.wallet-connections-head .segmented > button.active,
 .ledger-header .segmented > button.active {
   color: var(--primary-ink);
   background: var(--primary-fill);
 }
-.wallet-connections-head .tab-lens,
 .ledger-header .tab-lens {
   display: none;
 }
 .filter-bar {
   padding: 14px 20px;
   gap: 8px;
-}
-.selection-toolbar {
-  padding: 10px 20px;
 }
 .data-table th {
   font-size: 12px;

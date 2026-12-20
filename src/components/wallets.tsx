@@ -2,15 +2,7 @@
 import { portfolio, walletStats } from "@/domain/portfolio";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
-import {
-  ArrowUpDown,
-  Copy,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-import Link from "next/link";
+import { ArrowUpDown, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CounterText } from "./counter-text";
 import { MetaMaskBalance, useMetaMaskBalances } from "./metamask-balance";
@@ -33,7 +25,6 @@ import {
   signed,
   Status,
   SummaryCards,
-  Tabs,
   WalletMark,
 } from "./ui";
 import { WalletSetup } from "./wallet-setup";
@@ -45,7 +36,9 @@ function useFilters(key: string) {
   );
   const [filter, setFilter] = useState(() =>
     typeof window !== "undefined"
-      ? (sessionStorage.getItem(`${key}-filter`) ?? "All")
+      ? sessionStorage.getItem(`${key}-filter`) === "Archived"
+        ? "All"
+        : (sessionStorage.getItem(`${key}-filter`) ?? "All")
       : "All",
   );
   return {
@@ -79,30 +72,17 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [connectionError, setConnectionError] = useState("");
   const activeWallets = s.wallets.filter((w) => !w.archived);
-  const archived = filter === "Archived";
-  async function restore(id: string) {
-    setConnectionBusy(true);
-    setConnectionError("");
-    try {
-      await store.removeWallets([id], true);
-    } catch (e) {
-      setConnectionError((e as Error).message);
-    } finally {
-      setConnectionBusy(false);
-    }
-  }
   const selected = s.selectedWallets;
   const rows = useMemo(
     () =>
       s.wallets
         .filter(
           (w) =>
-            (archived ? !!w.archived : !w.archived) &&
+            !w.archived &&
             (w.name + " " + w.tradingWalletAddress)
               .toLowerCase()
               .includes(search.toLowerCase()) &&
             (filter === "All" ||
-              filter === "Archived" ||
               (filter === "Enabled" && w.enabled) ||
               (filter === "Disabled" && !w.enabled) ||
               s.groups.find((g) => g.id === filter)?.wallets.includes(w.id)),
@@ -114,7 +94,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
               : walletStats(s, a.id).equity - walletStats(s, b.id).equity) *
             (descending ? -1 : 1),
         ),
-    [s, search, filter, sort, descending, archived],
+    [s, search, filter, sort, descending],
   );
   const w = s.wallets.find((w) => w.id === detail);
   const stats = w ? walletStats(s, w.id) : null;
@@ -167,26 +147,9 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
         ]}
       />
       <Panel className="wallets-panel">
-        <div className="wallet-connections-head">
-          <Tabs
-            values={["Активные", "Удалённые"]}
-            value={archived ? "Удалённые" : "Активные"}
-            onChange={(value) => {
-              setFilter(value === "Удалённые" ? "Archived" : "All");
-              setConnectionError("");
-            }}
-            label="Подключения кошельков"
-          />
-          {onAdd && (
-            <Button variant="primary" onClick={onAdd}>
-              <Plus size={16} />
-              Добавить кошелёк
-            </Button>
-          )}
-        </div>
         <div className="filter-bar">
           <Button
-            disabled={refreshing || !activeWallets.length || archived}
+            disabled={refreshing || !activeWallets.length}
             onClick={async () => {
               setRefreshing(true);
               try {
@@ -209,13 +172,9 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           <Select
             aria-label={ru("Wallet filter")}
             value={filter}
-            disabled={archived}
             onChange={(e) => setFilter(e.target.value)}
           >
             <option value="All">{ru("All wallets")}</option>
-            {archived && (
-              <option value="Archived">Удалённые подключения</option>
-            )}
             <option value={"Enabled"}>{ru("Enabled")}</option>
             <option value={"Disabled"}>{ru("Disabled")}</option>
             {s.groups.map((g) => (
@@ -224,67 +183,22 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
               </option>
             ))}
           </Select>
-          <Button
-            onClick={() => setGroup(true)}
-            disabled={archived || !selected.length}
-          >
+          <Button onClick={() => setGroup(true)} disabled={!selected.length}>
             <Plus size={15} />
             {ru("Save group")}
           </Button>
-          {!archived && activeWallets.length > 0 && (
-            <Button
-              disabled={connectionBusy}
-              onClick={() => {
-                setConnectionError("");
-                setDeleteIds(activeWallets.map((w) => w.id));
-              }}
-            >
-              <Trash2 size={15} />
-              Удалить все подключения
+          {onAdd && (
+            <Button variant="primary" onClick={onAdd}>
+              <Plus size={16} />
+              Добавить кошелёк
             </Button>
           )}
         </div>
         <ErrorMessage>{connectionError}</ErrorMessage>
-        <div className="selection-toolbar">
-          <span>
-            {archived ? (
-              "Удалённые подключения"
-            ) : (
-              <>
-                <CounterText>{selected.length}</CounterText>
-                {ru(" selected")}
-              </>
-            )}
-          </span>
-          {!archived && (
-            <div>
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  store.select(rows.filter((w) => w.enabled).map((w) => w.id))
-                }
-              >
-                {ru("Select all shown")}
-              </Button>
-              <Button variant="ghost" onClick={() => store.select([])}>
-                {ru("Clear")}
-              </Button>
-              <Link className="button primary" href="/trade">
-                {ru("Trade selected")}
-              </Link>
-            </div>
-          )}
-        </div>
         <div
           className="wallet-table-slot"
           style={{
-            minHeight:
-              54 +
-              Math.max(
-                activeWallets.length,
-                s.wallets.filter((w) => w.archived).length,
-              ) *
-                64,
+            minHeight: 54 + activeWallets.length * 64,
           }}
         >
           {rows.length ? (
@@ -444,76 +358,61 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                           data-label={ru("Status")}
                           title={w.syncError || undefined}
                         >
-                          {w.archived ? (
-                            <Status status="Удалён" />
-                          ) : (
-                            <Status
-                              status={
-                                !w.enabled
-                                  ? "Disabled"
-                                  : w.syncError
-                                    ? "Данные задерживаются"
-                                    : w.balanceKnown === false
-                                      ? "Обновляем данные"
-                                      : w.walletType === "watch"
-                                        ? "Просмотр"
-                                        : "Подключён"
-                              }
-                            />
-                          )}
+                          <Status
+                            status={
+                              !w.enabled
+                                ? "Disabled"
+                                : w.syncError
+                                  ? "Данные задерживаются"
+                                  : w.balanceKnown === false
+                                    ? "Обновляем данные"
+                                    : w.walletType === "watch"
+                                      ? "Просмотр"
+                                      : "Подключён"
+                            }
+                          />
                         </td>
                         <td className="row-menu">
-                          {w.archived ? (
+                          <div className="wallet-row-actions">
                             <Button
-                              className="wallet-restore-action"
+                              variant="ghost"
+                              className="wallet-remove-action"
+                              aria-label={`Удалить подключение ${w.name}`}
                               disabled={connectionBusy}
-                              onClick={() => void restore(w.id)}
+                              onClick={() => {
+                                setConnectionError("");
+                                setDeleteIds([w.id]);
+                              }}
                             >
-                              <RotateCcw size={15} />
-                              Вернуть
+                              <Trash2 size={16} />
                             </Button>
-                          ) : (
-                            <div className="wallet-row-actions">
-                              <Button
-                                variant="ghost"
-                                className="wallet-remove-action"
-                                aria-label={`Удалить подключение ${w.name}`}
-                                disabled={connectionBusy}
-                                onClick={() => {
-                                  setConnectionError("");
-                                  setDeleteIds([w.id]);
-                                }}
-                              >
-                                <Trash2 size={16} />
-                              </Button>
-                              <Menu
-                                items={[
-                                  {
-                                    label: "Wallet details",
-                                    onClick: () => open(w.id),
-                                  },
-                                  {
-                                    label: "Copy demo address",
-                                    onClick: () =>
-                                      navigator.clipboard?.writeText(
-                                        w.tradingWalletAddress,
-                                      ),
-                                  },
-                                  {
-                                    label: w.enabled
-                                      ? "Disable trading"
-                                      : "Enable trading",
-                                    onClick: () =>
-                                      store.updateWallet(
-                                        w.id,
-                                        w.name,
-                                        !w.enabled,
-                                      ),
-                                  },
-                                ]}
-                              />
-                            </div>
-                          )}
+                            <Menu
+                              items={[
+                                {
+                                  label: "Wallet details",
+                                  onClick: () => open(w.id),
+                                },
+                                {
+                                  label: "Копировать адрес",
+                                  onClick: () =>
+                                    navigator.clipboard?.writeText(
+                                      w.tradingWalletAddress,
+                                    ),
+                                },
+                                {
+                                  label: w.enabled
+                                    ? "Disable trading"
+                                    : "Enable trading",
+                                  onClick: () =>
+                                    store.updateWallet(
+                                      w.id,
+                                      w.name,
+                                      !w.enabled,
+                                    ),
+                                },
+                              ]}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -524,18 +423,14 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           ) : (
             <Empty
               title={
-                archived
-                  ? "Удалённых подключений нет"
-                  : activeWallets.length
-                    ? ru("No matching wallets")
-                    : "Подключите аккаунты Polymarket"
+                activeWallets.length
+                  ? ru("No matching wallets")
+                  : "Подключите аккаунты Polymarket"
               }
               description={
-                archived
-                  ? "Удаление подключения сохраняет историю и возможность восстановления."
-                  : activeWallets.length
-                    ? ru("Try a different name, address or group.")
-                    : "Укажите адрес аккаунта Polymarket."
+                activeWallets.length
+                  ? ru("Try a different name, address or group.")
+                  : "Укажите адрес аккаунта Polymarket."
               }
               action={
                 <Button
@@ -561,7 +456,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
             ? "Удалить подключение кошелька?"
             : "Удалить все подключения?"
         }
-        description="Кошельки исчезнут из активного списка PolyDesk. Средства, аккаунты Polymarket и история останутся; подключения можно восстановить во вкладке «Удалённые». Выданные разрешения Polymarket автоматически не отзываются."
+        description="Кошельки исчезнут из активного списка PolyDesk. Средства, аккаунты Polymarket и история останутся; повторное подключение доступно через «Добавить кошелёк». Выданные разрешения Polymarket автоматически не отзываются."
       >
         <ul className="wallet-removal-list">
           {deleteIds?.map((id) => {

@@ -242,7 +242,6 @@ input[type="number"],
   min-height: 30px;
   padding: 0;
 }
-.selection-toolbar .button,
 .row-menu .button {
   min-height: 30px;
   font-size: 13px;
@@ -261,13 +260,6 @@ input[type="number"],
   width: 28px;
   min-width: 28px;
   padding: 0;
-}
-.wallets-table .wallet-restore-action {
-  min-height: 32px;
-  height: 32px;
-  width: 96px;
-  max-width: 100%;
-  padding: 6px 8px;
 }
 .text-link {
   color: var(--accent);
@@ -1313,11 +1305,6 @@ td small,
     animation: none;
   }
 }
-.composer .wallet-selection-list,
-.composer .ordered-wallets .wallet-selection-list {
-  max-height: none;
-  overflow: visible;
-}
 @media (min-width: 1024px) {
   .topbar {
     background: transparent;
@@ -1346,22 +1333,6 @@ td small,
     box-shadow: none;
     left: 32px;
     padding-left: 14px;
-  }
-  .page-trade .trade-layout > .composer {
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-  .page-trade .trade-layout > .composer > .composer-body {
-    flex: 0 0 auto;
-    overflow: visible;
-    scrollbar-gutter: auto;
-  }
-  .composer > .composer-submit {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    background: var(--panel);
-    margin-top: auto;
   }
 }
 .trade-progress-row small {

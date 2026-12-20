@@ -6,13 +6,13 @@ export function ChoiceField({
   children,
   className = "",
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <div className={`field ${className}`}>
-      <span>{label}</span>
+      <span className="choice-field-label">{label}</span>
       {children}
     </div>
   );
