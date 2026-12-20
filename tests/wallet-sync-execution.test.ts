@@ -164,6 +164,7 @@ it("backfills a completed order's actual 5 cent execution without replacing its 
     filled: 36.36,
     status: "Filled",
   });
+  expect(snapshot.p_markets).toEqual([]);
 });
 it("still synchronizes verified balances and statuses when execution details are unavailable", async () => {
   mocks.trades.mockRejectedValue(Error("Upstream unavailable"));
@@ -222,6 +223,7 @@ it("reconciles a formerly open 6.25-share order and its newly visible position f
     quantity: 6.25,
     averageEntry: 0.8,
   });
+  expect(snapshot.p_markets[0].outcomes[0].price).toBe(0.825);
   expect(snapshot.p_orders[0]).toMatchObject({
     filled: 6.25,
     remaining: 0,

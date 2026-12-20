@@ -127,9 +127,16 @@ export async function POST(request: Request) {
       ],
     };
     const admin = adminSupabase();
-    const { data: existing } = await auth.client
+    const { data: existing, error: catalogError } = await auth.client
       .from("watchlist")
       .select("metadata");
+    if (catalogError) throw catalogError;
+    const storedMarkets = new Map(
+      (existing ?? []).map((row) => [
+        (row.metadata as Market).id,
+        JSON.stringify(row.metadata),
+      ]),
+    );
     const markets = (existing ?? []).map((row) => row.metadata as Market);
     const needed = [
       ...new Set(
@@ -459,7 +466,9 @@ export async function POST(request: Request) {
         positionsPage.items.reduce((sum, p) => sum + Number(p.realizedPnl), 0),
       p_positions: positions,
       p_orders: orders,
-      p_markets: markets,
+      p_markets: markets.filter(
+        (market) => storedMarkets.get(market.id) !== JSON.stringify(market),
+      ),
     });
     if (result.error) throw result.error;
     if (orderWarning)

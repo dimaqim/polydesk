@@ -46,7 +46,7 @@
 | Задача | Файл |
 | --- | --- |
 | Состояние, загрузка, сохранение, обновление снимков | `src/domain/store.ts`, `cloud.ts`, `workspace-merge.ts` |
-| Быстрая загрузка и блокировки Supabase | `supabase/migrations/20261220000100_workspace_read_and_lock_order.sql`: чистое чтение готового кабинета, только границы повторяющихся снимков; серверная сверка всегда берёт workspace → wallet. Проверка: `node scripts/test-workspace-db.mjs` на временном пользователе |
+| Быстрая загрузка и блокировки Supabase | `supabase/migrations/20261220000100_workspace_read_and_lock_order.sql` и `20261220000200_skip_unchanged_reconciliation.sql`: чистое чтение кабинета, границы повторяющихся снимков, блокировки workspace → wallet; неизменившиеся рынки/позиции/заявки не перезаписываются. API сверки передаёт только изменённые рынки. Проверка: `node scripts/test-workspace-db.mjs` на временном пользователе |
 | Расчёт доступного баланса, резерва и портфеля | `src/domain/portfolio.ts` |
 | Предварительная оценка заявки; **не исполнение** | `src/domain/order-estimate.ts` |
 | Реальная отправка/отмена через официальный SDK | `src/domain/live-wallet.ts` |
