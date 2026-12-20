@@ -48,6 +48,7 @@ import { createPortal } from "react-dom";
 import { CounterText } from "./counter-text";
 import { surfaceSpring } from "./motion-tokens";
 import { SegmentedControl } from "./segmented-control";
+import { useRibbonField } from "./use-ribbon-field";
 import { useMobile } from "./use-mobile";
 import { WalletAvatar } from "./wallet-avatar";
 const currencyFormats = new Map<number, Intl.NumberFormat>();
@@ -949,24 +950,28 @@ export function SummaryCards({
     visual?: MetricVisual;
   }[];
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useRibbonField(ref, items.length);
   return (
-    <div className="summary-strip metric-grid">
+    <div ref={ref} className="summary-strip metric-grid metric-bg-01">
       {items.map((item, index) => (
         <div
           className={`summary-card metric-card metric-palette-${index % 4}${item.tone ? ` metric-${item.tone}` : ""}`}
           key={item.label}
         >
-          <div className="summary-card-heading">
-            <span>{item.label}</span>
-            {item.detail && (
-              <InfoTip label={`О показателе «${item.label}»`}>
-                {item.detail}
-              </InfoTip>
-            )}
+          <div className="metric-copy">
+            <div className="summary-card-heading">
+              <span>{item.label}</span>
+              {item.detail && (
+                <InfoTip label={`О показателе «${item.label}»`}>
+                  {item.detail}
+                </InfoTip>
+              )}
+            </div>
+            <strong className="metric-value">
+              <CounterText>{item.value}</CounterText>
+            </strong>
           </div>
-          <strong className="metric-value">
-            <CounterText>{item.value}</CounterText>
-          </strong>
           {item.visual && (
             <MetricDiagram visual={item.visual} tone={item.tone} />
           )}

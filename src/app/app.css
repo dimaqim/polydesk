@@ -9,3 +9,4 @@
 @import url("../styles/legacy/accounts.css") layer(legacy);
 @import url("../styles/legacy/workbench.css") layer(legacy);
 @import url("../styles/theme.css");
+@import url("../styles/metric-ribbon.css");

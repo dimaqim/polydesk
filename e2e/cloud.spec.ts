@@ -1945,6 +1945,42 @@ test("four-account trading management and unified bets stay aligned across deskt
   ).toEqual([]);
   await page.goto("/wallets");
   await expect(page.getByText("3,14 USDC", { exact: true })).toHaveCount(4);
+  const ribbon = page.locator(".metric-bg-01");
+  await expect(ribbon).toHaveAttribute("data-ribbon-state", "ready");
+  await expect(ribbon.locator("canvas")).toHaveCount(4);
+  expect(
+    Number(await ribbon.getAttribute("data-ribbon-pixels")),
+  ).toBeLessThanOrEqual(96000);
+  const canvas = ribbon.locator("canvas").first();
+  const frameA = await canvas.screenshot();
+  await page.waitForTimeout(120);
+  const frameB = await canvas.screenshot();
+  expect(frameA.equals(frameB)).toBe(false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(ribbon).toHaveAttribute("data-ribbon-animated", "false");
+  const frozenA = await canvas.screenshot();
+  await page.waitForTimeout(120);
+  expect(frozenA.equals(await canvas.screenshot())).toBe(true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(ribbon).toHaveAttribute("data-ribbon-animated", "true");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(ribbon).toHaveAttribute("data-ribbon-state", "paused");
+  const paused = await canvas.screenshot();
+  await page.waitForTimeout(120);
+  expect(paused.equals(await canvas.screenshot())).toBe(true);
+  await page.evaluate(() => {
+    delete (document as unknown as { visibilityState?: string })
+      .visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(ribbon).toHaveAttribute("data-ribbon-state", "ready");
+
   await expect(page.locator("th .provider-metamask")).toBeVisible();
   await expect(page.locator("th .provider-polymarket")).toBeVisible();
   await page.screenshot({
@@ -2198,5 +2234,15 @@ test("four-account trading management and unified bets stay aligned across deskt
     ).toEqual([]);
   }
   expect(submissions).toBe(0);
+  await page.goto("/funding");
+  await expect(page.locator(".metric-bg-01")).toHaveAttribute(
+    "data-ribbon-state",
+    "ready",
+  );
+  await expect(page.locator(".metric-card canvas")).toHaveCount(4);
+  await page.screenshot({
+    path: "qa/Переводы BG01.png",
+    animations: "disabled",
+  });
   expect(browserErrors).toEqual([]);
 });

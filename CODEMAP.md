@@ -22,6 +22,7 @@
 | Шрифты | `src/app/layout.tsx`, четыре WOFF2 в `src/app/fonts/` |
 | Действующая тема и состояния элементов | `src/styles/theme.css` |
 | Унаследованная геометрия страниц | `src/styles/legacy/`; подключается только слоем `legacy` в `src/app/app.css` |
+| BG_01 в карточках метрик | `src/domain/ribbon-field.ts`, `src/components/use-ribbon-field.ts`, `src/styles/metric-ribbon.css` |
 | Чёрный Liquid Metal | `src/components/liquid-metal-background.tsx`, `liquid-metal-source.ts` |
 
 ## Данные и операции
