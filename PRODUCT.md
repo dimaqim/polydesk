@@ -1,6 +1,6 @@
 # PolyDesk product
 
-Private multi-wallet Polymarket terminal with Supabase Auth, PostgreSQL and RLS. Nine sections: Overview, Wallets, Account map, Trade, Orders, Positions, Funding, Activity, Settings. Russian interface. New users start with empty data. Production never loads demo financial state.
+Private multi-wallet Polymarket terminal with Supabase Auth, PostgreSQL and RLS. Six sections: Overview, Wallets, Account map, Trade, My bets, Funding. My bets contains order, holding, execution and journal tabs. Russian interface. New users start with empty data. Production never loads demo financial state. The operator's short guide is [Памятка PolyDesk.md](Памятка%20PolyDesk.md).
 
 Account map groups connections by recorded owner address rather than mutable names. It distinguishes MetaMask owners, Polymarket trading addresses, Main as funding source, active trading sessions and archived connections. Main address, network and token are account preferences; balances are fetched fresh without requesting MetaMask on reload. Permissions to send money are not saved as metadata.
 

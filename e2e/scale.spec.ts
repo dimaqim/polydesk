@@ -205,9 +205,32 @@ for (const count of [5, 10, 17, 20])
       errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const inputLatencies: number[] = [];
+    await page.addInitScript(() => {
+      const metrics = window as typeof window & { polyDeskLayoutShift: number };
+      metrics.polyDeskLayoutShift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & {
+            value: number;
+            hadRecentInput: boolean;
+          };
+          if (!shift.hadRecentInput) metrics.polyDeskLayoutShift += shift.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
     await login(page);
+    const navigationStart = Date.now();
     await page.goto("/wallets");
     await expect(page.locator(".wallets-table tbody tr")).toHaveCount(count);
+    const walletsReadyMs = Date.now() - navigationStart;
+    const walletsLayoutShift = await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return (window as typeof window & { polyDeskLayoutShift: number })
+        .polyDeskLayoutShift;
+    });
+    expect(walletsLayoutShift).toBeLessThan(0.1);
     for (const width of [1506, 1280, 1024]) {
       await page.setViewportSize({ width, height: 749 });
       await fitsPage(page, width);
@@ -319,6 +342,8 @@ for (const count of [5, 10, 17, 20])
     console.log(
       JSON.stringify({
         accounts: count,
+        walletsReadyMs,
+        walletsLayoutShift,
         allocationInputLatencyMs: inputLatencies,
       }),
     );
