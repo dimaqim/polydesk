@@ -223,6 +223,25 @@ for (const count of [5, 10, 17, 20])
     await page.goto("/wallets");
     await expect(page.locator(".wallets-table tbody tr")).toHaveCount(count);
     const walletsReadyMs = Date.now() - navigationStart;
+    const lastWallet = page.locator(".wallets-table tbody tr").last();
+    await lastWallet.scrollIntoViewIfNeeded();
+    await expect(lastWallet).toBeInViewport();
+    expect(
+      await page
+        .locator(".wallet-table-slot > .table-wrap")
+        .evaluate((el) => el.scrollHeight <= el.clientHeight + 2),
+    ).toBe(true);
+    const walletSearch = page.getByPlaceholder("Поиск по имени или адресу…");
+    await walletSearch.fill(state.wallets[count - 1].name);
+    await expect(page.locator(".wallets-table tbody tr")).toHaveCount(1);
+    expect(
+      await page
+        .locator(".wallet-table-slot")
+        .evaluate((el) => el.clientHeight),
+    ).toBeLessThan(200);
+    await walletSearch.fill("");
+    await expect(page.locator(".wallets-table tbody tr")).toHaveCount(count);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const walletsLayoutShift = await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise(requestAnimationFrame);

@@ -2510,7 +2510,7 @@ small {
   }
 }
 @media (min-width: 768px) {
-  .table-wrap:has(.data-table) {
+  .table-wrap:has(.data-table):not(.wallet-table-slot > .table-wrap) {
     max-height: calc(100dvh - 340px);
     overflow: auto;
     scroll-padding-top: 48px;

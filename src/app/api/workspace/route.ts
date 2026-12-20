@@ -6,6 +6,7 @@ import { authenticatedSupabase } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
+  const started = performance.now();
   const auth = await authenticatedSupabase();
   if (!auth)
     return Response.json(
@@ -25,7 +26,9 @@ export async function GET(request: Request) {
         )
       : Response.json(data, { headers });
   }
+  const authorized = performance.now();
   const { data, error } = await auth.client.rpc("get_workspace");
+  const read = performance.now();
   if (error)
     return Response.json(
       { error: "Не удалось загрузить пространство из Supabase." },
@@ -35,7 +38,12 @@ export async function GET(request: Request) {
     const workspace = workspaceFromCloud(data);
     return Response.json(
       { ...data, orders: workspace.data.orders },
-      { headers },
+      {
+        headers: {
+          ...headers,
+          "Server-Timing": `auth;dur=${(authorized - started).toFixed(1)},db;dur=${(read - authorized).toFixed(1)},validate;dur=${(performance.now() - read).toFixed(1)}`,
+        },
+      },
     );
   } catch {
     return Response.json(

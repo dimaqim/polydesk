@@ -139,3 +139,26 @@ it("preference validation does not remove the stream freshness marker", async ()
     quoteUpdatedAt: expect.any(Number),
   });
 });
+it("continues retrying unsaved edits after several transient outages and stops after logout", async () => {
+  mock.save.mockRejectedValue(Error("offline"));
+  useWorkspace.getState().settings({ compact: true });
+  await useWorkspace.getState().flush();
+  for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(30000);
+  expect(mock.save.mock.calls.length).toBeGreaterThan(4);
+  expect(useWorkspace.getState().syncStatus).toBe("error");
+  expect(useWorkspace.getState().data.settings.compact).toBe(true);
+  useWorkspace.getState().resetSession();
+  const count = mock.save.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(mock.save).toHaveBeenCalledTimes(count);
+});
+it("keeps invalid writes visible without retrying them forever", async () => {
+  mock.save.mockRejectedValue(
+    Object.assign(Error("invalid"), { retryable: false }),
+  );
+  useWorkspace.getState().settings({ compact: true });
+  await useWorkspace.getState().flush();
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(mock.save).toHaveBeenCalledTimes(1);
+  expect(useWorkspace.getState().syncStatus).toBe("error");
+});

@@ -1588,9 +1588,13 @@ body {
     border-top: 1px solid var(--border);
   }
 }
-/* Keep wallet rows stable while balances refresh and while switching archives. */
+/* Wallets scroll with the page. Only this wrapper owns horizontal overflow. */
 .wallets-panel .wallet-table-slot {
   overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+.wallet-table-slot > .table-wrap {
+  overflow: visible;
 }
 .wallets-panel .wallets-table {
   width: 100%;

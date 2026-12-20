@@ -115,11 +115,19 @@ export function Terminal() {
   useEffect(() => {
     if (!store.workspaceId) return;
     const client = browserSupabase();
+    let disposed = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
-      void useWorkspace
-        .getState()
-        .refresh()
-        .catch(() => {});
+      if (disposed || refreshTimer || document.visibilityState !== "visible")
+        return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        if (!disposed)
+          void useWorkspace
+            .getState()
+            .refresh()
+            .catch(() => {});
+      }, 350);
     };
     let checking = false;
     let version = "";
@@ -129,21 +137,20 @@ export function Terminal() {
       try {
         const response = await fetch("/api/workspace?version=1", {
           cache: "no-store",
+          signal: AbortSignal.timeout(8000),
         });
         if (!response.ok) return;
         const data = await response.json();
         const next = `${data.revision}:${data.updated_at}`;
-        if (next !== version) {
-          version = next;
-          refresh();
-        }
+        if (version && next !== version) refresh();
+        version = next;
       } catch {
         /* Realtime or the next foreground check will retry. */
       } finally {
         checking = false;
       }
     };
-    let disposed = false;
+    let subscribed = false;
     const channel = client.channel(`workspace:${store.workspaceId}`).on(
       "postgres_changes",
       {
@@ -163,7 +170,10 @@ export function Terminal() {
         await client.realtime.setAuth(data.session.access_token);
         if (!disposed)
           channel.subscribe((status: string) => {
-            if (status === "SUBSCRIBED") refresh();
+            if (status === "SUBSCRIBED") {
+              if (subscribed) refresh();
+              subscribed = true;
+            }
           });
       })
       .catch(() => {});
@@ -188,7 +198,6 @@ export function Terminal() {
             .catch(() => {});
       }
     };
-    focus();
     document.addEventListener("visibilitychange", focus);
     const auth = client.auth.onAuthStateChange((event: AuthChangeEvent) => {
       if (event === "SIGNED_OUT") {
@@ -198,6 +207,7 @@ export function Terminal() {
     });
     return () => {
       disposed = true;
+      clearTimeout(refreshTimer);
       clearInterval(interval);
       clearInterval(balances);
       void client.removeChannel(channel);
@@ -212,12 +222,15 @@ export function Terminal() {
     const hidden = () => {
       if (document.visibilityState === "hidden") flush();
     };
+    const online = () => {
+      void useWorkspace.getState().retrySave();
+    };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("online", flush);
+    window.addEventListener("online", online);
     return () => {
       window.removeEventListener("pagehide", flush);
-      window.removeEventListener("online", flush);
+      window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);

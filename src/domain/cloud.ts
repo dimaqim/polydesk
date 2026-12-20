@@ -85,14 +85,29 @@ export function workspaceFromCloud(raw: unknown): {
   return { id: source.id, revision: source.revision, data };
 }
 export async function fetchWorkspace() {
-  const response = await fetch("/api/workspace", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(25000),
-  });
-  const result = await response.json();
-  if (!response.ok)
-    throw Error(result.error ?? "Не удалось загрузить рабочее пространство.");
-  return workspaceFromCloud(result);
+  // Retry reads only. A brief transport/503 failure must not strand the cabinet.
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch("/api/workspace", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+      });
+    } catch {
+      if (attempt === 0) continue;
+      throw Error(
+        "Нет связи с сервером. Проверьте подключение и повторите загрузку.",
+      );
+    }
+    if (attempt === 0 && (response.status === 429 || response.status >= 500)) {
+      await response.body?.cancel();
+      continue;
+    }
+    const result = await response.json();
+    if (!response.ok)
+      throw Error(result.error ?? "Не удалось загрузить рабочее пространство.");
+    return workspaceFromCloud(result);
+  }
 }
 export async function saveWorkspace(document: CloudDocument, revision: number) {
   const body = JSON.stringify({ document, revision });
@@ -107,7 +122,17 @@ export async function saveWorkspace(document: CloudDocument, revision: number) {
   if (!response.ok)
     throw Object.assign(
       Error(result.error ?? "Изменения не сохранены. Повторите попытку."),
-      { conflict: response.status === 409 },
+      {
+        conflict: response.status === 409,
+        retryable:
+          response.status === 409 ||
+          response.status === 429 ||
+          response.status >= 500,
+      },
+    );
+  if (!Number.isSafeInteger(result.revision) || result.revision < 0)
+    throw Error(
+      "Сервер не подтвердил сохранение. Изменения оставлены для повторной проверки.",
     );
   return result.revision as number;
 }

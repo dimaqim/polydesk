@@ -205,12 +205,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           )}
         </div>
         <ErrorMessage>{connectionError}</ErrorMessage>
-        <div
-          className="wallet-table-slot"
-          style={{
-            minHeight: 54 + activeWallets.length * 64,
-          }}
-        >
+        <div className="wallet-table-slot">
           {rows.length ? (
             <div className="table-wrap" ref={listHover}>
               <table className="data-table wallets-table">

@@ -103,11 +103,13 @@ export const useWorkspace = create<Store>((set, get) => {
   let failures = 0;
   let refreshPromise: Promise<void> | undefined;
   const flush = (): Promise<void> => {
+    clearTimeout(timer);
     if (flushPromise) return flushPromise;
     const epoch = session;
     flushPromise = (async () => {
       if (!pending) return;
       flushing = true;
+      let conflicts = 0;
       while (pending && session === epoch) {
         const next = pending;
         const document = workspaceDocument(next);
@@ -126,7 +128,7 @@ export const useWorkspace = create<Store>((set, get) => {
           failures++;
           if (
             (error as Error & { conflict?: boolean }).conflict &&
-            failures <= 3
+            conflicts++ < 3
           ) {
             try {
               const fresh = await fetchWorkspace();
@@ -144,11 +146,11 @@ export const useWorkspace = create<Store>((set, get) => {
             syncStatus: "error",
             error: "Изменения ожидают сохранения. " + (error as Error).message,
           });
-          if (failures <= 3) {
+          if ((error as Error & { retryable?: boolean }).retryable !== false) {
             clearTimeout(timer);
             timer = setTimeout(
               () => void flush(),
-              Math.min(15000, 1500 * 2 ** failures),
+              Math.min(30000, 1500 * 2 ** Math.min(failures, 5)),
             );
           }
           break;
