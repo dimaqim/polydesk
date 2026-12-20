@@ -34,7 +34,7 @@ const trade = {
   outcome: "Beta",
 };
 const page = (items = [trade]) => ({
-  from: () => ({ firstPage: async () => ({ items, hasMore: false }) }),
+  firstPage: async () => ({ items, hasMore: false }),
 });
 beforeEach(() => {
   m.auth.mockResolvedValue({
@@ -126,11 +126,9 @@ it("archives a verified external sale and excludes any other account's data", as
 });
 it("reports unsuccessful venue reads without recording an empty history checkpoint", async () => {
   m.trades.mockReturnValue({
-    from: () => ({
-      firstPage: async () => {
-        throw Error("timeout");
-      },
-    }),
+    firstPage: async () => {
+      throw Error("timeout");
+    },
   });
   expect(await (await post()).json()).toEqual({
     changed: false,

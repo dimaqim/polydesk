@@ -217,12 +217,18 @@ export async function POST(request: Request) {
         const previous = wallet.cursor ?? null;
         const historic = backfill
           ? venue
-              .listTrades({ ...options, window: { end: new Date(anchor) } })
-              .from(
-                (previous ?? undefined) as Parameters<
-                  ReturnType<typeof venue.listTrades>["from"]
-                >[0],
-              )
+              .listTrades({
+                ...options,
+                window: { end: new Date(anchor) },
+                // The SDK's .from(undefined) paginator skips the first page.
+                ...(previous
+                  ? {
+                      cursor: previous as Parameters<
+                        ReturnType<typeof venue.listTrades>["from"]
+                      >[0],
+                    }
+                  : {}),
+              })
               .firstPage()
           : null;
         async function recentTrades() {
