@@ -1,6 +1,10 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { createClient, type User } from "@supabase/supabase-js";
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { seed } from "../tests/fixtures/workspace";
 import type { State } from "../src/domain/types";
 
@@ -568,30 +572,42 @@ for (const approved of [false, true])
     await expect(
       setup.getByRole("button", { name: "Проверить готовность", exact: true }),
     ).toBeVisible();
+    await expect(setup.locator(".wallet-setup-heading button")).toHaveCount(0);
+    await expect(
+      setup
+        .locator(".wallet-access-actions")
+        .getByRole("button", { name: "Проверить готовность", exact: true }),
+    ).toBeVisible();
     await expect(setup.locator(".info-tip")).toHaveCount(0);
     const details = setup.locator(".wallet-access-details");
     await expect(details).toHaveAttribute("open", "");
     const facts = setup.locator(".wallet-access-facts");
     await expect(facts.locator("dt")).toHaveText([
       "Тип счёта",
+      "Счёт Polymarket",
+      "Владелец MetaMask",
       "Владелец",
       "Разрешения",
     ]);
-    await expect(facts.locator("dd")).toHaveText([
-      "Deposit Wallet",
+    await expect(facts.locator("dd").first()).toHaveText("Deposit Wallet");
+    await expect(facts.locator("dd").nth(3)).toHaveText(
       approved ? "Подтверждён" : "Не подтверждён",
+    );
+    await expect(facts.locator("dd").nth(4)).toHaveText(
       approved ? "Выданы" : "Не выданы",
-    ]);
+    );
     await screenshot(
       page,
       `qa/Доступ ${approved ? "готов" : "не настроен"}.png`,
     );
-    await expect(
-      setup.locator(".wallet-access-addresses code").first(),
-    ).toHaveAttribute("title", state.wallets[0].tradingWalletAddress);
-    await expect(
-      setup.locator(".wallet-access-addresses code").last(),
-    ).toHaveAttribute("title", state.wallets[0].signerAddress!);
+    await expect(facts.locator("code").first()).toHaveAttribute(
+      "title",
+      state.wallets[0].tradingWalletAddress,
+    );
+    await expect(facts.locator("code").last()).toHaveAttribute(
+      "title",
+      state.wallets[0].signerAddress!,
+    );
     await expect(
       setup.getByRole("button", {
         name: "Подключить постоянную торговлю",
@@ -625,17 +641,20 @@ for (const approved of [false, true])
         }),
       ).toBe(true);
       const aligned = await facts.locator("div").evaluateAll((rows) => {
-        const labelTop = rows[0]
+        const labelLeft = rows[0]
             .querySelector("dt")!
-            .getBoundingClientRect().top,
-          valueTop = rows[0].querySelector("dd")!.getBoundingClientRect().top;
+            .getBoundingClientRect().left,
+          valueLeft = rows[0].querySelector("dd")!.getBoundingClientRect().left;
         return rows.every((row) => {
           const label = row.querySelector("dt")!.getBoundingClientRect(),
             value = row.querySelector("dd")!.getBoundingClientRect();
           return (
-            label.bottom <= value.top &&
-            Math.abs(label.top - labelTop) <= 1 &&
-            Math.abs(value.top - valueTop) <= 1
+            label.right <= value.left &&
+            Math.abs(label.left - labelLeft) <= 1 &&
+            Math.abs(value.left - valueLeft) <= 1 &&
+            Math.abs(
+              label.top + label.height / 2 - value.top - value.height / 2,
+            ) <= 2
           );
         });
       });
@@ -721,5 +740,128 @@ test("wallet actions are named, aligned and keep removal last; metric informatio
       ),
     ).toBe(true);
   }
+  expect(requests.writes()).toBe(0);
+});
+
+test("static restored-access markup keeps aligned facts and equal footer controls in the real modal stylesheet", async ({
+  page,
+  context,
+}) => {
+  const state = fixture(false),
+    requests = await mockWorkspace(context, state, false);
+  await context.route("**/api/wallets/readiness?**", (route) =>
+    route.fulfill({
+      json: {
+        verified: true,
+        approved: true,
+        deployed: true,
+        walletType: 3,
+        walletTypeName: "Deposit Wallet",
+      },
+    }),
+  );
+  let html: string;
+  const directory = mkdtempSync(join(tmpdir(), "polydesk-access-")),
+    renderedPath = join(directory, "connected.html");
+  try {
+    // Vitest resolves Next's client component imports for the exact same SSR
+    // regression fixture. No hand-maintained HTML copy or production hook.
+    execFileSync(
+      process.execPath,
+      [
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "tests/wallet-setup-render.test.ts",
+        "--reporter=dot",
+      ],
+      {
+        env: { ...process.env, POLYDESK_QA_RENDER_PATH: renderedPath },
+        timeout: 20000,
+        stdio: "pipe",
+      },
+    );
+    html = readFileSync(renderedPath, "utf8");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  await page.setViewportSize({ width: 1506, height: 749 });
+  await login(page);
+  await page.goto("/accounts");
+  await page
+    .getByRole("button", { name: "Настроить доступ", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Настройка доступа",
+    exact: true,
+  });
+  await expect(dialog.locator(".wallet-setup-heading")).toContainText(
+    "Разрешения готовы",
+  );
+  // Only static geometry is evaluated here. No fake signer or credential is
+  // restored in the app, and no test-only production state hooks are installed.
+  await dialog.locator(".dialog-body").evaluate((body, markup) => {
+    body.innerHTML = markup;
+  }, html);
+  await expect(dialog.locator(".wallet-setup-heading")).toContainText(
+    "Подключён",
+  );
+  await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
+  const details = dialog.locator(".wallet-access-details");
+  await expect(details).not.toHaveAttribute("open", "");
+  await screenshot(page, "qa/Подключённый доступ свёрнут.png");
+  await details.locator(":scope > summary").click();
+  await expect(details).toHaveAttribute("open", "");
+  const facts = details.locator(".wallet-access-facts");
+  await expect(facts.locator("div")).toHaveCount(5);
+  await expect(facts.locator("code").first()).toHaveAttribute(
+    "title",
+    state.wallets[0].tradingWalletAddress,
+  );
+  await expect(facts.locator("code").last()).toHaveAttribute(
+    "title",
+    state.wallets[0].signerAddress!,
+  );
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    expect(
+      await facts.locator("div").evaluateAll((rows) => {
+        const axis = rows[0].querySelector("dd")!.getBoundingClientRect().left;
+        return rows.every((row) => {
+          const label = row.querySelector("dt")!.getBoundingClientRect(),
+            value = row.querySelector("dd")!.getBoundingClientRect();
+          return (
+            label.right <= value.left &&
+            Math.abs(value.left - axis) <= 1 &&
+            Math.abs(
+              label.top + label.height / 2 - value.top - value.height / 2,
+            ) <= 2
+          );
+        });
+      }),
+    ).toBe(true);
+    const buttons = dialog.locator(".wallet-access-actions button");
+    await expect(buttons).toHaveText([
+      "Проверить готовность",
+      "Отключить автоподключение",
+    ]);
+    expect(
+      await buttons.evaluateAll((items) => {
+        const first = items[0].getBoundingClientRect(),
+          last = items[1].getBoundingClientRect();
+        return (
+          Math.abs(first.top - last.top) <= 1 &&
+          Math.abs(first.height - last.height) <= 1 &&
+          last.left >= first.right
+        );
+      }),
+    ).toBe(true);
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth + 1,
+      ),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 1506, height: 749 });
+  await screenshot(page, "qa/Подключённый доступ сведения.png");
   expect(requests.writes()).toBe(0);
 });

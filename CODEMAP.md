@@ -10,6 +10,7 @@
 | Обзор | `src/components/overview.tsx` |
 | Кошельки, поиск, добавление/удаление, карточка кошелька | `src/components/wallets.tsx` |
 | Настройка доступа: владелец, разрешения, торговые ключи | `src/components/wallet-setup.tsx`, `src/styles/wallet-setup.css` |
+| Проверки подключённого окна и первичной настройки | `tests/wallet-setup-render.test.ts`, `e2e/access-controls.spec.ts`; настоящий SSR-компонент, геометрия отдельно от финансовых действий |
 | Схема счетов | `src/components/accounts.tsx` |
 | Анимированные связи MetaMask → мост → Polymarket | `src/components/account-funding-flow.tsx` и одноимённый CSS Module |
 | Торговая страница, открытие события | `src/components/trade.tsx` |

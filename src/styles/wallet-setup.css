@@ -1,5 +1,5 @@
 .wallet-setup-dialog {
-  width: min(640px, calc(100% - 32px));
+  width: min(600px, calc(100% - 32px));
 }
 .wallet-setup {
   display: grid;
@@ -7,21 +7,14 @@
   gap: 16px;
 }
 .wallet-setup-heading,
-.wallet-setup-title,
-.wallet-access-section-heading {
+.wallet-setup-title {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.wallet-setup-heading,
-.wallet-access-section-heading {
-  justify-content: space-between;
-}
 .wallet-setup-title {
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  flex-wrap: wrap;
-  row-gap: 6px;
 }
 .wallet-setup-title > svg {
   color: var(--muted);
@@ -33,8 +26,8 @@
   line-height: 1.4;
   font-weight: 600;
 }
-.wallet-setup-heading > .button {
-  flex-shrink: 0;
+.wallet-setup-title > .badge {
+  margin-left: auto;
 }
 .wallet-setup .button {
   min-height: 38px;
@@ -42,45 +35,14 @@
   justify-self: start;
   white-space: normal;
 }
-.wallet-setup .icon-button {
-  width: 38px;
-  padding: 0;
-}
 .wallet-setup p {
   margin: 0;
 }
 .wallet-setup .wallet-setup-note,
-.wallet-access-help p,
-.wallet-access-summary p {
+.wallet-access-help p {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.55;
-}
-.wallet-access-summary {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.wallet-access-summary > div {
-  display: grid;
-  min-width: 0;
-  gap: 5px;
-}
-.wallet-access-summary strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.wallet-access-summary span {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.wallet-access-summary > .button {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 13px;
-  padding-inline: 8px;
 }
 .wallet-setup summary {
   display: flex;
@@ -100,7 +62,6 @@
   display: none;
 }
 .wallet-setup summary:focus-visible {
-  outline: none;
   border-radius: 6px;
   background: var(--accent-soft);
 }
@@ -112,48 +73,42 @@
   transform: rotate(180deg);
 }
 .wallet-access-details {
-  border-block: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 .wallet-owner-settings {
   display: grid;
-  gap: 18px;
-  padding-block: 8px 18px;
+  gap: 16px;
+  padding-block: 4px 8px;
   min-width: 0;
 }
-.wallet-access-facts,
-.wallet-access-addresses {
+/* One label/value axis for account type, both addresses and permissions. */
+.wallet-access-facts {
   display: grid;
-  gap: 16px;
   min-width: 0;
   margin: 0;
 }
-.wallet-access-facts {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.wallet-access-addresses {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.wallet-access-facts > div,
-.wallet-access-addresses > div {
+.wallet-access-facts > div {
   display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
   min-width: 0;
-  align-content: start;
-  gap: 6px;
+  padding-block: 9px;
 }
 .wallet-setup dt {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .wallet-setup dd {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   margin: 0;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .wallet-setup dd > svg {
@@ -163,27 +118,42 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.wallet-access-owner-actions {
+.wallet-access-owner-actions,
+.wallet-access-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+.wallet-access-actions {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.wallet-access-actions > .button {
+  height: 38px;
+  font-size: 13px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.wallet-access-actions .wallet-disconnect {
+  color: var(--danger);
 }
 .wallet-access-section {
   display: grid;
   min-width: 0;
   gap: 10px;
 }
-.wallet-key-field {
+.wallet-key-field,
+.wallet-access-keys {
   border-top: 1px solid var(--border);
 }
-.wallet-key-field > .wallet-access-section {
-  padding-top: 4px;
+.wallet-key-field > .wallet-access-section,
+.wallet-access-keys > .wallet-access-section {
+  padding-block: 8px;
 }
 .wallet-key-field .field {
   margin: 0;
-}
-.wallet-access-help {
-  display: grid;
 }
 .wallet-access-help > summary {
   justify-content: start;
@@ -208,17 +178,6 @@
   align-items: center;
   gap: 5px;
   font-size: 13px;
-}
-.wallet-access-keys {
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-.wallet-access-section-heading > strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.wallet-access-section-heading > .button {
-  flex-shrink: 0;
 }
 .wallet-session-row {
   display: flex;
