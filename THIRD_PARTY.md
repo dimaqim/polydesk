@@ -7,3 +7,5 @@
 - MetaMask and Polymarket brand marks identify the providers. Attribution: `public/licenses/provider-logos.txt`. Market artwork comes from public Polymarket metadata; team logos are not fabricated.
 - Runtime libraries and their licenses remain in package metadata: Next.js, React, Zustand, Zod, Radix, Motion, Lucide, official Supabase/Polymarket SDKs, viem, next-themes and Undici.
 - Agentation 3.1.2, PolyForm Shield 1.0.0, was enabled at the user's request. Its package license remains in node_modules.
+
+- Иконки Dota 2 и Counter-Strike в навигации матчей: [Simple Icons](https://github.com/simple-icons/simple-icons), CC0; `public/game-logos/`, текст лицензии `public/licenses/simple-icons-CC0.txt`.

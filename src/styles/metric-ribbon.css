@@ -3,7 +3,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 12px;
+  padding: 18px;
   background-color: #fff;
   background-image: linear-gradient(
     32deg,
@@ -48,33 +48,51 @@
   background-size: 120px 120px;
   mix-blend-mode: overlay;
 }
+.summary-strip.metric-bg-01 > .metric-card::before {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgb(4 23 65 / 88%);
+  pointer-events: none;
+}
 .metric-copy {
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 4px;
-  width: fit-content;
-  max-width: calc(100% - 48px);
-  padding: 8px;
-  border-radius: 8px;
-  background: #fff;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 0;
+  background: transparent;
+  color: #fff;
+}
+.metric-card .metric-copy .summary-card-heading,
+.metric-card .metric-copy .summary-card-heading > span:first-child,
+.metric-card .metric-copy .summary-card-heading .info-tip > button,
+.metric-copy > .metric-value {
+  color: #fff;
+}
+.metric-copy .summary-card-heading {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .metric-copy > .metric-value {
   display: block;
-  font-size: 26px;
-  line-height: 1.25;
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  color: var(--text);
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 500;
 }
-.metric-positive .metric-copy > .metric-value {
-  color: var(--positive);
-}
-.metric-negative .metric-copy > .metric-value {
-  color: var(--negative);
+.metric-copy .info-tip > button:hover {
+  background: rgb(255 255 255 / 18%);
 }
 .metric-bg-01 .metric-diagram {
   z-index: 1;
   color: #fff;
-  opacity: 0.65;
+  opacity: 0.35;
+}
+
+.metric-copy .summary-card-heading > span:first-child {
+  font-size: inherit;
 }

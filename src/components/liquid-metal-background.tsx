@@ -5,8 +5,11 @@ function renderer() {
   const scope = self as unknown as {
     onmessage: (event: MessageEvent) => void;
     postMessage: (data: unknown) => void;
+    requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+    cancelAnimationFrame?: (id: number) => void;
   };
   let canvas: OffscreenCanvas, gl: WebGLRenderingContext, program: WebGLProgram;
+  let frame: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined,
     visible = false,
     reduced = false,
@@ -16,6 +19,8 @@ function renderer() {
     announced = false;
   let time: WebGLUniformLocation | null;
   function stop() {
+    if (frame !== undefined) scope.cancelAnimationFrame?.(frame);
+    frame = undefined;
     clearTimeout(timer);
     timer = undefined;
   }
@@ -23,7 +28,7 @@ function renderer() {
     stop();
     if (!ready || !visible) return;
     const now = performance.now();
-    if (!reduced && last) elapsed += Math.min((now - last) / 1000, 0.2) * 0.72;
+    if (!reduced && last) elapsed += ((now - last) / 1000) * 0.72;
     last = now;
     gl.uniform1f(time, elapsed);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -36,7 +41,11 @@ function renderer() {
       });
       announced = true;
     }
-    if (!reduced) timer = setTimeout(draw, 100); // At most ten frames/second; no UI-thread animation loop.
+    if (!reduced) {
+      if (scope.requestAnimationFrame)
+        frame = scope.requestAnimationFrame(draw);
+      else timer = setTimeout(draw, 1000 / 60);
+    }
   }
   scope.onmessage = ({ data }) => {
     try {

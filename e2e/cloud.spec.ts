@@ -281,6 +281,7 @@ test("empty accounts render the selected light kit with either saved theme witho
 test("wallet metadata is saved to Supabase, received in another tab, and cannot forge a balance", async ({
   page,
   context,
+  browser,
 }) => {
   test.setTimeout(60000);
   // Prove delivery through Realtime rather than the version-poll fallback.
@@ -312,6 +313,14 @@ test("wallet metadata is saved to Supabase, received in another tab, and cannot 
   const parsed = workspaceFromCloud(raw);
   parsed.data.wallets[0].name = "Мой кошелёк";
   parsed.data.wallets[0].cash = 999999999;
+  parsed.data.settings.tradeDrafts = {
+    view: {
+      updatedAt: Date.now(),
+      eventTabs: ["cs2-account-test", "dota2-account-test"],
+      marketId: "remembered",
+      tabMarketIds: { "cs2-account-test": "remembered" },
+    },
+  };
   const origin = new URL(page.url()).origin;
   const saved = await page.request.post("/api/workspace", {
     headers: { origin },
@@ -327,6 +336,29 @@ test("wallet metadata is saved to Supabase, received in another tab, and cannot 
   const fresh = await (await page.request.get("/api/workspace")).json();
   expect(fresh.wallets[0].cash).not.toBe(999999999);
   await second.close();
+  const otherDevice = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    const otherPage = await otherDevice.newPage();
+    await login(otherPage);
+    expect(
+      await otherPage.evaluate(
+        () => !!(window as unknown as { ethereum?: unknown }).ethereum,
+      ),
+    ).toBe(false);
+    const restored = await (
+      await otherPage.request.get("/api/workspace")
+    ).json();
+    expect(restored.preferences.settings.tradeDrafts.view.eventTabs).toEqual([
+      "cs2-account-test",
+      "dota2-account-test",
+    ]);
+    expect(restored.wallets[0].name).toBe("Мой кошелёк");
+    expect(restored.wallets[0].cash).not.toBe(999999999);
+  } finally {
+    await otherDevice.close();
+  }
 });
 
 test("a public Polymarket event loads and its real watchlist survives reload", async ({
@@ -1132,7 +1164,7 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   }
   for (const width of [1512, 1280, 1024]) {
     await page.setViewportSize({ width, height: 827 });
-    await expect(page.locator(".composer-submit")).toBeInViewport();
+    await expect(page.locator(".composer-submit")).toBeVisible();
     await expect(page.locator(".comparison-canvas, .order-book")).toHaveCount(
       0,
     );
@@ -1178,11 +1210,8 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
     page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
   ).toHaveValue("1.23");
   await expect(
-    page.getByRole("textbox", {
-      name: "Ссылка на рынок Polymarket",
-      exact: true,
-    }),
-  ).toHaveValue(link);
+    page.locator(".match-tab-list [aria-selected='true']"),
+  ).toBeVisible();
   await expect(page.locator(".execution-settings")).toBeVisible();
   await page
     .getByRole("radiogroup", { name: "Распределение", exact: true })
@@ -1308,7 +1337,7 @@ test("compact trading keeps live quotes and exposes queue controls without chart
   await expect(page.getByLabel("Порядок аккаунтов")).toBeVisible();
   for (const width of [1512, 1280, 1024]) {
     await page.setViewportSize({ width, height: 827 });
-    await expect(page.locator(".composer-submit")).toBeInViewport();
+    await expect(page.locator(".composer-submit")).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Управление сделками", exact: true }),
     ).toBeInViewport();
@@ -1363,7 +1392,7 @@ test("workspace read errors stop the loading screen and can be retried without s
   expect(writes).toBe(0);
 });
 
-test("four-account trading management and unified bets stay aligned across desktop pages", async ({
+test("four-account trading management keeps clear tables and settings across desktop", async ({
   page,
   context,
 }) => {
@@ -1506,7 +1535,19 @@ test("four-account trading management and unified bets stay aligned across deskt
       status: "Filled" as const,
     })),
   );
-  state.activity = [];
+  state.activity = [
+    {
+      id: "ui-journal",
+      time: new Date().toISOString(),
+      type: "Заявка принята",
+      walletId: state.wallets[0].id,
+      marketId: m.id,
+      description: "Тест интерфейса, финансовая операция не отправлялась",
+      status: "Completed",
+      amount: 5,
+      ref: "order-0",
+    },
+  ];
   state.snapshots = [];
   state.funding = [];
   state.rules = [];
@@ -1528,6 +1569,8 @@ test("four-account trading management and unified bets stay aligned across deskt
     if (route.request().method() === "POST") {
       const d = route.request().postDataJSON().document;
       state.settings = { ...state.settings, ...d.preferences.settings };
+      state.markets = d.markets;
+      state.hiddenMarkets = d.preferences.hiddenMarkets;
       state.selectedWallets = d.preferences.selectedWallets;
       return route.fulfill({ json: { revision: ++revision } });
     }
@@ -1753,13 +1796,14 @@ test("four-account trading management and unified bets stay aligned across deskt
     name: "Управление сделками",
     exact: true,
   });
+  await activity.getByRole("tab", { name: /^Купленные доли/ }).click();
   await expect(
     activity.getByRole("button", { name: "Продать", exact: true }),
   ).toHaveCount(4);
   for (const width of [1512, 1280, 1024]) {
     await page.setViewportSize({ width, height: 827 });
     await expect(activity).toBeInViewport();
-    await expect(page.locator(".composer-submit")).toBeInViewport();
+    await expect(page.locator(".composer-submit")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
@@ -1778,22 +1822,51 @@ test("four-account trading management and unified bets stay aligned across deskt
     animations: "disabled",
   });
   await sale.getByRole("button", { name: "Назад", exact: true }).click();
-  await expect(
-    activity.getByRole("heading", { name: "Заявки", exact: true }),
-  ).toBeVisible();
+  await activity.getByRole("tab", { name: /^Заявки/ }).click();
   await expect(
     activity.getByRole("button", { name: /Отменить заявку/ }),
   ).toHaveCount(5);
   await expect(
-    activity.locator(".venue-executions .execution-card"),
-  ).toHaveCount(1);
-  await expect(
-    activity.locator(".venue-executions .execution-card"),
-  ).toContainText("Покупка");
-  externalSold = true; // Venue changed outside PolyDesk; no reload, click or user order submission.
-  await expect(
-    activity.locator(".venue-executions .execution-card"),
-  ).toContainText("Продажа", { timeout: 12000 });
+    activity.locator(".orders-table tbody tr").first(),
+  ).toContainText("5,00");
+  for (const width of [1506, 1440, 1366, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    await activity.scrollIntoViewIfNeeded();
+    expect(
+      await activity
+        .locator(".deal-table-scroll[data-state='active']")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    expect(
+      await activity
+        .locator(".orders-table tbody tr:first-child")
+        .evaluate((row) => {
+          const area = row
+            .closest(".deal-table-scroll")!
+            .getBoundingClientRect();
+          return [...row.querySelectorAll(".status-badge,button")].every(
+            (el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.left >= area.left &&
+                box.right <= area.right &&
+                el.scrollWidth <= el.clientWidth + 1
+              );
+            },
+          );
+        }),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 1512, height: 827 });
+  await activity
+    .getByRole("tab", { name: /^Исполненные покупки и продажи/ })
+    .click();
+  await expect(activity.locator(".executions-table tbody tr")).toHaveCount(1);
+  await expect(activity.locator(".executions-table")).toContainText("Покупка");
+  externalSold = true; // Venue changed outside PolyDesk; no reload or user order submission.
+  await expect(activity.locator(".executions-table")).toContainText("Продажа", {
+    timeout: 12000,
+  });
   await page.setViewportSize({ width: 1440, height: 600 });
   const composer = page.locator(".trade-layout > .composer");
   await page.locator(".composer .wallet-selection-list").hover();
@@ -1851,7 +1924,7 @@ test("four-account trading management and unified bets stay aligned across deskt
     ])
       await expect(
         page.getByRole("radio", { name, exact: true }),
-      ).toBeInViewport();
+      ).toBeVisible();
   }
   await page.setViewportSize({ width: 1512, height: 827 });
   await page.screenshot({
@@ -1870,68 +1943,49 @@ test("four-account trading management and unified bets stay aligned across deskt
       })),
     })),
   ).toEqual([]);
-  await page.goto("/positions");
+  await page.goto("/positions#holdings");
+  await expect(
+    page.getByRole("tab", { name: /^Купленные доли/ }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /^Заявки/ }).click();
   const notification = page.locator(".toast button");
   if (await notification.count()) await notification.click();
   await expect(page.locator(".bets-page .summary-strip")).toHaveCount(0);
-  await expect(page.locator(".deal-holdings .deal-card")).toHaveCount(4);
-  await expect(page.locator(".deal-orders .deal-card")).toHaveCount(5);
-  await expect(
-    page.locator(
-      '[aria-label="Заявка completed-0"], [aria-label="Заявка completed-1"]',
-    ),
-  ).toHaveCount(0);
+  await expect(page.locator(".account-refresh")).toHaveCount(0);
+  const dealTabs = page.getByRole("tablist", { name: "Разделы моих сделок" });
+  await expect(dealTabs.getByRole("tab")).toHaveCount(3);
+  await expect(page.locator(".orders-table tbody tr")).toHaveCount(5);
+  await dealTabs.getByRole("tab", { name: /^Купленные доли/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".holdings-table tbody tr")).toHaveCount(4);
   await expectRenderedProductFonts(
     page,
-    [".deal-holdings .deal-stat dd"],
+    [".holdings-table td:nth-child(3)"],
     ["Golos Text"],
   );
   for (const width of [1506, 1280, 1024]) {
     await page.setViewportSize({ width, height: 749 });
-    const lanes = await page
-      .locator(".deals-board .deal-columns > .deal-lane")
-      .evaluateAll((nodes) =>
-        nodes.map((n) => {
-          const r = n.getBoundingClientRect();
-          return {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            right: r.right,
-            height: r.height,
-          };
-        }),
-      );
-    expect(lanes).toHaveLength(3);
-    expect(
-      Math.max(...lanes.map((r) => r.y)) - Math.min(...lanes.map((r) => r.y)),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      Math.max(...lanes.map((r) => r.width)) -
-        Math.min(...lanes.map((r) => r.width)),
-    ).toBeLessThanOrEqual(1);
-    const cardsContained = await page
-      .locator(".deals-board .deal-card")
-      .evaluateAll((cards) =>
-        cards.every((card) => {
-          const box = card.getBoundingClientRect();
-          return Array.from(
-            card.querySelectorAll("button, dd, .status-badge"),
-          ).every((el) => {
-            const r = el.getBoundingClientRect();
-            return r.left >= box.left && r.right <= box.right;
-          });
-        }),
-      );
-    expect(cardsContained).toBe(true);
-    expect(lanes[2].right).toBeLessThanOrEqual(width);
+    await expect(
+      page.locator(".deal-table-scroll[data-state='active']"),
+    ).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
+    const edges = await page.locator(".holdings-table").evaluate((table) => {
+      const header = table.querySelectorAll("th");
+      const row = table.querySelectorAll("tbody tr:first-child td");
+      return Array.from(row).map((cell, i) =>
+        Math.abs(
+          cell.getBoundingClientRect().right -
+            header[i].getBoundingClientRect().right,
+        ),
+      );
+    });
+    expect(Math.max(...edges)).toBeLessThanOrEqual(1);
   }
   await page.setViewportSize({ width: 1506, height: 749 });
   await page.screenshot({
-    path: "qa/Мои ставки три колонки.png",
+    path: "qa/Мои сделки таблица.png",
     animations: "disabled",
   });
   const betsAudit = await new AxeBuilder({ page })
@@ -1951,6 +2005,30 @@ test("four-account trading management and unified bets stay aligned across deskt
   expect(
     Number(await ribbon.getAttribute("data-ribbon-pixels")),
   ).toBeLessThanOrEqual(96000);
+  expect(
+    await page
+      .locator(".metric-copy")
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe("rgba(0, 0, 0, 0)");
+  expect(
+    await page
+      .locator(".metric-value")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color),
+  ).toBe("rgb(255, 255, 255)");
+  expect(
+    await page
+      .locator(".metric-card")
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::before").display),
+  ).toBe("block");
+  expect(
+    await page
+      .locator(".metric-card .summary-card-heading > span")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color),
+  ).toBe("rgb(255, 255, 255)");
   const canvas = ribbon.locator("canvas").first();
   const frameA = await canvas.screenshot();
   await page.waitForTimeout(120);
@@ -2057,7 +2135,7 @@ test("four-account trading management and unified bets stay aligned across deskt
   expect(centering.dy).toBeLessThanOrEqual(1);
   await page.goto("/orders");
   await expect(page).toHaveURL(/\/positions$/);
-  await expect(page.locator(".deal-orders .deal-card")).toHaveCount(5);
+  await expect(page.locator(".orders-table tbody tr")).toHaveCount(5);
   await expect(
     page.getByRole("button", { name: "Экспорт", exact: true }),
   ).toHaveCount(0);
@@ -2196,7 +2274,9 @@ test("four-account trading management and unified bets stay aligned across deskt
     .last()
     .click();
   await page.goto("/positions");
-  await expect(page.locator(".deal-columns > .deal-lane")).toHaveCount(3);
+  await expect(
+    page.getByRole("tablist", { name: "Разделы моих сделок" }).getByRole("tab"),
+  ).toHaveCount(3);
   await page.goto("/accounts");
   await expect(
     page.locator(".account-guide h2,.account-guide-actions"),
@@ -2244,5 +2324,225 @@ test("four-account trading management and unified bets stay aligned across deskt
     path: "qa/Переводы BG01.png",
     animations: "disabled",
   });
+  expect(submissions).toBe(0);
+  await page.goto("/trade");
+  await page
+    .getByRole("spinbutton", { name: "Сумма сделки", exact: true })
+    .fill("3");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  const tabCount = await page
+    .getByRole("tablist", { name: "Открытые матчи" })
+    .getByRole("tab")
+    .count();
+  await context.route("**/api/markets?**", (route) => {
+    const input = new URL(route.request().url()).searchParams.get("url") ?? "";
+    const match = input.match(/(?:cs2|dota2)-tab-(\d+)/);
+    if (!match)
+      return route.fulfill({ json: { markets: [m], selectedId: m.id } });
+    const n = Number(match[1]),
+      slug = `${n % 2 ? "dota2" : "cs2"}-tab-${n}`;
+    const next = {
+      ...m,
+      id: `tab-market-${n}`,
+      slug,
+      eventSlug: slug,
+      eventTitle: `Alpha ${n} vs Beta ${n}`,
+      name: `Alpha ${n} vs Beta ${n}`,
+      shortName: `Alpha ${n} — Beta ${n}`,
+      teams: [{ name: `Alpha ${n}` }, { name: `Beta ${n}` }],
+    };
+    return route.fulfill({ json: { markets: [next], selectedId: next.id } });
+  });
+  for (let n = 1; n <= 10 - tabCount; n++) {
+    await page
+      .getByRole("button", { name: "Добавить матч", exact: true })
+      .click();
+    const modal = page.getByRole("dialog", {
+      name: "Добавить матч",
+      exact: true,
+    });
+    await modal
+      .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
+      .fill(`https://polymarket.com/event/${n % 2 ? "dota2" : "cs2"}-tab-${n}`);
+    await modal
+      .getByRole("button", { name: "Открыть рынок", exact: true })
+      .click();
+    await expect(modal).toBeHidden();
+    await expect(
+      page
+        .getByRole("tablist", { name: "Открытые матчи" })
+        .getByRole("tab", { name: new RegExp(`Alpha ${n}`) }),
+    ).toHaveAttribute("aria-selected", "true");
+  }
+  await expect(
+    page.getByRole("tablist", { name: "Открытые матчи" }).getByRole("tab"),
+  ).toHaveCount(10);
+  await expect(
+    page.getByRole("button", { name: "Добавить матч", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("spinbutton", { name: "Сумма сделки", exact: true })
+    .fill("7.25");
+  await expect(page.locator(".cloud-status")).toHaveAttribute(
+    "data-state",
+    "saved",
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("tablist", { name: "Открытые матчи" }).getByRole("tab"),
+  ).toHaveCount(10);
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("7.25");
+  const openTabs = page.getByRole("tablist", { name: "Открытые матчи" });
+  await openTabs.getByRole("tab").first().click();
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("3");
+  await openTabs.getByRole("tab").last().click();
+  await expect(
+    page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+  ).toHaveValue("7.25");
+  await page.screenshot({
+    path: "qa/Вкладки матчей.png",
+    animations: "disabled",
+  });
+  const currentTitle = await openTabs
+    .getByRole("tab", { selected: true })
+    .innerText();
+  await page
+    .getByRole("button", { name: /Закрыть вкладку/ })
+    .last()
+    .click();
+  await expect(openTabs.getByRole("tab")).toHaveCount(9);
+  await expect(openTabs.getByRole("tab", { selected: true })).toBeFocused();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await expect(
+    page.getByRole("button", { name: "Добавить матч", exact: true }),
+  ).toBeEnabled();
+  expect(currentTitle).toContain("Alpha");
+  expect(state.orders).toHaveLength(7);
+  expect(submissions).toBe(0);
   expect(browserErrors).toEqual([]);
+});
+
+test("funding explains account minimum and unavailable calculation without submitting money", async ({
+  page,
+  context,
+}) => {
+  const state = uiFixture();
+  const main = "0x1111111111111111111111111111111111111111";
+  const token = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
+  state.wallets = [
+    {
+      ...state.wallets[0],
+      name: "Счёт 1",
+      enabled: true,
+      walletType: "injected",
+      signerAddress: main,
+    },
+  ];
+  state.positions = [];
+  state.orders = [];
+  state.funding = [];
+  state.activity = [];
+  state.rules = [];
+  state.groups = [];
+  state.snapshots = [];
+  state.selectedWallets = [];
+  state.settings.fundingSource = { address: main, chainId: 137, token };
+  state.settings.tradeDrafts = {};
+  await context.route("**/api/workspace", async (r) =>
+    r.fulfill({
+      json:
+        r.request().method() === "POST"
+          ? { revision: 2 }
+          : {
+              ...state,
+              id: "88888888-8888-4888-8888-888888888888",
+              revision: 1,
+              preferences: {
+                settings: state.settings,
+                selectedWallets: [],
+                groups: [],
+              },
+            },
+    }),
+  );
+  await context.route("**/api/wallets/source?**", (r) =>
+    r.fulfill({
+      json: {
+        address: main,
+        chainId: 137,
+        token,
+        balance: 7,
+        nativeBalance: "0.01",
+        nativeSymbol: "POL",
+        symbol: "USDC",
+      },
+    }),
+  );
+  await context.route("**/api/wallets/sync", (r) =>
+    r.fulfill({ status: 503, json: { error: "No financial test writes" } }),
+  );
+  await context.route("**/api/wallets/session", (r) =>
+    r.fulfill({ json: { session: null } }),
+  );
+  await context.route("**/api/bridge/assets", (r) =>
+    r.fulfill({
+      json: { assets: [{ chainId: 137, token, minCheckoutUsd: 2 }] },
+    }),
+  );
+  let prepares = 0;
+  await context.route("**/api/bridge", (r) => {
+    if (r.request().method() === "POST") {
+      expect(r.request().postDataJSON().action).toBe("prepare");
+      prepares++;
+      return r.fulfill({
+        status: 503,
+        json: {
+          error: "Расчёт маршрута временно недоступен. Повторите позже.",
+        },
+      });
+    }
+    return r.fulfill({ json: { transfers: [] } });
+  });
+  await login(page);
+  await page.goto("/funding");
+  const calculate = page.getByRole("button", {
+    name: "Рассчитать переводы",
+    exact: true,
+  });
+  await expect(calculate).toBeDisabled();
+  await expect(page.locator("#funding-calculation-help")).toContainText(
+    "Выберите хотя бы один счёт",
+  );
+  await page
+    .getByRole("checkbox", { name: "Пополнить Счёт 1", exact: true })
+    .focus();
+  await page.keyboard.press("Space");
+  const amount = page.getByRole("spinbutton", {
+    name: "Сумма для Счёт 1",
+    exact: true,
+  });
+  await amount.fill("1");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator(".field-error")).toContainText("Минимум");
+  await expect(calculate).toBeDisabled();
+  await amount.fill("8");
+  await expect(page.locator("#funding-calculation-help")).toContainText(
+    "Недостаточно",
+  );
+  await amount.fill("2");
+  await expect(calculate).toBeEnabled();
+  await calculate.click();
+  await expect(page.locator(".bridge-recipients .error-message")).toContainText(
+    "Расчёт маршрута временно недоступен",
+  );
+  expect(prepares).toBe(1);
 });

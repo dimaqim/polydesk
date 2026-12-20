@@ -1,4 +1,5 @@
 "use client";
+import { activityContext } from "@/domain/activity-context";
 import {
   getOutcome,
   portfolio,
@@ -30,8 +31,11 @@ import {
   signed,
   Status,
   Tabs,
+  InfoTip,
   WalletMark,
 } from "./ui";
+const signedPercent = (value: number) =>
+  `${value >= 0 ? "+" : "−"}${number(Math.abs(value), 2)}%`;
 export function Overview() {
   const s = useWorkspace((x) => x.data),
     p = portfolio(s);
@@ -45,7 +49,9 @@ export function Overview() {
     (n, w) => n + walletStats(s, w.id).reserved,
     0,
   );
-  const returnPct = p.equity !== p.pnl ? (p.pnl / (p.equity - p.pnl)) * 100 : 0;
+  const returnBase = p.equity - p.pnl;
+  const returnPct =
+    !unknownBalances && returnBase > 0 ? (p.pnl / returnBase) * 100 : undefined;
   return (
     <div className="precision-overview overview-compact">
       <div className="overview-sidebar">
@@ -73,12 +79,37 @@ export function Overview() {
               </strong>
             </div>
             <div>
-              <span>Доходность</span>
-              <strong className={returnPct >= 0 ? "positive" : "negative"}>
-                {ru(returnPct >= 0 ? "+" : "")}
-                <CounterText>{ru(number(returnPct, 2))}</CounterText>
-                <small>%</small>
+              <span>
+                Доходность{" "}
+                <InfoTip label="Период и база доходности">
+                  За весь учтённый период, не за год. Результат делим на
+                  расчётную базу: текущий капитал минус прибыль/убыток. Это не
+                  доходность с учётом времени пополнений.
+                </InfoTip>
+              </span>
+              <strong
+                className={
+                  returnPct === undefined
+                    ? undefined
+                    : returnPct >= 0
+                      ? "positive"
+                      : "negative"
+                }
+              >
+                {returnPct === undefined ? (
+                  "—"
+                ) : (
+                  <CounterText>{signedPercent(returnPct)}</CounterText>
+                )}
               </strong>
+              <small className="return-context">
+                За всё учтённое время
+                <br />
+                База:{" "}
+                {!unknownBalances && returnBase > 0
+                  ? money(returnBase)
+                  : "не определена"}
+              </small>
             </div>
           </div>
           <div className="capital-composition">
@@ -214,8 +245,10 @@ export function Overview() {
                         <Link
                           href="/wallets"
                           className="table-arrow"
-                          aria-label={`Открыть ${ru(w.name)}`}
+                          aria-label={`Открыть кошельки: ${ru(w.name)}`}
+                          title="Открыть кошельки"
                         >
+                          <span>Кошелёк</span>
                           <ArrowUpRight size={15} />
                         </Link>
                       </td>
@@ -237,9 +270,9 @@ export function Overview() {
             <Link
               href={
                 ledger === "Positions"
-                  ? "/positions"
+                  ? "/positions#holdings"
                   : ledger === "Orders"
-                    ? "/orders"
+                    ? "/positions#orders"
                     : "/activity"
               }
               className="text-link"
@@ -249,8 +282,13 @@ export function Overview() {
             </Link>
           </div>
           {ledger === "Positions" &&
-            !s.positions.some((position) => position.status === "Open") && (
-              <p className="overview-empty">Нет открытых позиций</p>
+            !s.positions.some((position) => activePosition(s, position)) && (
+              <div className="overview-empty">
+                <p>Нет открытых позиций</p>
+                <Link className="button primary" href="/trade">
+                  Перейти к рынкам
+                </Link>
+              </div>
             )}
           {ledger === "Orders" && !s.orders.length && (
             <p className="overview-empty">Заявок пока нет</p>
@@ -285,7 +323,10 @@ export function Overview() {
                       return (
                         <tr key={pos.id}>
                           <td>
-                            <Link href="/positions" className="market-cell">
+                            <Link
+                              href="/positions#holdings"
+                              className="market-cell"
+                            >
                               <MarketMark
                                 symbol={market.symbol}
                                 image={market.icon}
@@ -323,7 +364,7 @@ export function Overview() {
                           </td>
                           <td>
                             <Link
-                              href="/positions"
+                              href="/positions#holdings"
                               aria-label={ru("View position")}
                             >
                               <ArrowUpRight size={14} />
@@ -338,7 +379,7 @@ export function Overview() {
           ) : ledger === "Orders" ? (
             <div className="overview-orders">
               {s.orders.slice(0, 5).map((o) => (
-                <Link href="/orders" key={o.id}>
+                <Link href="/positions#orders" key={o.id}>
                   <div>
                     <strong>
                       {ru(
@@ -356,7 +397,22 @@ export function Overview() {
                     </small>
                   </div>
                   <span>
-                    <CounterText>{ru(cents(o.price))}</CounterText>
+                    <CounterText>
+                      {o.type === "Limit"
+                        ? cents(o.price)
+                        : o.averagePrice > 0
+                          ? cents(o.averagePrice)
+                          : "Уточняется"}
+                    </CounterText>
+                    <small>
+                      {number(o.quantity)} долей ·{" "}
+                      {o.type === "Limit"
+                        ? `≈ ${money(o.quantity * o.price)}`
+                        : o.filled > 0
+                          ? `Исполнено на ${money(o.filled * o.averagePrice)}`
+                          : "Сумма уточняется"}
+                    </small>
+                    <time dateTime={o.created}>{dateTime(o.created)}</time>
                   </span>
                   <Status status={o.status} />
                   <ArrowUpRight size={14} />
@@ -378,7 +434,10 @@ export function Overview() {
                   </span>
                   <div>
                     <strong>{ru(a.type)}</strong>
-                    <small>{ru(a.description)}</small>
+                    <small>
+                      {activityContext(s, a).market} ·{" "}
+                      {activityContext(s, a).wallet}
+                    </small>
                   </div>
                   <span>{ru(dateTime(a.time))}</span>
                 </Link>

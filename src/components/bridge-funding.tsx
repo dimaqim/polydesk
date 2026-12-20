@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Wallet as WalletIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState, type SetStateAction } from "react";
 import { formatUnits, zeroAddress } from "viem";
 import { CounterText } from "./counter-text";
@@ -87,6 +88,7 @@ export function FundingPage() {
   const [history, setHistory] = useState<BridgePlan[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [sourceError, setSourceError] = useState("");
   const [notice, setNotice] = useState("");
   function rememberMain(fresh: Source) {
     setSource(fresh);
@@ -110,12 +112,13 @@ export function FundingPage() {
     const controller = new AbortController();
     setSource(null);
     setRestoringMain(true);
+    setSourceError("");
     readFundingSource(mainAddress, chain, token, controller.signal)
       .then((fresh) => {
         if (!controller.signal.aborted) rememberMain(fresh);
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!controller.signal.aborted) setSourceError(error.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setRestoringMain(false);
@@ -228,6 +231,29 @@ export function FundingPage() {
     (a) => a.chainId === chain && a.token.toLowerCase() === token.toLowerCase(),
   );
   const total = selected.reduce((n, id) => n + Number(amounts[id] || 0), 0);
+  const amountIssue = (id: string) => {
+    const amount = amounts[id] ?? "";
+    if (!/^\d{1,9}(\.\d{1,6})?$/.test(amount) || Number(amount) <= 0)
+      return "Введите положительную сумму";
+    if (supportedAsset && Number(amount) < supportedAsset.minCheckoutUsd)
+      return `Минимум ${money(supportedAsset.minCheckoutUsd)} на счёт`;
+    return "";
+  };
+  const calculationIssue = !eligible.length
+    ? "Добавьте аккаунт Polymarket и подтвердите его владельца в кошельках."
+    : !source
+      ? "Выберите Main в MetaMask и дождитесь проверки баланса в выбранной сети."
+      : !selected.length
+        ? "Выберите хотя бы один счёт."
+        : selected.some((id) => !eligible.some((w) => w.id === id))
+          ? "Выберите счета с подтверждённым владельцем."
+          : selected.some((id) => amountIssue(id))
+            ? "Проверьте суммы у выбранных счетов."
+            : !Number.isFinite(total)
+              ? "Проверьте суммы переводов."
+              : !withdrawal && total > source.balance
+                ? `Недостаточно ${network.symbol} на Main. Доступно ${money(source.balance)}.`
+                : "";
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label);
     setError("");
@@ -309,10 +335,35 @@ export function FundingPage() {
           },
         ]}
       />
+      <ol className="funding-steps" aria-label="Этапы перевода">
+        <li aria-current={!plans.length ? "step" : undefined}>
+          Выбор счетов и суммы
+        </li>
+        <li
+          aria-current={
+            plans.length &&
+            !plans.some((p) => p.transaction_hash || p.relayer_id)
+              ? "step"
+              : undefined
+          }
+        >
+          Расчёт маршрута
+        </li>
+        <li
+          aria-current={
+            plans.some((p) => p.transaction_hash || p.relayer_id)
+              ? "step"
+              : undefined
+          }
+        >
+          Подтверждение владельцем
+        </li>
+      </ol>
       <div className="bridge-workspace">
         <Panel className="bridge-form bridge-source">
           <div className="compact-section-heading">
             <h2>
+              {withdrawal ? "Получатель · " : "Источник · "}
               <ProviderBrand provider="metamask" /> · Main
             </h2>
             <InfoTip label="Как работает перевод">
@@ -485,11 +536,13 @@ export function FundingPage() {
               </>
             )}
           </>
+          <ErrorMessage>{sourceError}</ErrorMessage>
         </Panel>
         <Panel className="bridge-form bridge-recipients">
           <>
             <div className="compact-section-heading">
               <h2>
+                {withdrawal ? "Источники · " : "Получатели · "}
                 <ProviderBrand provider="polymarket" />
               </h2>
               {supportedAsset && (
@@ -583,6 +636,10 @@ export function FundingPage() {
                         step="0.01"
                         inputMode="decimal"
                         aria-label={`Сумма для ${w.name}`}
+                        aria-invalid={
+                          selected.includes(w.id) && !!amountIssue(w.id)
+                        }
+                        aria-describedby={`funding-amount-${w.id}-hint`}
                         value={amounts[w.id] ?? "0"}
                         onChange={(e) => {
                           setAmounts((a) => ({
@@ -593,6 +650,19 @@ export function FundingPage() {
                         }}
                         placeholder="0"
                       />
+                      {selected.includes(w.id) && (
+                        <small
+                          id={`funding-amount-${w.id}-hint`}
+                          className={
+                            amountIssue(w.id) ? "field-error" : "field-hint"
+                          }
+                        >
+                          {amountIssue(w.id) ||
+                            (withdrawal
+                              ? "Списывается в pUSD"
+                              : `Получатель получит pUSD в Polygon`)}
+                        </small>
+                      )}
                     </Field>
                   </div>
                 ))}
@@ -601,11 +671,17 @@ export function FundingPage() {
               <Empty
                 title="Добавьте аккаунты Polymarket"
                 description="На странице «Кошельки» укажите адрес Polymarket и подтвердите владельца."
+                action={
+                  <Link className="button" href="/wallets">
+                    Открыть кошельки
+                  </Link>
+                }
               />
             )}
             <Button
               variant="primary"
-              disabled={!!busy || !source || !selected.length}
+              disabled={!!busy || !!calculationIssue}
+              aria-describedby="funding-calculation-help"
               onClick={() =>
                 run("Проверяем маршруты и комиссии…", async () => {
                   if (
@@ -652,6 +728,14 @@ export function FundingPage() {
             >
               Рассчитать переводы
             </Button>
+            <p
+              id="funding-calculation-help"
+              className="field-hint"
+              role="status"
+            >
+              {calculationIssue ||
+                "Расчёт покажет маршрут и комиссии. Деньги ещё не отправляются."}
+            </p>
           </>
           {withdrawal && (
             <a
@@ -681,6 +765,18 @@ export function FundingPage() {
               {withdrawal
                 ? "Аккаунт Polymarket · Polygon"
                 : `Main · ${network.chain.name}`}
+            </DetailRow>
+            <DetailRow label="Получатель">
+              {withdrawal
+                ? mainAddress
+                  ? `Main · ${network.chain.name}`
+                  : "Main не выбран"
+                : selected.length
+                  ? wallets
+                      .filter((w) => selected.includes(w.id))
+                      .map((w) => w.name)
+                      .join(", ") + " · Polygon"
+                  : "Счета не выбраны"}
             </DetailRow>
             <DetailRow
               label={

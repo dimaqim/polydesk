@@ -1,10 +1,7 @@
 "use client";
+import * as Tabs from "@radix-ui/react-tabs";
 import { getOutcome } from "@/domain/portfolio";
-import {
-  positionGroup,
-  sellableShares,
-  sellQuote,
-} from "@/domain/position-management";
+import { positionGroup, sellQuote } from "@/domain/position-management";
 import { useWorkspace } from "@/domain/store";
 import {
   emptyTradeProgress,
@@ -12,20 +9,14 @@ import {
   tradeProgressSnapshot,
 } from "@/domain/trade-progress";
 import type { Market } from "@/domain/types";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { DealLane, DealStat } from "./deal-card";
+import { DealStat } from "./deal-stat";
+import { OrdersTable, HoldingsTable, ExecutionsTable } from "./deal-tables";
+import { useVenueExecutions } from "./use-venue-executions";
+import { useDealTab } from "./use-deal-tab";
 import { TradeProgress } from "./trade-progress";
-import {
-  Button,
-  cents,
-  ErrorMessage,
-  Modal,
-  money,
-  number,
-  Status,
-} from "./ui";
-import { VenueExecutions } from "./venue-executions";
+import { Button, ErrorMessage, Modal, money, number } from "./ui";
 export function TradeActivity({
   market,
   standalone = false,
@@ -36,6 +27,10 @@ export function TradeActivity({
   const store = useWorkspace(),
     s = store.data;
   const [all, setAll] = useState(standalone);
+  const [tab, setTab] = useDealTab(standalone);
+  const executions = useVenueExecutions(
+    all ? undefined : (market?.eventSlug ?? market?.slug),
+  );
   const [sale, setSale] = useState<string | null>(null);
   const [cancel, setCancel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false),
@@ -121,168 +116,58 @@ export function TradeActivity({
           </Button>
         </header>
       )}
-      <div
-        className="trade-activity-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Доли и заявки по счетам"
-      >
-        <TradeProgress marketId={all ? undefined : market?.id} />
-        <div className="deal-columns">
-          <DealLane
-            title="Заявки"
-            count={orders.length}
-            className="deal-orders"
-          >
-            {orders.length ? (
-              orders.map((o) => {
-                const { outcome, market: m } = getOutcome(
-                  s,
-                  o.marketId,
-                  o.outcomeId,
-                );
-                return (
-                  <article
-                    className="deal-card"
-                    key={o.id}
-                    aria-label={`Заявка ${o.id}`}
-                  >
-                    <div className="deal-card-top">
-                      <strong>
-                        {s.wallets.find((w) => w.id === o.walletId)?.name}
-                      </strong>
-                      <Status
-                        status={o.type === "Market" ? "Исполняется" : o.status}
-                      />
-                    </div>
-                    <p className="deal-market" title={m.name}>
-                      {m.shortName} · {outcome.name}
-                    </p>
-                    <div className="deal-order-kind">
-                      <span
-                        className={`order-direction ${o.side === "Buy" ? "buy" : "sell"}`}
-                      >
-                        {o.side === "Buy" ? "Покупка" : "Продажа"}
-                      </span>
-                      <span>
-                        {o.type === "Limit" ? "Лимитная" : "Рыночная"}
-                      </span>
-                    </div>
-                    <dl className="deal-stats">
-                      <DealStat label="Исполнено / всего">
-                        {number(o.filled)} / {number(o.quantity)}
-                      </DealStat>
-                      <DealStat label="Цена">
-                        {o.filled > 0 && o.averagePrice > 0
-                          ? cents(o.averagePrice)
-                          : o.type === "Limit"
-                            ? cents(o.price)
-                            : "Уточняется"}
-                      </DealStat>
-                    </dl>
-                    <footer className="deal-card-footer">
-                      <span>Осталось {number(o.remaining)} долей</span>
-                      <Button
-                        disabled={busy}
-                        aria-label={`Отменить заявку ${o.id}`}
-                        onClick={() => {
-                          setError("");
-                          setCancel(o.id);
-                        }}
-                      >
-                        Отменить
-                      </Button>
-                    </footer>
-                  </article>
-                );
-              })
-            ) : (
-              <p className="deal-empty">Нет заявок в работе</p>
-            )}
-          </DealLane>
-          <DealLane
-            title="Купленные доли"
-            count={positions.length}
-            className="deal-holdings"
-          >
-            {positions.length ? (
-              positions.map((p) => {
-                const { outcome, market: m } = getOutcome(
-                    s,
-                    p.marketId,
-                    p.outcomeId,
-                  ),
-                  q = sellQuote(s, p),
-                  pnl = p.quantity * (outcome.price - p.averageEntry);
-                return (
-                  <article
-                    className="deal-card"
-                    key={p.id}
-                    aria-label={`Доли ${s.wallets.find((w) => w.id === p.walletId)?.name}`}
-                  >
-                    <div className="deal-card-top">
-                      <strong>
-                        {s.wallets.find((w) => w.id === p.walletId)?.name}
-                      </strong>
-                      <span className="deal-quantity">
-                        {number(p.quantity)} долей
-                      </span>
-                    </div>
-                    <p className="deal-market" title={m.name}>
-                      {m.shortName} · {outcome.name}
-                    </p>
-                    <dl className="deal-stats">
-                      <DealStat label="Куплено по">
-                        {cents(p.averageEntry)}
-                      </DealStat>
-                      <DealStat label="Сейчас">{cents(outcome.price)}</DealStat>
-                      <DealStat
-                        label="Результат"
-                        tone={pnl >= 0 ? "positive" : "negative"}
-                      >
-                        {pnl >= 0 ? "+" : "−"}
-                        {money(Math.abs(pnl))}
-                      </DealStat>
-                      <DealStat label="Продажа ≈">
-                        {q.matched > 0 ? money(q.proceeds) : "Нет покупателей"}
-                      </DealStat>
-                    </dl>
-                    <footer className="deal-card-footer">
-                      {salePending(p.walletId, p.marketId, p.outcomeId) ? (
-                        <span className="deal-pending" role="status">
-                          <LoaderCircle
-                            size={14}
-                            className="progress-spinner"
-                          />
-                          Обновляем остаток долей…
-                        </span>
-                      ) : (
-                        <>
-                          <span>Доступно {number(sellableShares(s, p))}</span>
-                          <Button
-                            disabled={busy || !q.shares || !q.matched}
-                            onClick={() => {
-                              setError("");
-                              setSale(p.id);
-                            }}
-                          >
-                            Продать
-                          </Button>
-                        </>
-                      )}
-                    </footer>
-                  </article>
-                );
-              })
-            ) : (
-              <p className="deal-empty">Нет купленных долей</p>
-            )}
-          </DealLane>
-          <VenueExecutions
-            eventSlug={all ? undefined : (market?.eventSlug ?? market?.slug)}
+      <TradeProgress marketId={all ? undefined : market?.id} />
+      <Tabs.Root value={tab} onValueChange={setTab} className="deal-workspace">
+        <Tabs.List className="deal-tabs" aria-label="Разделы моих сделок">
+          <Tabs.Trigger value="orders">
+            Заявки <span>{orders.length}</span>
+          </Tabs.Trigger>
+          <Tabs.Trigger value="holdings">
+            Купленные доли <span>{positions.length}</span>
+          </Tabs.Trigger>
+          <Tabs.Trigger value="executions">
+            Исполненные покупки и продажи{" "}
+            <span>{executions.loading ? "…" : executions.trades.length}</span>
+          </Tabs.Trigger>
+        </Tabs.List>
+        <p className="table-scroll-hint">
+          Прокрутите таблицу вправо, чтобы увидеть все столбцы
+        </p>
+        <Tabs.Content value="orders" className="deal-table-scroll" tabIndex={0}>
+          <OrdersTable
+            state={s}
+            orders={orders}
+            busy={busy}
+            onCancel={(id) => {
+              setError("");
+              setCancel(id);
+            }}
           />
-        </div>
-      </div>
+        </Tabs.Content>
+        <Tabs.Content
+          value="holdings"
+          className="deal-table-scroll"
+          tabIndex={0}
+        >
+          <HoldingsTable
+            state={s}
+            positions={positions}
+            busy={busy}
+            pending={salePending}
+            onSell={(id) => {
+              setError("");
+              setSale(id);
+            }}
+          />
+        </Tabs.Content>
+        <Tabs.Content
+          value="executions"
+          className="deal-table-scroll"
+          tabIndex={0}
+        >
+          <ExecutionsTable {...executions} />
+        </Tabs.Content>
+      </Tabs.Root>
       <ErrorMessage>{!sale && !cancel ? error : ""}</ErrorMessage>
       <Modal
         open={!!sale}

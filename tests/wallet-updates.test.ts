@@ -195,3 +195,11 @@ it("pauses unsigned reconciliation in hidden tabs and removes an archived public
   await vi.advanceTimersByTimeAsync(20000);
   expect(mocks.sync).toHaveBeenCalledTimes(resumed);
 });
+it("automatically reconciles unsigned accounts again within the five-second fallback interval", async () => {
+  mocks.clients.clear();
+  stop = startWalletUpdates("workspace");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(mocks.sync).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(mocks.sync).toHaveBeenCalledTimes(2);
+});

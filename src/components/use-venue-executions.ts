@@ -1,11 +1,10 @@
 "use client";
 import { useWorkspace } from "@/domain/store";
 import type { VenueExecution } from "@/domain/venue-execution";
-import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DealLane, DealStat } from "./deal-card";
-import { cents, dateTime, money, number } from "./ui";
-export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
+
+/** Read-only venue history stays subscribed even when its table tab is not selected. */
+export function useVenueExecutions(eventSlug?: string) {
   const workspaceId = useWorkspace((s) => s.workspaceId);
   const key = useWorkspace((s) =>
     s.data.wallets
@@ -51,7 +50,7 @@ export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
             ].sort((a, b) => b.time - a.time),
             loading: false,
             warning: body.unavailable?.length
-              ? `История временно недоступна: ${body.unavailable.join(", ")}`
+              ? `История временно недоступна: ${body.unavailable.join(", ")}. Показаны последние подтверждённые данные.`
               : "",
           }));
       } catch {
@@ -81,68 +80,15 @@ export function VenueExecutions({ eventSlug }: { eventSlug?: string }) {
       controller.abort();
     };
   }, [workspaceId, key]);
-  if (!key)
-    return (
-      <DealLane
-        title="Исполненные покупки и продажи"
-        count={0}
-        className="venue-executions"
-      >
-        <p className="deal-empty">Исполнений пока нет</p>
-      </DealLane>
-    );
   const current = state.workspaceId === workspaceId;
-  const trades = current
-    ? state.trades
-        .filter((t) => !eventSlug || t.eventSlug === eventSlug)
-        .slice(0, 50)
-    : [];
-  return (
-    <DealLane
-      title="Исполненные покупки и продажи"
-      count={current && !state.loading ? trades.length : undefined}
-      className="venue-executions"
-    >
-      {(!current || state.loading) && (
-        <p className="deal-empty" role="status">
-          <LoaderCircle size={14} className="progress-spinner" /> Загружаем
-          историю…
-        </p>
-      )}
-      {current && state.warning && (
-        <p className="sync-warning deal-empty" role="status">
-          {state.warning}
-        </p>
-      )}
-      {trades.map((t) => (
-        <article className="deal-card execution-card" key={t.id}>
-          <div className="deal-card-top">
-            <strong>{t.walletName}</strong>
-            <span
-              className={`order-direction ${t.side === "BUY" ? "buy" : "sell"}`}
-            >
-              {t.side === "BUY" ? "Покупка" : "Продажа"}
-            </span>
-          </div>
-          <p className="deal-market" title={t.market}>
-            {t.market} · {t.outcome}
-          </p>
-          <dl className="deal-stats deal-execution-stats">
-            <DealStat label="Доли">{number(t.quantity)}</DealStat>
-            <DealStat label="Цена">{cents(t.price)}</DealStat>
-            <DealStat label="Сумма">{money(t.quantity * t.price)}</DealStat>
-          </dl>
-          <footer className="deal-card-footer">
-            <span>Исполнено</span>
-            <time dateTime={new Date(t.time).toISOString()}>
-              {dateTime(t.time)}
-            </time>
-          </footer>
-        </article>
-      ))}
-      {!trades.length && current && !state.loading && !state.warning && (
-        <p className="deal-empty">Исполнений пока нет</p>
-      )}
-    </DealLane>
-  );
+  return {
+    trades:
+      key && current
+        ? state.trades
+            .filter((t) => !eventSlug || t.eventSlug === eventSlug)
+            .slice(0, 50)
+        : [],
+    loading: !!key && (!current || state.loading),
+    warning: key && current ? state.warning : "",
+  };
 }

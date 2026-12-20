@@ -4,6 +4,11 @@ const input = z.string().max(80);
 export const tradeDraftSchema = z.object({
   updatedAt: z.number().finite().nonnegative(),
   marketId: z.string().max(200).optional(),
+  eventTabs: z.array(z.string().max(200)).max(10).optional(),
+  tabMarketIds: z
+    .record(z.string().max(200), z.string().max(200))
+    .refine((v) => Object.keys(v).length <= 10)
+    .optional(),
   walletIds: z.array(z.string().max(200)).max(100).optional(),
   fundingDirection: z.enum(["Пополнение", "Вывод"]).optional(),
   outcomeId: z.string().max(200).optional(),

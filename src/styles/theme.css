@@ -9,8 +9,8 @@
   --border: #dce1e9;
   --border-strong: #bfc7d5;
   --text: #202736;
-  --muted: #646f80;
-  --subtle: #646f80;
+  --muted: #505d70;
+  --subtle: #505d70;
   --accent: #3159d3;
   --accent-soft: #eaf0ff;
   --accent-text: #fff;
@@ -32,22 +32,22 @@
   --capital-cash: var(--accent);
   --capital-border: var(--border);
   --capital-lighting: transparent;
-  --radius: 12px;
+  --radius: 8px;
   --control-radius: 8px;
   --gap: 16px;
   --panel-shadow: none;
   --capital-shadow: none;
   --nav-shadow: none;
   --overlay: #19252759;
-  --focus-ring: #3159d33d;
+  --focus-ring: #3159d3;
   --shadow: 0 12px 32px #1b253226, 0 2px 6px #1b253210;
   --shadow-tooltip: 0 4px 20px #17244810, 0 1px 3px #1724480b;
   --duration-quick: 120ms;
   --duration-fast: 160ms;
   --duration-medium: 180ms;
-  --font-body: 14px;
-  --font-small: 12px;
-  --font-meta: 11px;
+  --font-body: 15px;
+  --font-small: 13px;
+  --font-meta: 13px;
   --font-section: 17px;
   --chart: var(--accent);
   --chart-grid: #e3e8f1;
@@ -169,14 +169,14 @@ input[type="number"],
   border-color: var(--border);
 }
 .cloud-status {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .panel,
 .capital-portrait {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   box-shadow: none;
 }
 .panel-head {
@@ -190,7 +190,7 @@ input[type="number"],
   letter-spacing: -0.015em;
 }
 .panel-head p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .button {
@@ -245,7 +245,7 @@ input[type="number"],
 .selection-toolbar .button,
 .row-menu .button {
   min-height: 30px;
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 10px;
 }
 .wallet-row-actions .button {
@@ -271,7 +271,7 @@ input[type="number"],
 }
 .text-link {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .input,
@@ -307,7 +307,7 @@ textarea.input:focus-visible {
 }
 .field > span,
 .field-label label {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   font-weight: 500;
   color: var(--text);
@@ -356,7 +356,7 @@ textarea.input:focus-visible {
 .styled-select-content,
 .dropdown {
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -435,7 +435,7 @@ textarea.input:focus-visible {
 }
 .segmented-control.small > button {
   min-height: 26px;
-  font-size: 11px;
+  font-size: 13px;
   padding: 5px 9px;
 }
 .trade-choices.segmented-control {
@@ -480,7 +480,7 @@ textarea.input:focus-visible {
   border: 1px solid var(--border);
   background: var(--surface-inset);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   padding: 4px 7px;
 }
@@ -497,7 +497,7 @@ textarea.input:focus-visible {
   border-radius: 4px;
   background: var(--surface-inset);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
   font-weight: 500;
   white-space: nowrap;
@@ -565,12 +565,10 @@ textarea.input:focus-visible {
   background: var(--panel);
   background-image: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--text);
   box-shadow: none;
 }
-.metric-card:before,
-.metric-card:after,
 .capital-portrait:before,
 .capital-portrait:after {
   display: none;
@@ -581,31 +579,9 @@ textarea.input:focus-visible {
   min-height: 24px;
   gap: 8px;
 }
-.metric-card .summary-card-heading > span:first-child {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-  line-height: 1.4;
-}
 .metric-card .summary-card-heading > .info-tip {
   margin: 0 0 0 auto;
   align-self: center;
-}
-.metric-card .summary-card-heading .info-tip > button {
-  color: var(--muted);
-}
-.summary-strip.metric-grid .metric-card > strong {
-  font-size: 26px;
-  line-height: 1.25;
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  color: var(--text);
-}
-.summary-strip.metric-grid .metric-card.metric-positive > strong {
-  color: var(--positive);
-}
-.summary-strip.metric-grid .metric-card.metric-negative > strong {
-  color: var(--negative);
 }
 .metric-card .metric-diagram {
   color: var(--accent);
@@ -677,7 +653,7 @@ textarea.input:focus-visible {
   font-weight: 400;
 }
 .account-access-status > .status-badge {
-  font-size: 11px;
+  font-size: 13px;
 }
 .bridge-direction-buttons .button.active {
   background: var(--accent-soft);
@@ -704,7 +680,7 @@ textarea.input:focus-visible {
 th {
   background: var(--surface-inset);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   font-weight: 500;
 }
@@ -713,7 +689,7 @@ td {
 }
 td small,
 .data-table small {
-  font-size: 11px;
+  font-size: 13px;
 }
 .market-cell,
 .wallet-cell {
@@ -732,7 +708,7 @@ td small,
 }
 .order-side {
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 /* Catalogue rows have their own inset rounded hit areas. No global press scale. */
@@ -746,7 +722,7 @@ td small,
 }
 .catalog-event {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--panel);
   overflow: hidden;
 }
@@ -780,7 +756,7 @@ td small,
   font-weight: 600;
 }
 .catalog-event-toggle small {
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 4px;
   gap: 4px;
 }
@@ -800,7 +776,7 @@ td small,
 }
 .catalog-section-label {
   padding: 8px 8px 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
 }
@@ -836,12 +812,12 @@ td small,
   text-align: left;
 }
 .catalog-market-text strong {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   line-height: 1.4;
 }
 .catalog-market-text small {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
   margin-top: 3px;
   color: var(--muted);
@@ -863,7 +839,7 @@ td small,
 }
 .dialog {
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--panel);
   box-shadow: 0 24px 80px #101b2c2e;
 }
@@ -914,7 +890,7 @@ td small,
   background: var(--bg);
 }
 .auth-panel {
-  border-radius: 12px;
+  border-radius: 8px;
   box-shadow: none;
 }
 .auth-panel h1 {
@@ -1025,92 +1001,8 @@ td small,
     var(--font-numeric), var(--font-ui), var(--font-ui-cyrillic), sans-serif;
   font-weight: 400;
 }
-/* Inline wallet amounts use the kit's compact density, leaving the queue controls visible. */
-.composer .wallet-inline-amount .input {
-  height: 28px;
-  min-height: 28px;
-  padding: 4px 8px;
-  font-size: 13px;
-}
-.composer .ordered-wallets .wallet-allocation-row {
-  min-height: 32px;
-  padding: 2px 6px;
-}
-.composer .ordered-wallets .wallet-choice {
-  min-height: 26px;
-}
 .catalog-market-text {
   flex-direction: row;
-}
-/* Compact order entry keeps the decision controls above the fixed action footer. */
-.composer > .panel-head {
-  padding: 8px 16px;
-}
-.composer > .composer-pinned {
-  gap: 6px;
-}
-.composer .field {
-  gap: 4px;
-}
-.composer .input {
-  height: 36px;
-  padding-block: 6px;
-}
-.composer .composer-body {
-  padding-top: 8px;
-  gap: 4px;
-}
-.composer .ordered-wallets .wallet-selection-list {
-  max-height: 124px;
-}
-.composer .ordered-wallets .wallet-allocation-row {
-  min-height: 28px;
-  padding: 0 6px;
-}
-.composer .ordered-wallets .wallet-inline-amount .input {
-  height: 24px;
-  min-height: 24px;
-  padding-block: 2px;
-}
-.composer .trade-access {
-  min-height: 28px;
-  padding-block: 3px;
-}
-.composer .execution-settings {
-  gap: 6px;
-}
-.composer .execution-settings:has(.submission-choice) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-.composer
-  .execution-settings:has(.submission-choice)
-  > .two-fields:first-child {
-  display: contents;
-}
-.composer
-  .execution-settings:has(.submission-choice)
-  > .two-fields:first-child
-  > .field:first-child {
-  grid-column: 1;
-  grid-row: 1;
-}
-.composer
-  .execution-settings:has(.submission-choice)
-  > .two-fields:first-child
-  > .field:last-child {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.composer .execution-settings > .submission-choice {
-  grid-column: 1;
-  grid-row: 2;
-}
-.composer .submission-choice > .trade-choices > button {
-  padding-inline: 5px;
-}
-.composer .composer-body {
-  padding-bottom: 8px;
 }
 .bets-page > .summary-strip {
   margin-bottom: 0;
@@ -1139,7 +1031,7 @@ td small,
 }
 .bridge-workspace > .panel {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--panel);
 }
 /* Explicit selection colours keep every order parameter distinguishable. */
@@ -1359,7 +1251,7 @@ td small,
   white-space: nowrap;
   border-radius: 4px;
   padding: 3px 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.4;
 }
@@ -1404,7 +1296,7 @@ td small,
 .trade-progress-row small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .progress-spinner {
   flex: none;
@@ -1420,26 +1312,6 @@ td small,
   .progress-spinner {
     animation: none;
   }
-}
-.venue-executions > h3 {
-  padding: 10px 12px;
-  font-size: 13px;
-  border-bottom: 1px solid var(--border);
-}
-.venue-executions > p {
-  padding: 8px 12px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.venue-executions {
-  min-width: 0;
-  background: var(--panel);
-}
-.bets-page > .venue-executions {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
 }
 .composer .wallet-selection-list,
 .composer .ordered-wallets .wallet-selection-list {
@@ -1512,13 +1384,6 @@ td small,
   .status-badge[data-status="Исполняется"] > svg {
     animation: none;
   }
-}
-.bets-page > .venue-executions {
-  order: 5;
-}
-.bets-page > .venue-executions > .table-wrap {
-  max-height: 260px;
-  overflow: auto;
 }
 .dialog-actions:has(> .trade-progress-list) {
   flex-wrap: wrap;
@@ -1598,43 +1463,9 @@ td small,
   }
 }
 
-/* Three clearly separated jobs: instructions, holdings and execution receipts. */
+/* Deal review and sale confirmation. Table layout lives in deals.css. */
 .bets-page {
   gap: 12px;
-}
-.account-refresh.account-refresh-compact {
-  align-self: flex-end;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  min-height: 32px;
-  margin: 0;
-}
-.account-refresh-compact > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.account-refresh-compact strong,
-.account-refresh-compact .account-refresh-time {
-  font-size: 12px;
-  font-weight: 400;
-  margin: 0;
-  color: var(--muted);
-}
-.account-refresh-compact > .button {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: 12px;
-}
-.account-refresh-compact .sync-warning {
-  flex-basis: 100%;
-  font-size: 12px;
-  margin: 0;
 }
 .trade-activity {
   container-type: inline-size;
@@ -1645,48 +1476,11 @@ td small,
   border-radius: 0;
   overflow: visible;
 }
-.deals-board > .trade-activity-scroll {
-  overflow: visible;
-}
 .trade-activity-head {
   padding: 12px 16px;
 }
 .trade-activity-head h2 {
   margin: 0;
-}
-.deal-columns {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 16px;
-}
-.trade-activity.panel .deal-columns {
-  padding: 16px;
-  gap: 12px;
-  background: var(--surface-inset);
-}
-.deal-lane {
-  min-width: 0;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.deal-lane-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 72px;
-  padding: 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
-}
-.deal-lane-heading h3 {
-  font-size: 14px;
-  line-height: 20px;
-  margin: 0;
-  font-weight: 650;
 }
 .deal-count {
   display: inline-flex;
@@ -1698,65 +1492,16 @@ td small,
   border-radius: 6px;
   background: var(--surface-inset);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   flex: none;
-}
-.deal-lane-body {
-  min-height: 120px;
-}
-.deal-card {
-  padding: 16px;
-  border-bottom: 1px solid var(--border);
-  min-width: 0;
-}
-.deal-card:last-child {
-  border-bottom: 0;
-}
-.deal-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 28px;
-}
-.deal-card-top > strong {
-  font-size: 14px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.deal-quantity {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.deal-market {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--muted);
-  margin: 8px 0 16px;
-  overflow-wrap: anywhere;
-}
-.deal-order-kind {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.deal-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 12px;
-  margin: 0;
 }
 .deal-stat {
   min-width: 0;
 }
 .deal-stat dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 16px;
   margin-bottom: 4px;
 }
@@ -1770,56 +1515,6 @@ td small,
 }
 .deal-stat:nth-child(even) {
   text-align: right;
-}
-.deal-execution-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.deal-execution-stats .deal-stat {
-  text-align: left;
-}
-.deal-execution-stats .deal-stat:last-child {
-  text-align: right;
-}
-.deal-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid var(--border);
-  min-height: 32px;
-}
-.deal-card-footer > span,
-.deal-card-footer time {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
-}
-.deal-card-footer time {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.deal-card-footer .button {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 12px;
-}
-.deal-holdings .deal-card-footer .button {
-  color: var(--negative);
-  border-color: #e4b8bf;
-  background: var(--panel);
-}
-.deal-empty {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 20px;
-  padding: 24px 16px;
-  margin: 0;
 }
 .sale-identity {
   display: grid;
@@ -1842,35 +1537,17 @@ td small,
   margin: 24px 0 12px;
 }
 .sale-facts .deal-stat dt {
-  font-size: 12px;
+  font-size: 13px;
 }
 .sale-facts .deal-stat dd {
   font-size: 24px;
   line-height: 32px;
 }
 .sale-note {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted);
   margin: 16px 0 0;
-}
-@container (max-width: 680px) {
-  .trade-activity.panel .deal-columns {
-    grid-template-columns: 1fr;
-  }
-  .trade-activity.panel .deal-lane-heading {
-    min-height: 52px;
-  }
-}
-.account-refresh-compact > .button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-}
-.account-refresh-compact .sync-warning {
-  flex-basis: auto;
-  white-space: nowrap;
-  font-size: 11px;
 }
 
 .deal-pending {
@@ -1878,33 +1555,6 @@ td small,
   align-items: center;
   gap: 8px;
   min-height: 30px;
-}
-@media (min-width: 1024px) {
-  .deals-board .deal-columns {
-    align-items: stretch;
-  }
-  .deals-board .deal-lane {
-    display: flex;
-    flex-direction: column;
-    height: calc(100dvh - 84px);
-  }
-  .deals-board .deal-lane-heading {
-    flex: none;
-  }
-  .deals-board .deal-lane-body {
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-  }
-}
-/* Readable utility controls against the supplied black/silver background. */
-.account-refresh.account-refresh-compact {
-  padding: 4px 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
 }
 .topbar .cloud-status {
   color: #cbd2df;
@@ -1915,11 +1565,4 @@ td small,
 .market-count[data-feed-status="live"] {
   background: var(--positive-soft);
   color: var(--positive);
-}
-.composer .execution-settings .settings-help-row {
-  display: flex;
-  justify-content: flex-end;
-  position: absolute;
-  top: 4px;
-  right: 0;
 }

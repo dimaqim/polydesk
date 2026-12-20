@@ -533,10 +533,8 @@ export function Empty({
       <div className="empty-mark">
         <Search size={24} />
       </div>
-      <h3>
-        {ru(title)}{" "}
-        <InfoTip label={`Подробнее: ${ru(title)}`}>{ru(description)}</InfoTip>
-      </h3>
+      <h3>{ru(title)}</h3>
+      <p>{ru(description)}</p>
       {ru(action)}
     </div>
   );

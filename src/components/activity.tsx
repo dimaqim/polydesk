@@ -1,7 +1,8 @@
 "use client";
+import { activityContext } from "@/domain/activity-context";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
-import { ArrowDownLeft, ArrowUpRight, Wallet, Zap } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { CounterText } from "./counter-text";
 import {
@@ -24,7 +25,7 @@ export function ActivityPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const rows = s.activity.filter(
     (a) =>
-      `${ru(a.description)} ${ru(a.type)} ${a.ref}`
+      `${ru(a.description)} ${ru(a.type)} ${a.ref ?? ""} ${activityContext(s, a).market} ${activityContext(s, a).wallet}`
         .toLowerCase()
         .includes(search.toLowerCase()) &&
       (type === "All" || a.type.includes(type)) &&
@@ -105,38 +106,17 @@ export function ActivityPage() {
                     key={a.id}
                     onClick={() => setDetail(a.id)}
                   >
-                    <span className="activity-icon">
-                      {a.type.includes("Automation") ? (
-                        <Zap size={17} />
-                      ) : a.type.includes("Deposit") ? (
-                        <ArrowDownLeft size={17} />
-                      ) : a.type.includes("Withdrawal") ? (
-                        <ArrowUpRight size={17} />
-                      ) : (
-                        <Wallet size={17} />
-                      )}
-                    </span>
                     <span className="activity-description">
                       <strong>{ru(a.type)}</strong>
-                      <span>{ru(a.description)}</span>
-                      <small>
-                        {ru(
-                          s.wallets.find((w) => w.id === a.walletId)?.name ??
-                            "Workspace",
-                        )}
-                        {ru(" ")}·{" "}
-                        <time dateTime={a.time}>
-                          {new Date(a.time).toLocaleTimeString("ru-RU", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            timeZone: "Europe/Kyiv",
-                          })}
-                        </time>
-                      </small>
+                      <span>{activityContext(s, a).market}</span>
+                      <small>{activityContext(s, a).wallet}</small>
                     </span>
+                    <time className="activity-time" dateTime={a.time}>
+                      {dateTime(a.time)}
+                    </time>
                     <span className="event-amount">
                       <CounterText>
-                        {ru(a.amount ? money(a.amount) : "—")}
+                        {ru(a.amount !== undefined ? money(a.amount) : "—")}
                       </CounterText>
                     </span>
                     <Status status={a.status} />
@@ -149,9 +129,14 @@ export function ActivityPage() {
         <Empty
           title={ru("No matching activity")}
           description={ru(
-            "Try a different filter or create a new demo operation.",
+            "Здесь появятся ваши операции. Измените фильтры или откройте рынок на странице «Торговля».",
           )}
         />
+      )}
+      {!rows.length && (
+        <Link className="button" href="/trade">
+          Перейти к рынкам
+        </Link>
       )}
       <Modal
         open={!!item}
@@ -170,19 +155,13 @@ export function ActivityPage() {
                 <Status status={item.status} />
               </DetailRow>
               <DetailRow label={ru("Wallet")}>
-                {ru(
-                  s.wallets.find((w) => w.id === item.walletId)?.name ??
-                    "Workspace",
-                )}
+                {activityContext(s, item).wallet}
               </DetailRow>
               <DetailRow label={ru("Market")}>
-                {ru(
-                  s.markets.find((m) => m.id === item.marketId)?.shortName ??
-                    "—",
-                )}
+                {activityContext(s, item).market}
               </DetailRow>
               <DetailRow label={ru("Amount")}>
-                {ru(money(item.amount ?? 0))}
+                {item.amount !== undefined ? ru(money(item.amount)) : "—"}
               </DetailRow>
               <div className="address-box">
                 <span>{ru("Operation ID")}</span>

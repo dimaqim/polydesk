@@ -271,19 +271,6 @@
 .data-table td {
   padding-block: 12px;
 }
-.account-refresh {
-  padding: 8px 12px;
-  margin-bottom: 12px;
-}
-.account-refresh > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.account-refresh p {
-  margin: 0;
-}
 @media (min-width: 1200px) {
   .page-trade .trade-layout {
     grid-template-columns:
@@ -903,10 +890,6 @@ body {
   min-height: 28px;
   padding: 4px 8px;
 }
-.trade-activity-scroll {
-  overflow: auto;
-  overscroll-behavior: contain;
-}
 @media (min-width: 1024px) {
   .page-trade .trade-center {
     display: flex;
@@ -928,10 +911,6 @@ body {
     flex: 0 0 180px;
     display: flex;
     flex-direction: column;
-  }
-  .trade-activity-scroll {
-    min-height: 0;
-    flex: 1;
   }
 }
 /* Trading: markets and deal management, without chart or order-book panels. */
@@ -1942,35 +1921,6 @@ body {
 .wallet-detail-dialog .dialog-actions {
   margin-top: 0;
   padding-top: 4px;
-}
-.account-refresh {
-  padding: 8px 12px;
-  gap: 12px;
-  align-items: center;
-  margin: 0;
-}
-.account-refresh > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.account-refresh strong {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.account-refresh-time {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-.account-refresh > div > p,
-.account-refresh > div > .error {
-  flex-basis: 100%;
-}
-.account-refresh > .button {
-  min-height: 30px;
-  padding: 5px 10px;
-  font-size: 0.75rem;
 }
 .wallets-panel .wallets-table th {
   height: 54px;

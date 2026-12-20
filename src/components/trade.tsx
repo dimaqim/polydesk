@@ -1,11 +1,13 @@
 "use client";
+import * as Tabs from "@radix-ui/react-tabs";
+import { appendMatchTab, matchTabs } from "@/domain/trade-tabs";
+import { MarketTabs } from "./market-tabs";
 import {
   eventKey,
   eventTitle,
   isRequestedMarket,
 } from "@/domain/market-groups";
 import { parseMarketUrl } from "@/domain/market-url";
-import { findMarket } from "@/domain/portfolio";
 import { useWorkspace } from "@/domain/store";
 import type { Market } from "@/domain/types";
 import { ru } from "@/lib/locale";
@@ -85,6 +87,7 @@ function EmptyTradeWorkspace() {
       updateView({
         marketId: result.selectedId,
         outcomeId: result.selected.outcomes[0].id,
+        eventTabs: [eventKey(result.selected)],
       });
       await useWorkspace.getState().flush();
     } catch (error) {
@@ -119,7 +122,7 @@ function EmptyTradeWorkspace() {
       <ErrorMessage>{error}</ErrorMessage>
       <Empty
         title="Ваш список рынков пока пуст"
-        description="Здесь появятся добавленные вами события с реальными котировками и стаканом."
+        description="Здесь появятся добавленные вами события с исходами и текущими ценами."
       />
     </Panel>
   );
@@ -131,13 +134,27 @@ function LoadedTradeWorkspace() {
   const [view, updateView] = useTradeDraft("view");
   const marketId = view.marketId ?? "";
   const setMarketId = (marketId: string) => updateView({ marketId });
-  const visibleMarkets = s.markets.filter(
+  const availableMarkets = s.markets.filter(
     (m) => !s.hiddenMarkets.includes(m.id) && isRequestedMarket(m),
+  );
+  const tabs = matchTabs(availableMarkets, view.eventTabs);
+  const tabKeys = tabs.map((tab) => tab.key);
+  const requestedMarket = availableMarkets.find((m) => m.id === marketId);
+  const activeKey =
+    requestedMarket && tabKeys.includes(eventKey(requestedMarket))
+      ? eventKey(requestedMarket)
+      : tabs[0]?.key;
+  const visibleMarkets = availableMarkets.filter(
+    (m) => eventKey(m) === activeKey,
   );
   const market =
     visibleMarkets.find((m) => m.id === marketId) ??
+    visibleMarkets.find(
+      (m) => m.id === (activeKey ? view.tabMarketIds?.[activeKey] : undefined),
+    ) ??
     visibleMarkets[0] ??
     s.markets.find(isRequestedMarket)!;
+  const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     kind: "market" | "event";
     id: string;
@@ -164,6 +181,15 @@ function LoadedTradeWorkspace() {
   const changeMarket = (m: Market) => {
     updateView({
       marketId: m.id,
+      eventTabs: tabKeys,
+      tabMarketIds: {
+        ...Object.fromEntries(
+          Object.entries(view.tabMarketIds ?? {}).filter(([key]) =>
+            tabKeys.includes(key),
+          ),
+        ),
+        [eventKey(m)]: m.id,
+      },
       outcomeId:
         useWorkspace.getState().data.settings.tradeDrafts?.[m.id]?.outcomeId ??
         m.outcomes[0].id,
@@ -177,25 +203,31 @@ function LoadedTradeWorkspace() {
     setError("");
     setLoadingMarket(true);
     try {
-      parseMarketUrl(input);
-      let local: Market | undefined;
-      try {
-        local = findMarket(input, s);
-      } catch {
-        /* Fetch valid links outside the local demo catalog. */
-      }
-      if (local && local.source !== "polymarket") {
-        useWorkspace.getState().addMarkets(structuredClone([local]), local.id);
-        changeMarket(local);
-        return;
-      }
+      const parsed = parseMarketUrl(input);
+      if (!tabKeys.includes(parsed.eventSlug) && tabKeys.length >= 10)
+        throw Error(
+          "Открыто 10 матчей. Закройте одну вкладку, чтобы добавить ещё.",
+        );
       const result = await requestPublicMarket(
         input,
         AbortSignal.timeout(25000),
       );
       if (useWorkspace.getState().workspaceId !== workspace) return;
       useWorkspace.getState().addMarkets(result.markets, result.selectedId);
-      changeMarket(result.selected);
+      updateView({
+        marketId: result.selectedId,
+        outcomeId: result.selected.outcomes[0].id,
+        eventTabs: appendMatchTab(tabKeys, result.selected),
+        tabMarketIds: {
+          ...Object.fromEntries(
+            Object.entries(view.tabMarketIds ?? {}).filter(([key]) =>
+              tabKeys.includes(key),
+            ),
+          ),
+          [eventKey(result.selected)]: result.selectedId,
+        },
+      });
+      setAdding(false);
       await useWorkspace.getState().flush();
       if (result.truncated)
         setError(
@@ -212,7 +244,7 @@ function LoadedTradeWorkspace() {
     }
   }
   useEffect(() => {
-    if (market.source !== "polymarket" || loadingMarket) return;
+    if (!activeKey || market.source !== "polymarket" || loadingMarket) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
@@ -245,6 +277,7 @@ function LoadedTradeWorkspace() {
       clearTimeout(timer);
     };
   }, [
+    activeKey,
     market.id,
     market.source,
     market.slug,
@@ -252,168 +285,242 @@ function LoadedTradeWorkspace() {
     market.status,
     loadingMarket,
   ]);
+  function selectTab(key: string) {
+    const selected =
+      availableMarkets.find(
+        (m) => eventKey(m) === key && m.id === view.tabMarketIds?.[key],
+      ) ?? availableMarkets.find((m) => eventKey(m) === key);
+    if (selected) changeMarket(selected);
+  }
+  function closeTab(key: string) {
+    const next = tabKeys.filter((id) => id !== key);
+    const replacement = next[Math.min(tabKeys.indexOf(key), next.length - 1)];
+    const selected =
+      availableMarkets.find(
+        (m) =>
+          eventKey(m) === replacement &&
+          m.id === view.tabMarketIds?.[replacement],
+      ) ?? availableMarkets.find((m) => eventKey(m) === replacement);
+    updateView({
+      eventTabs: next,
+      ...(key === activeKey
+        ? {
+            marketId: selected?.id ?? "",
+            outcomeId: selected?.outcomes[0].id ?? "",
+          }
+        : {}),
+    });
+  }
   return (
-    <>
-      <div className="market-url">
-        <Link2 size={17} />
-        <Input
-          aria-label={ru("Polymarket market URL")}
-          placeholder="Ссылка на событие Polymarket"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void openMarket();
-          }}
-        />
-        <Button
-          onClick={() => void openMarket()}
-          disabled={loadingMarket}
-          aria-busy={loadingMarket}
-        >
-          {loadingMarket ? "Загрузка…" : ru("Open market")}
-          <ArrowUpRight size={15} />
-        </Button>
-      </div>
-      <ErrorMessage>{ru(error)}</ErrorMessage>
-      <OrderQueuePanel />
-      <CounterText>
-        {visibleMarkets.length ? (
-          <div className="trade-layout">
-            <Panel className="market-catalog">
-              <PanelHead
-                title="Матчи и исходы"
-                action={
-                  <span
-                    className="market-count"
-                    role="status"
-                    aria-live="off"
-                    data-feed-status={
-                      market.status === "Closed" ? "closed" : feed.status
-                    }
-                    title={
-                      quoteError || "Цены исходов обновляются из Polymarket"
-                    }
-                  >
-                    {market.status === "Closed"
-                      ? "Завершён"
-                      : feed.status === "live"
-                        ? feed.transport === "snapshot"
-                          ? "Цены · резервный канал"
-                          : "Цены · онлайн"
-                        : feed.status === "offline"
-                          ? "Нет связи"
-                          : feed.status === "reconnecting"
-                            ? "Восстанавливаем связь"
-                            : "Подключаем цены…"}
-                  </span>
-                }
-              />
-              <TradeCatalog
-                markets={visibleMarkets}
-                selected={market}
-                onSelect={changeMarket}
-                onDelete={(id) => setDeleteTarget({ kind: "market", id })}
-                onDeleteEvent={(id) => setDeleteTarget({ kind: "event", id })}
+    <Tabs.Root
+      className="trade-event-workspace"
+      value={activeKey ?? "empty"}
+      onValueChange={selectTab}
+    >
+      <MarketTabs
+        tabs={tabs}
+        onAdd={() => {
+          setError("");
+          setUrl("");
+          setAdding(true);
+        }}
+        onClose={closeTab}
+      />
+      <Tabs.Content
+        value={activeKey ?? "empty"}
+        className="trade-event-content"
+      >
+        <ErrorMessage>{adding ? "" : error}</ErrorMessage>
+        <OrderQueuePanel />
+        <CounterText>
+          {visibleMarkets.length ? (
+            <div className="trade-layout">
+              <Panel className="market-catalog">
+                <PanelHead
+                  title="Матчи и исходы"
+                  action={
+                    <span
+                      className="market-count"
+                      role="status"
+                      aria-live="off"
+                      data-feed-status={
+                        market.status === "Closed" ? "closed" : feed.status
+                      }
+                      title={
+                        quoteError || "Цены исходов обновляются из Polymarket"
+                      }
+                    >
+                      {market.status === "Closed"
+                        ? "Завершён"
+                        : feed.status === "live"
+                          ? feed.transport === "snapshot"
+                            ? "Цены · резервный канал"
+                            : "Цены · онлайн"
+                          : feed.status === "offline"
+                            ? "Нет связи"
+                            : feed.status === "reconnecting"
+                              ? "Восстанавливаем связь"
+                              : "Подключаем цены…"}
+                    </span>
+                  }
+                />
+                <TradeCatalog
+                  markets={visibleMarkets}
+                  selected={market}
+                  onSelect={changeMarket}
+                  onDelete={(id) => setDeleteTarget({ kind: "market", id })}
+                  onDeleteEvent={(id) => setDeleteTarget({ kind: "event", id })}
+                />
+              </Panel>
+              <div className="trade-center">
+                <TradeActivity market={market} />
+              </div>
+              {!mobile && (
+                <TradeComposer
+                  key={market.id}
+                  marketId={market.id}
+                  outcomeId={outcome.id}
+                  onOutcome={setOutcomeId}
+                />
+              )}
+            </div>
+          ) : (
+            <Panel>
+              <Empty
+                title="Откройте матч"
+                description="Нажмите плюс над рабочей областью и добавьте ссылку Polymarket."
               />
             </Panel>
-            <div className="trade-center">
-              <TradeActivity market={market} />
-            </div>
-            {!mobile && (
-              <TradeComposer
-                key={market.id}
-                marketId={market.id}
-                outcomeId={outcome.id}
-                onOutcome={setOutcomeId}
-              />
-            )}
-          </div>
-        ) : (
-          <Panel>
-            <Empty
-              title="Добавьте первый рынок"
-              description="Вставьте ссылку Polymarket в поле выше."
-            />
-          </Panel>
-        )}
-      </CounterText>
-      <CounterText>
-        {mobile && visibleMarkets.length > 0 && (
-          <>
-            <div className="mobile-trade-action">
-              <div>
-                <span>{ru(outcome.name)}</span>
-                <strong>{ru(cents(outcome.price))}</strong>
-              </div>
-              <Button variant="buy" onClick={() => setComposerOpen(true)}>
-                {ru("Place an order")}
-                <ArrowUpRight size={16} />
-              </Button>
-            </div>
-            <Modal
-              open={composerOpen}
-              onClose={() => setComposerOpen(false)}
-              title={ru("Trade this market")}
-              description={ru(market.shortName)}
-              className="mobile-order-dialog"
-            >
-              <TradeComposer
-                key={market.id}
-                marketId={market.id}
-                outcomeId={outcome.id}
-                onOutcome={setOutcomeId}
-                onComplete={() => setComposerOpen(false)}
-              />
-            </Modal>
-          </>
-        )}
-      </CounterText>
-      <Modal
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title={deletingEvent ? "Удалить событие?" : "Удалить рынок?"}
-        description={
-          deletingEvent
-            ? "Событие и все его рынки будут убраны из списка. Открытые позиции и история заявок сохранятся."
-            : "Рынок будет убран из списка. Открытые позиции и история заявок сохранятся."
-        }
-      >
-        <p className="delete-market-name">
-          {ru(
-            deletingMarkets[0]
-              ? deletingEvent
-                ? eventTitle(deletingMarkets[0])
-                : deletingMarkets[0].name
-              : "",
           )}
-        </p>
-        <div className="dialog-actions">
-          <Button onClick={() => setDeleteTarget(null)}>Отмена</Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              if (deleteTarget) {
-                try {
-                  if (deletingEvent)
-                    useWorkspace.getState().hideEvent(deleteTarget.id);
-                  else useWorkspace.getState().hideMarket(deleteTarget.id);
-                  const removed = new Set(deletingMarkets.map((m) => m.id));
-                  if (removed.has(market.id)) {
-                    const next = visibleMarkets.find((m) => !removed.has(m.id));
-                    setMarketId(next?.id ?? "");
-                    sessionStorage.setItem("pd-market", next?.id ?? "");
+        </CounterText>
+        <CounterText>
+          {mobile && visibleMarkets.length > 0 && (
+            <>
+              <div className="mobile-trade-action">
+                <div>
+                  <span>{ru(outcome.name)}</span>
+                  <strong>{ru(cents(outcome.price))}</strong>
+                </div>
+                <Button variant="buy" onClick={() => setComposerOpen(true)}>
+                  {ru("Place an order")}
+                  <ArrowUpRight size={16} />
+                </Button>
+              </div>
+              <Modal
+                open={composerOpen}
+                onClose={() => setComposerOpen(false)}
+                title={ru("Trade this market")}
+                description={ru(market.shortName)}
+                className="mobile-order-dialog"
+              >
+                <TradeComposer
+                  key={market.id}
+                  marketId={market.id}
+                  outcomeId={outcome.id}
+                  onOutcome={setOutcomeId}
+                  onComplete={() => setComposerOpen(false)}
+                />
+              </Modal>
+            </>
+          )}
+        </CounterText>
+        <Modal
+          open={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          title={deletingEvent ? "Удалить событие?" : "Удалить рынок?"}
+          description={
+            deletingEvent
+              ? "Событие и все его рынки будут убраны из списка. Открытые позиции и история заявок сохранятся."
+              : "Рынок будет убран из списка. Открытые позиции и история заявок сохранятся."
+          }
+        >
+          <p className="delete-market-name">
+            {ru(
+              deletingMarkets[0]
+                ? deletingEvent
+                  ? eventTitle(deletingMarkets[0])
+                  : deletingMarkets[0].name
+                : "",
+            )}
+          </p>
+          <div className="dialog-actions">
+            <Button onClick={() => setDeleteTarget(null)}>Отмена</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (deleteTarget) {
+                  try {
+                    if (deletingEvent)
+                      useWorkspace.getState().hideEvent(deleteTarget.id);
+                    else useWorkspace.getState().hideMarket(deleteTarget.id);
+                    const removed = new Set(deletingMarkets.map((m) => m.id));
+                    if (removed.has(market.id)) {
+                      const next = availableMarkets.find(
+                        (m) =>
+                          tabKeys.includes(eventKey(m)) && !removed.has(m.id),
+                      );
+                      setMarketId(next?.id ?? "");
+                      sessionStorage.setItem("pd-market", next?.id ?? "");
+                    }
+                    setDeleteTarget(null);
+                  } catch (error) {
+                    setError((error as Error).message);
                   }
-                  setDeleteTarget(null);
-                } catch (error) {
-                  setError((error as Error).message);
                 }
-              }
-            }}
-          >
-            {deletingEvent ? "Удалить событие" : "Удалить рынок"}
-          </Button>
-        </div>
+              }}
+            >
+              {deletingEvent ? "Удалить событие" : "Удалить рынок"}
+            </Button>
+          </div>
+        </Modal>
+      </Tabs.Content>
+      <Modal
+        open={adding}
+        onClose={() => {
+          if (!loadingMarket) {
+            setAdding(false);
+            setError("");
+          }
+        }}
+        title="Добавить матч"
+        description="Вставьте ссылку на матч или рынок Polymarket."
+      >
+        <form
+          className="add-match-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void openMarket();
+          }}
+        >
+          <label className="field">
+            <span>Ссылка Polymarket</span>
+            <Input
+              aria-label="Ссылка на рынок Polymarket"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              required
+              placeholder="https://polymarket.com/…"
+              autoFocus
+              disabled={loadingMarket}
+            />
+          </label>
+          <ErrorMessage>{error}</ErrorMessage>
+          <div className="dialog-actions">
+            <Button
+              onClick={() => {
+                setAdding(false);
+                setError("");
+              }}
+              disabled={loadingMarket}
+            >
+              Отмена
+            </Button>
+            <Button type="submit" variant="primary" disabled={loadingMarket}>
+              {loadingMarket ? "Загружаем…" : "Открыть рынок"}
+            </Button>
+          </div>
+        </form>
       </Modal>
-    </>
+    </Tabs.Root>
   );
 }

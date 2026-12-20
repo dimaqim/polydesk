@@ -10,3 +10,9 @@
 @import url("../styles/legacy/workbench.css") layer(legacy);
 @import url("../styles/theme.css");
 @import url("../styles/metric-ribbon.css");
+
+@import url("../styles/deals.css");
+@import url("../styles/trade-composer.css");
+@import url("../styles/readability.css");
+
+@import url("../styles/market-tabs.css");

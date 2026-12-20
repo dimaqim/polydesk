@@ -182,7 +182,8 @@ export function startWalletUpdates(workspaceId: string) {
     reconcile();
     // A connected but silent stream is not proof that no fill occurred.
     for (const [id, watch] of watches)
-      if (Date.now() - watch.last >= 10000) signal(id, watch);
+      if (Date.now() - watch.last >= (watch.client ? 10000 : 5000) - 300)
+        signal(id, watch);
   }, 5000);
   restoreSavedAccess();
   reconcile();

@@ -12,15 +12,21 @@
 | Схема счетов | `src/components/accounts.tsx` |
 | Анимированные связи MetaMask → мост → Polymarket | `src/components/account-funding-flow.tsx` и одноимённый CSS Module |
 | Торговая страница, открытие события | `src/components/trade.tsx` |
+| Вкладки до 10 матчей, название/иконка, закрытие | `src/components/market-tabs.tsx`, `src/domain/trade-tabs.ts`, `src/styles/market-tabs.css` |
+| Облачные вкладки и выбранная карта события | `src/domain/trade-draft.ts`: `eventTabs`, `tabMarketIds`; сохраняются через `use-trade-draft.ts` |
 | Форма покупки/продажи, предварительная проверка | `src/components/trade-composer.tsx` |
 | Матч и карты в каталоге | `src/components/trade-catalog.tsx` |
-| Мои ставки, три колонки | `src/components/bets.tsx`, `trade-activity.tsx`, `deal-card.tsx` |
-| История реальных покупок/продаж | `src/components/venue-executions.tsx`, `src/app/api/wallets/executions/route.ts` |
+| Мои ставки, вкладки и действия продажи/отмены | `src/components/bets.tsx`, `trade-activity.tsx` |
+| Вкладка, открываемая ссылкой из обзора | `src/components/use-deal-tab.ts` (`#holdings`, `#orders`, `#executions`) |
+| Таблицы заявок, текущих долей и исполнений | `src/components/deal-tables.tsx`, `src/styles/deals.css` |
+| История реальных покупок/продаж | `src/components/use-venue-executions.ts`, `src/app/api/wallets/executions/route.ts` |
 | Переводы | `src/components/bridge-funding.tsx`, `src/lib/bridge.ts` |
-| Журнал | `src/components/activity.tsx` |
+| Журнал и разрешение связей с рынком/кошельком | `src/components/activity.tsx`, `src/domain/activity-context.ts` |
 | Кнопки, диалоги, списки, статусы | `src/components/ui.tsx`, `segmented-control.tsx`, `trade-choices.tsx` |
 | Шрифты | `src/app/layout.tsx`, четыре WOFF2 в `src/app/fonts/` |
-| Действующая тема и состояния элементов | `src/styles/theme.css` |
+| Токены, кнопки и состояния элементов | `src/styles/theme.css` |
+| Общая читаемость и мобильная компоновка | `src/styles/readability.css` |
+| Пять видимых групп формы заявки | `src/components/trade-composer.tsx`, `src/styles/trade-composer.css` |
 | Унаследованная геометрия страниц | `src/styles/legacy/`; подключается только слоем `legacy` в `src/app/app.css` |
 | BG_01 в карточках метрик | `src/domain/ribbon-field.ts`, `src/components/use-ribbon-field.ts`, `src/styles/metric-ribbon.css` |
 | Чёрный Liquid Metal | `src/components/liquid-metal-background.tsx`, `liquid-metal-source.ts` |
@@ -68,3 +74,9 @@ DESKTOP_ONLY=1 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e -- --g
 `knip.json` настраивает проверку ссылок и зависимостей; новый неиспользуемый код должен быть удалён, а не скрыт общим исключением. В `tests/fixtures/` находятся только тестовые данные. `qa/`, локальный `ui-kit/`, `.env*`, `.deploy/`, `.vercel/` и `.agents/` не публикуются в Git. Старые версии удалённых макетов доступны в истории Git.
 
 Публикация: `main` → Vercel → `polydesk-ten.vercel.app`. Перед push обязательны typecheck, lint, тесты, сборка и проверка секретов. Не создавайте демоданные в production и не тестируйте на деньгах пользователя.
+
+## Правила небольших изменений
+
+Ищите экран по таблице выше, затем его понятный `aria-label` или заголовок. Продажа и отмена живут только в `trade-activity.tsx`; таблицы не отправляют операции. История читается хуком независимо от выбранной вкладки. Блок ручного обновления на странице ставок удалён: фоновый `wallet-updates.ts` использует пользовательский поток, сверку публичных долей каждые 5 секунд и проверенные серверные снимки. Не обещайте мгновенное обновление при недоступности upstream и не подменяйте последние подтверждённые данные нулями.
+
+Стили компонентов — в одноимённых таблице файлах. Не добавляйте новый override поверх старого для заменённого блока: удаляйте прежние селекторы. Данные для браузерной проверки разрешены только в mock GET-ответах `e2e/cloud.spec.ts`, не в приложении и не в production-базе.
