@@ -145,24 +145,14 @@
   text-align: center;
   color: var(--muted);
 }
-.stats-coverage,
-.stats-definition {
+.stats-coverage {
   margin: 0;
   font-size: 13px;
-}
-.stats-coverage {
   background: var(--panel);
   color: var(--muted);
   border: 1px solid var(--border);
   padding: 8px 14px;
   border-radius: var(--radius);
-}
-.stats-definition {
-  color: var(--muted);
-  background: var(--panel);
-  border-radius: var(--radius);
-  padding: 6px 12px;
-  justify-self: start;
 }
 .stats-wallet-options {
   display: grid;

@@ -303,10 +303,6 @@ export function Overview() {
             <SportChart sports={summary?.sports ?? []} metric={metric} />
           </StatisticCard>
         </div>
-        <p className="stats-definition">
-          Оборот — сумма исполнений до комиссий. Одну заявку могут исполнить
-          несколькими частями.
-        </p>
       </section>
       <Modal
         open={walletPicker}
