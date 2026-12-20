@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { compareWalletNames } from "@/domain/wallet-order";
 import { useMemo, useState } from "react";
 import { CounterText } from "./counter-text";
 import { MetaMaskBalance, useMetaMaskBalances } from "./metamask-balance";
@@ -100,7 +101,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
         .sort(
           (a, b) =>
             (sort === "name"
-              ? a.name.localeCompare(b.name)
+              ? compareWalletNames(a.name, b.name)
               : walletStats(s, a.id).equity - walletStats(s, b.id).equity) *
             (descending ? -1 : 1),
         ),
@@ -248,24 +249,41 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                         label={ru("Select all visible wallets")}
                       />
                     </th>
-                    <th>
+                    <th
+                      aria-sort={
+                        sort === "name"
+                          ? descending
+                            ? "descending"
+                            : "ascending"
+                          : undefined
+                      }
+                    >
                       <button
+                        aria-label="Сортировать кошельки по номеру"
                         onClick={() => {
                           setSort("name");
-                          setDescending(!descending);
+                          setDescending(sort === "name" && !descending);
                         }}
                       >
                         {ru("Wallet")}
                         <ArrowUpDown size={12} />
                       </button>
                     </th>
-                    <th>
+                    <th
+                      aria-sort={
+                        sort === "equity"
+                          ? descending
+                            ? "descending"
+                            : "ascending"
+                          : undefined
+                      }
+                    >
                       <button
                         className="wallet-column-heading"
                         aria-label="Сортировать по балансу Polymarket"
                         onClick={() => {
                           setSort("equity");
-                          setDescending(!descending);
+                          setDescending(sort !== "equity" || !descending);
                         }}
                       >
                         <ArrowUpDown size={12} />

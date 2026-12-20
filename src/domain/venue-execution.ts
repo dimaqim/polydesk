@@ -2,7 +2,6 @@ export interface VenueExecution {
   id: string;
   walletId: string;
   walletName: string;
-  assetId: string;
   market: string;
   eventSlug: string;
   outcome: string;
@@ -10,5 +9,4 @@ export interface VenueExecution {
   quantity: number;
   price: number;
   time: number;
-  transactionHash: string;
 }

@@ -1,0 +1,221 @@
+.overview-dashboard,
+.overview-statistics {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.overview-portfolio {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 2.4fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+}
+.overview-capital h2,
+.stats-toolbar h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.overview-capital > strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1.15;
+  margin-top: 5px;
+}
+.overview-balances {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.55fr;
+  gap: 16px;
+  margin: 0;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 20px;
+}
+.overview-balances dt,
+.overview-balances small,
+.stats-period-note,
+.statistic-card-head p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.overview-balances dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.stats-toolbar {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px 12px;
+}
+.stats-toolbar-head,
+.stats-period-note,
+.statistic-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.stats-period-note {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  flex-wrap: wrap;
+}
+.stats-period-note b {
+  color: var(--text);
+}
+.stats-filters,
+.stats-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stats-filters .styled-select-trigger,
+.stats-filters .segmented-control,
+.stats-toolbar-head .segmented-control {
+  min-height: 36px;
+  width: auto;
+}
+.stats-wallet-filter {
+  max-width: min(100%, 250px);
+}
+.stats-wallet-filter > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-wallet-filter > svg {
+  flex: none;
+}
+.stats-timezone {
+  margin-inline-start: 10px;
+}
+
+.stats-custom label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.stats-custom .input {
+  width: auto;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.statistic-card {
+  min-width: 0;
+  padding: 14px 18px 10px;
+}
+.statistic-card-head {
+  align-items: start;
+}
+.statistic-card-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.statistic-card-head p {
+  margin: 1px 0 0;
+}
+.statistic-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.statistic-plot {
+  min-height: 128px;
+  display: grid;
+  align-items: center;
+  margin-top: 5px;
+}
+.statistic-plot > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+  animation: stats-reveal 220ms ease-out;
+}
+.statistic-plot > p {
+  text-align: center;
+  color: var(--muted);
+}
+.stats-coverage,
+.stats-definition {
+  margin: 0;
+  font-size: 13px;
+}
+.stats-coverage {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+}
+.stats-definition {
+  color: var(--muted);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  justify-self: start;
+}
+.stats-wallet-options {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.stats-wallet-options > .button {
+  justify-content: flex-start;
+}
+.stats-wallet-options > .button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@keyframes stats-reveal {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .statistic-plot > svg {
+    animation: none;
+  }
+}
+@media (max-width: 950px) {
+  .overview-portfolio {
+    grid-template-columns: 1fr auto;
+  }
+  .overview-balances {
+    grid-row: 2;
+    grid-column: 1/-1;
+    border: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 1080px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .stats-toolbar-head {
+    flex-wrap: wrap;
+  }
+  .overview-portfolio {
+    padding: 12px;
+    gap: 12px;
+  }
+  .overview-balances {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

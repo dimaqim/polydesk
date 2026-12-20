@@ -36,7 +36,7 @@ export function AccountFundingFlow() {
       <div className={styles.node} data-flow-node>
         <strong>
           <ProviderBrand provider="metamask" />
-          <span>Main</span>
+          <span title="Основной счёт">1</span>
         </strong>
         <span>
           {network ? `${network.symbol} (${network.chain.name})` : "USDC"}

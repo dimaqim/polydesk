@@ -25,6 +25,14 @@ function wallet(
   };
 }
 describe("account address map", () => {
+  it("shows a legacy Main as 1 without treating its label as a verified funding source", () => {
+    const groups = accountMap([
+      wallet("second", other, "2"),
+      wallet("legacy", main, "Main"),
+    ]);
+    expect(groups.map((g) => g.name)).toEqual(["1", "2"]);
+    expect(groups[0].main).toBe(false);
+  });
   it("separates identical names owned by different people and keeps history under its actual owner", () => {
     const groups = accountMap(
       [wallet("old", main, "Boba", true), wallet("active", other, "Boba")],
@@ -32,7 +40,7 @@ describe("account address map", () => {
     );
     expect(groups).toHaveLength(2);
     expect(groups[0]).toMatchObject({
-      name: "Main",
+      name: "1",
       owner: main,
       main: true,
       trading: [],
@@ -61,7 +69,7 @@ describe("account address map", () => {
     );
     expect(groups).toHaveLength(3);
     expect(groups[0]).toMatchObject({
-      name: "Main",
+      name: "1",
       trading: [],
       archived: [],
     });

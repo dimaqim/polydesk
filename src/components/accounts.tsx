@@ -163,7 +163,7 @@ export function AccountsPage() {
               </Link>
               <InfoTip label={`Пополнение ${group.name}`}>
                 {group.main
-                  ? "Main пополняет аккаунты Polymarket. Сеть и токен выбираются в переводах."
+                  ? "Счёт 1 пополняет аккаунты Polymarket. Сеть и токен выбираются в переводах."
                   : "Деньги в MetaMask и баланс Polymarket находятся на разных адресах. Пополняйте аккаунт через страницу переводов."}
               </InfoTip>
             </div>
@@ -249,7 +249,7 @@ export function AccountsPage() {
       {!groups.length && (
         <Panel className="account-guide">
           <p>
-            Добавьте аккаунт Polymarket в «Кошельках» или выберите Main в
+            Добавьте аккаунт Polymarket в «Кошельках» или выберите источник в
             «Переводах» — связи появятся здесь.
           </p>
           <Link className="button primary" href="/wallets">

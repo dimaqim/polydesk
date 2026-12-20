@@ -1,4 +1,10 @@
 "use client";
+import {
+  executionMatchTitle,
+  executionSport,
+  executionSports,
+} from "@/domain/execution-sport";
+import Image from "next/image";
 import { getOutcome } from "@/domain/portfolio";
 import { sellableShares, sellQuote } from "@/domain/position-management";
 import type { Order, Position, State } from "@/domain/types";
@@ -255,28 +261,52 @@ export function ExecutionsTable({
             </tr>
           </thead>
           <tbody>
-            {trades.map((t) => (
-              <tr key={t.id}>
-                <td className="deal-identity">
-                  <strong>{t.market}</strong>
-                  <small className="inline-meta">
-                    <span>{t.outcome}</span>
-                    <span>{t.walletName}</span>
-                  </small>
-                </td>
-                <td>
-                  <Direction buy={t.side === "BUY"} />
-                </td>
-                <td className="numeric">{number(t.quantity)}</td>
-                <td className="numeric">{cents(t.price)}</td>
-                <td className="numeric">{money(t.quantity * t.price)}</td>
-                <td>
-                  <time dateTime={new Date(t.time).toISOString()}>
-                    {dateTime(t.time)}
-                  </time>
-                </td>
-              </tr>
-            ))}
+            {trades.map((t) => {
+              const sport =
+                executionSports[executionSport(t.eventSlug, t.market)];
+              return (
+                <tr key={t.id}>
+                  <td className="deal-identity">
+                    <div className="execution-identity">
+                      {sport.icon && (
+                        <Image
+                          src={sport.icon}
+                          width={28}
+                          height={28}
+                          alt={sport.label}
+                          title={sport.label}
+                        />
+                      )}
+                      <div>
+                        <strong title={t.market}>
+                          {sport.icon
+                            ? executionMatchTitle(t.market)
+                            : t.market}
+                        </strong>
+                        <small className="inline-meta">
+                          <span>
+                            {t.side === "BUY" ? "Куплено" : "Продано"}:{" "}
+                            {t.outcome}
+                          </span>
+                          <span>{t.walletName}</span>
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <Direction buy={t.side === "BUY"} />
+                  </td>
+                  <td className="numeric">{number(t.quantity)}</td>
+                  <td className="numeric">{cents(t.price)}</td>
+                  <td className="numeric">{money(t.quantity * t.price)}</td>
+                  <td>
+                    <time dateTime={new Date(t.time).toISOString()}>
+                      {dateTime(t.time)}
+                    </time>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       ) : (

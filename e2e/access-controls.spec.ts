@@ -236,7 +236,7 @@ async function mockWorkspace(
       },
     }),
   );
-  await context.route("**/api/wallets/executions", (route) =>
+  await context.route("**/api/wallets/executions**", (route) =>
     route.fulfill({
       json: {
         trades: financial

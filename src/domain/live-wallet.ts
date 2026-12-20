@@ -146,10 +146,30 @@ export async function confirmWalletOwner(wallet: Wallet) {
   const verified = await result.json();
   if (!result.ok) throw Error(verified.error);
 }
+export async function connectWithdrawalOwner(
+  wallet: Wallet,
+  relayerKey: string,
+) {
+  if (!relayerKey.trim() || relayerKey.length > 300)
+    throw Error("Введите Relayer API Key владельца.");
+  const response = await fetch(
+    `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(12000) },
+  );
+  const ready = await response.json();
+  if (!response.ok) throw Error(ready.error ?? "Не удалось проверить счёт.");
+  if (!ready.verified || !ready.deployed)
+    throw Error("Подтвердите владельца этого счёта в «Схеме счетов».");
+  await authenticate(
+    wallet.tradingWalletAddress,
+    wallet.signerAddress,
+    relayerKey.trim(),
+  );
+}
 export async function withdrawalOwner(wallet: Wallet) {
   if (!relayerOwners.has(wallet.tradingWalletAddress.toLowerCase()))
     throw Error(
-      `Откройте «Кошельки → ${wallet.name} → Настроить API» и подключите Relayer API Key владельца. Торговая сессия не разрешает вывод.`,
+      `Подключите владельца счёта ${wallet.name} в разделе «Подтверждение» на этой странице.`,
     );
   return ownerClient(wallet);
 }

@@ -181,8 +181,7 @@ input[type="number"],
   font-size: 13px;
   color: var(--muted);
 }
-.panel,
-.capital-portrait {
+.panel {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -574,10 +573,6 @@ textarea.input:focus-visible {
   color: var(--text);
   box-shadow: none;
 }
-.capital-portrait:before,
-.capital-portrait:after {
-  display: none;
-}
 .metric-card .summary-card-heading {
   display: flex;
   align-items: center;
@@ -594,51 +589,6 @@ textarea.input:focus-visible {
 }
 .metric-card .metric-diagram * {
   stroke: currentColor;
-}
-.capital-portrait {
-  background: var(--panel);
-  color: var(--text);
-}
-.capital-portrait * {
-  text-shadow: none;
-}
-.capital-heading h2 {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text);
-}
-.capital-total > span,
-.capital-stats span,
-.capital-heading > span,
-.capital-composition > div > span {
-  color: var(--muted);
-}
-.capital-total > strong {
-  font-size: 38px;
-  font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: -0.035em;
-  color: var(--text);
-}
-.capital-total > div > span:last-child,
-.capital-legend {
-  color: var(--muted);
-}
-.capital-stats strong {
-  color: var(--text);
-  font-size: 19px;
-  font-weight: 400;
-}
-.capital-actions a {
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  color: var(--text);
-  background: var(--panel);
-}
-.capital-actions a:first-child {
-  color: var(--accent);
-  border-color: #3159d335;
-  background: var(--accent-soft);
 }
 .account-address > div,
 .wallet-detail-metrics,
@@ -673,9 +623,7 @@ textarea.input:focus-visible {
   background: var(--surface-inset);
   border-color: var(--border);
 }
-.data-table,
-.snapshot-table,
-.ledger-table {
+.data-table {
   font-size: 13px;
 }
 th {

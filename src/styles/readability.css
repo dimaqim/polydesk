@@ -26,21 +26,15 @@ p {
   font-size: 14px;
 }
 small,
-.snapshot-table td small,
-.ledger-table td small,
 .wallet-cell small {
   font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
 }
-.data-table td,
-.snapshot-table td,
-.ledger-table td {
+.data-table td {
   font-size: 14px;
 }
-.data-table th,
-.snapshot-table th,
-.ledger-table th {
+.data-table th {
   font-size: 13px;
   color: var(--muted);
 }
@@ -64,67 +58,6 @@ small,
 }
 .empty h3 {
   font-size: 16px;
-}
-.overview-empty {
-  padding: 32px 20px;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.overview-empty p {
-  margin: 0;
-}
-.snapshot-table .table-arrow,
-.snapshot-table .table-arrow:hover {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  padding: 0;
-  width: auto;
-  height: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-.capital-stats > div > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.capital-stats .return-context {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin-top: 8px;
-}
-.capital-total > span,
-.capital-total > div > span,
-.capital-legend,
-.capital-composition > div > span {
-  font-size: 14px;
-  color: var(--muted);
-}
-.overview-orders > a {
-  grid-template-columns: minmax(0, 1fr) minmax(160px, auto) auto 16px;
-  gap: 16px;
-  padding: 16px 20px;
-}
-.overview-orders > a > span > small,
-.overview-orders time {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin-top: 4px;
 }
 .activity-timeline {
   padding: 0 20px 20px;
@@ -314,19 +247,6 @@ small,
   }
   .bridge-workspace .bridge-review {
     grid-column: 1;
-  }
-  .overview-empty {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .overview-orders > a {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .overview-orders > a > .status-badge {
-    grid-column: 1;
-  }
-  .overview-orders > a > svg {
-    display: none;
   }
 }
 .empty > p {

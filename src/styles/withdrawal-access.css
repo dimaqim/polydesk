@@ -1,0 +1,19 @@
+.withdrawal-access,
+.withdrawal-owners {
+  display: grid;
+  gap: 10px;
+}
+.withdrawal-access > p,
+.withdrawal-owners > p {
+  margin: 0;
+  color: var(--muted);
+}
+.withdrawal-access > .button {
+  justify-self: end;
+}
+.withdrawal-owners {
+  padding: 12px 0;
+}
+.withdrawal-owners > .button {
+  justify-self: start;
+}

@@ -7,12 +7,12 @@
 | Задача | Файл |
 | --- | --- |
 | Меню, маршруты, общий каркас | `src/components/terminal.tsx` |
-| Обзор | `src/components/overview.tsx` |
+| Обзор: портфель, фильтры статистики, графики, PNG | `src/components/overview.tsx`, `statistic-chart.tsx`, `copy-statistic.ts`, `src/styles/overview.css` |
 | Кошельки, поиск, добавление/удаление, карточка кошелька | `src/components/wallets.tsx` |
 | Иконки как в MetaMask (Maskicon) | `src/domain/metamask-avatar.ts`, `src/components/wallet-avatar.tsx`; адрес владельца передаёт `WalletMark`, оригинал и MIT-лицензия — `public/licenses/metamask-maskicon.txt` |
 | Настройка доступа: владелец, разрешения, торговые ключи | `src/components/wallet-setup.tsx`, `src/styles/wallet-setup.css` |
 | Проверки подключённого окна и первичной настройки | `tests/wallet-setup-render.test.ts`, `e2e/access-controls.spec.ts`; настоящий SSR-компонент, геометрия отдельно от финансовых действий |
-| Схема счетов | `src/components/accounts.tsx` |
+| Схема счетов и сортировка по номеру | `src/components/accounts.tsx`, `src/domain/account-map.ts`, `src/domain/wallet-order.ts` |
 | Анимированные связи MetaMask → мост → Polymarket | `src/components/account-funding-flow.tsx` и одноимённый CSS Module |
 | Торговая страница, открытие события | `src/components/trade.tsx` |
 | Вкладки до 10 матчей, название/иконка, закрытие | `src/components/market-tabs.tsx`, `src/domain/trade-tabs.ts`, `src/styles/market-tabs.css` |
@@ -23,8 +23,8 @@
 | Мои ставки, вкладки и действия продажи/отмены | `src/components/bets.tsx`, `trade-activity.tsx` |
 | Вкладка, открываемая ссылкой из обзора | `src/components/use-deal-tab.ts` (`#holdings`, `#orders`, `#executions`, `#journal`) |
 | Таблицы заявок, текущих долей и исполнений | `src/components/deal-tables.tsx`, `src/styles/deals.css` |
-| История реальных покупок/продаж | `src/components/use-venue-executions.ts`, `src/app/api/wallets/executions/route.ts` |
-| Переводы, форма и автоматическая сверка | `src/components/bridge-funding.tsx`, `src/lib/bridge.ts` |
+| История покупок/продаж и статистика | `src/components/use-venue-executions.ts`, `src/app/api/wallets/executions/route.ts`, `supabase/migrations/20261220000300_execution_history.sql`; хранится одна запись на исполнение, диаграммы получают только агрегаты за период |
+| Переводы, форма и автоматическая сверка | `src/components/bridge-funding.tsx`, `withdrawal-access.tsx`, `src/lib/bridge.ts` |
 | MetaMask на телефоне: QR, подключение без расширения, отключение при выходе | `src/domain/phone-wallet.ts`, `src/components/phone-wallet-connection.tsx`, `phone-wallet-dialog.tsx`; официальный MetaMask Connect загружается по действию пользователя |
 | Журнал переводов: колонки и действия | `src/components/bridge-history.tsx`, `src/styles/bridge-history.css` |
 | Проверка этапов моста и фактического зачисления | `src/domain/bridge-settlement.ts`, `src/app/api/bridge/route.ts`; `BridgeCompleted` не финальный статус |

@@ -1,5 +1,5 @@
 "use client";
-import { activityContext } from "@/domain/activity-context";
+import { activityAmount, activityContext } from "@/domain/activity-context";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
@@ -15,6 +15,17 @@ import {
   Select,
   Status,
 } from "./ui";
+function amountLabel(
+  state: Parameters<typeof activityAmount>[0],
+  event: Parameters<typeof activityAmount>[1],
+) {
+  const amount = activityAmount(state, event);
+  return amount !== undefined
+    ? money(amount)
+    : event.type === "Order"
+      ? "Уточняется"
+      : "";
+}
 export function ActivityLog() {
   const [hovered, setHovered] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
@@ -150,9 +161,7 @@ export function ActivityLog() {
                         {dateTime(a.time)}
                       </time>
                       <span className="event-amount">
-                        <CounterText>
-                          {ru(a.amount !== undefined ? money(a.amount) : "—")}
-                        </CounterText>
+                        <CounterText>{amountLabel(s, a)}</CounterText>
                       </span>
                       <Status status={a.status} />
                     </button>
@@ -191,9 +200,11 @@ export function ActivityLog() {
               <DetailRow label={ru("Market")}>
                 {activityContext(s, item).market}
               </DetailRow>
-              <DetailRow label={ru("Amount")}>
-                {item.amount !== undefined ? ru(money(item.amount)) : "—"}
-              </DetailRow>
+              {amountLabel(s, item) && (
+                <DetailRow label={ru("Amount")}>
+                  {amountLabel(s, item)}
+                </DetailRow>
+              )}
               <div className="address-box">
                 <span>{ru("Operation ID")}</span>
                 <code>{ru(item.ref ?? item.id)}</code>

@@ -19,6 +19,13 @@ import {
   sendWithdrawalBatch,
 } from "@/domain/bridge-wallet";
 import { chooseWalletAccount, walletError } from "@/domain/injected-wallet";
+import type { Wallet } from "@/domain/types";
+import {
+  relayerOwners,
+  subscribeWalletSessions,
+  walletSessionsVersion,
+} from "@/domain/wallet-sessions";
+import { WithdrawalAccess } from "./withdrawal-access";
 import { useWorkspace } from "@/domain/store";
 import {
   ArrowDownLeft,
@@ -27,7 +34,13 @@ import {
   Wallet as WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type SetStateAction,
+} from "react";
 import { formatUnits, zeroAddress } from "viem";
 import { BridgeHistory } from "./bridge-history";
 import { CounterText } from "./counter-text";
@@ -52,6 +65,8 @@ import {
 import { useTradeDraft } from "./use-trade-draft";
 type Source = Awaited<ReturnType<typeof connectFundingSource>>;
 export function FundingPage() {
+  useSyncExternalStore(subscribeWalletSessions, walletSessionsVersion, () => 0);
+  const [accessWallet, setAccessWallet] = useState<Wallet | null>(null);
   const allWallets = useWorkspace((s) => s.data.wallets);
   const wallets = allWallets.filter((w) => !w.archived);
   const savedMain = useWorkspace((s) => s.data.settings.fundingSource);
@@ -262,6 +277,12 @@ export function FundingPage() {
       w.signerAddress &&
       w.signerAddress.toLowerCase() !== w.tradingWalletAddress.toLowerCase(),
   );
+  const withdrawalAccounts = withdrawal
+    ? eligible.filter((w) => selected.includes(w.id))
+    : [];
+  const needsOwner = (wallet: Wallet) =>
+    !relayerOwners.has(wallet.tradingWalletAddress.toLowerCase());
+  const missingOwners = withdrawalAccounts.filter(needsOwner);
   const network = fundingNetwork(chain, token);
   const supportedAsset = assets.find(
     (a) => a.chainId === chain && a.token.toLowerCase() === token.toLowerCase(),
@@ -827,10 +848,31 @@ export function FundingPage() {
             >
               <CounterText>{money(total)}</CounterText>
             </DetailRow>
+            {missingOwners.length > 0 && (
+              <div className="withdrawal-owners">
+                <p>Для вывода подключите владельцев в этом браузере.</p>
+                {missingOwners.map((wallet) => (
+                  <Button
+                    key={wallet.id}
+                    disabled={!!busy}
+                    onClick={() => setAccessWallet(wallet)}
+                  >
+                    Подключить владельца {wallet.name}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {accessWallet && (
+              <WithdrawalAccess
+                key={accessWallet.id}
+                wallet={accessWallet}
+                onClose={() => setAccessWallet(null)}
+              />
+            )}
             {plans.filter((p) => p.status === "Prepared").length > 1 && (
               <Button
                 variant="primary"
-                disabled={!!busy}
+                disabled={!!busy || missingOwners.length > 0}
                 onClick={() =>
                   run(
                     withdrawal
@@ -915,7 +957,13 @@ export function FundingPage() {
                   {p.status === "Prepared" && !pendingBridgeHashes()[p.id] ? (
                     <Button
                       variant="primary"
-                      disabled={!!busy}
+                      disabled={
+                        !!busy ||
+                        (p.direction === "Withdrawal" &&
+                          !wallets.some(
+                            (w) => w.id === p.wallet_id && !needsOwner(w),
+                          ))
+                      }
                       onClick={() =>
                         run("Подтвердите перевод в MetaMask…", async () => {
                           const w = wallets.find((w) => w.id === p.wallet_id);

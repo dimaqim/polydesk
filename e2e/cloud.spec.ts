@@ -1100,7 +1100,9 @@ test("logout clears the previous workspace before a different account signs in",
     const b = await (await page.request.get("/api/workspace")).json();
     expect(b.id).not.toBe(a.id);
     expect(b.wallets).toHaveLength(0);
-    await expect(page.locator(".wallet-performance tbody tr")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Статистика торговли" }),
+    ).toBeVisible();
   } finally {
     await admin.auth.admin.deleteUser(created.data.user!.id);
   }
@@ -1729,31 +1731,35 @@ test("four-account trading management keeps clear tables and settings across des
     }),
   );
   let externalSold = false;
-  await context.route("**/api/wallets/executions", (r) =>
-    r.fulfill({
+  let saleArchived = false;
+  await context.route("**/api/wallets/executions**", (r) => {
+    if (r.request().method() === "POST") {
+      const changed = externalSold && !saleArchived;
+      saleArchived ||= changed;
+      return r.fulfill({ json: { changed, unavailable: [] } });
+    }
+    const purchase = {
+      id: "original-buy",
+      walletId: state.wallets[0].id,
+      walletName: "Main",
+      market:
+        "Counter-Strike: ENCELADE vs POOHANK (BO3) - CCT Europe Contenders #12 Playoffs " +
+        "VeryLongMarketName".repeat(5),
+      eventSlug: m.eventSlug,
+      outcome: "Команда A",
+      side: "BUY",
+      quantity: 2,
+      price: 0.63,
+      time: Date.now(),
+    };
+    return r.fulfill({
       json: {
-        trades: [
-          {
-            id: externalSold ? "external-sale" : "original-buy",
-            walletId: state.wallets[0].id,
-            walletName: "Main",
-            assetId: "123",
-            market:
-              "Counter-Strike: ENCELADE vs POOHANK (BO3) - CCT Europe Contenders #12 Playoffs " +
-              "VeryLongMarketName".repeat(5),
-            eventSlug: m.eventSlug,
-            outcome: "Команда A",
-            side: externalSold ? "SELL" : "BUY",
-            quantity: 2,
-            price: 0.63,
-            time: Date.now(),
-            transactionHash: "0xexternal",
-          },
-        ],
-        unavailable: [],
+        trades: saleArchived
+          ? [{ ...purchase, id: "external-sale", side: "SELL" }, purchase]
+          : [purchase],
       },
-    }),
-  );
+    });
+  });
   let submissions = 0;
   await context.route("**/api/trade-queues", (r) => {
     if (r.request().method() === "POST") submissions++;
@@ -1952,6 +1958,7 @@ test("four-account trading management keeps clear tables and settings across des
   await expect(activity.locator(".executions-table")).toContainText("Продажа", {
     timeout: 12000,
   });
+  await expect(activity.locator(".executions-table tbody tr")).toHaveCount(2);
   for (const width of [1506, 1280, 1024]) {
     await page.setViewportSize({ width, height: 749 });
     expect(
@@ -2137,11 +2144,20 @@ test("four-account trading management keeps clear tables and settings across des
   await dealTabs
     .getByRole("tab", { name: /^Исполненные покупки и продажи/ })
     .click();
-  await expect(page.locator(".executions-table tbody tr")).toHaveCount(1);
+  const executionTable = page.locator(".executions-table");
+  await expect(executionTable.locator("tbody tr")).toHaveCount(2);
+  await expect(
+    executionTable.getByRole("img", { name: "Counter-Strike" }),
+  ).toHaveCount(2);
+  await expect(
+    executionTable.getByText("Продано: Команда A", { exact: true }),
+  ).toBeVisible();
   expect(
-    await page
-      .locator(".executions-table .deal-identity")
-      .evaluate((cell) => cell.scrollWidth <= cell.clientWidth + 1),
+    await executionTable
+      .locator(".deal-identity")
+      .evaluateAll((cells) =>
+        cells.every((cell) => cell.scrollWidth <= cell.clientWidth + 1),
+      ),
   ).toBe(true);
   await page.screenshot({
     path: "qa/Мои ставки история.png",
@@ -2245,6 +2261,9 @@ test("four-account trading management keeps clear tables and settings across des
   });
   await page.goto("/accounts");
   await expect(page.locator(".account-map-card")).toHaveCount(4);
+  await expect(
+    page.locator(".account-map-card").first().getByRole("heading"),
+  ).toHaveText("1");
   const flow = page.locator("[data-funding-flow]");
   await expect(flow.locator("[data-flow-node]")).toHaveCount(3);
   await expect(flow.locator("[data-flow-connection]")).toHaveCount(2);
@@ -2293,7 +2312,7 @@ test("four-account trading management keeps clear tables and settings across des
     .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   const help = page.getByRole("button", {
-    name: "Пополнение Main",
+    name: "Пополнение 1",
     exact: true,
   });
   await help.hover();
@@ -2433,15 +2452,15 @@ test("four-account trading management keeps clear tables and settings across des
     animations: "disabled",
   });
   await page.goto("/");
-  await expect(page.locator(".portfolio-allocation")).toHaveCount(0);
-  const walletLink = page.locator(".snapshot-table .table-arrow").first();
-  await walletLink.hover();
-  expect(
-    await walletLink.evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).toBe("rgba(0, 0, 0, 0)");
-  await expect(page.locator(".ledger-table")).not.toContainText(
-    "Bitcoin · 30 ноября",
-  );
+  await expect(
+    page.getByRole("heading", { name: "Статистика торговли" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Пополнить", exact: true }),
+  ).toHaveAttribute("href", "/funding");
+  await expect(
+    page.locator(".snapshot-table, .ledger-table, .portfolio-allocation"),
+  ).toHaveCount(0);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('a[href="/settings"]')).toHaveCount(0);

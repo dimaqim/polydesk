@@ -331,3 +331,16 @@
 .activity-log .activity-timeline {
   padding-bottom: 20px;
 }
+
+.execution-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.execution-identity > img {
+  flex: none;
+  border-radius: 6px;
+}
+.execution-identity > div {
+  min-width: 0;
+}

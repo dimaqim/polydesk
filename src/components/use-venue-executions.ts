@@ -3,92 +3,159 @@ import { useWorkspace } from "@/domain/store";
 import type { VenueExecution } from "@/domain/venue-execution";
 import { useEffect, useState } from "react";
 
-/** Read-only venue history stays subscribed even when its table tab is not selected. */
-export function useVenueExecutions(eventSlug?: string) {
+const endpoint = "/api/wallets/executions";
+const historyChanged = "polydesk-execution-history";
+
+export function startExecutionHistory(workspaceId: string) {
+  const controller = new AbortController();
+  let busy = false;
+  let last = 0;
+  let warning = "";
+  async function sync() {
+    const state = useWorkspace.getState();
+    const viewingTrades = /^\/(trade|positions|orders)(?:\/|$)/.test(
+      window.location.pathname,
+    );
+    if (
+      controller.signal.aborted ||
+      busy ||
+      Date.now() - last < (viewingTrades ? 7500 : 20000) ||
+      document.visibilityState !== "visible" ||
+      state.workspaceId !== workspaceId ||
+      !state.data.wallets.some((w) => !w.archived)
+    )
+      return;
+    busy = true;
+    last = Date.now();
+    let changed = false;
+    let nextWarning = "";
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(55000),
+        ]),
+      });
+      if (!response.ok) throw Error();
+      const body = await response.json();
+      changed = body.changed === true;
+      if (body.unavailable?.length)
+        nextWarning = `Не всю историю удалось обновить: ${body.unavailable.join(", ")}. Повторяем синхронизацию.`;
+    } catch {
+      nextWarning = "История пока не обновилась. Повторяем синхронизацию.";
+    } finally {
+      busy = false;
+    }
+    if (!controller.signal.aborted && (changed || nextWarning !== warning)) {
+      warning = nextWarning;
+      window.dispatchEvent(
+        new CustomEvent(historyChanged, { detail: warning }),
+      );
+    }
+  }
+  void sync();
+  const timer = setInterval(() => void sync(), 4000);
+  document.addEventListener("visibilitychange", sync);
+  return () => {
+    controller.abort();
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", sync);
+  };
+}
+
+export function useExecutionHistory<T>(params: string | null = "") {
   const workspaceId = useWorkspace((s) => s.workspaceId);
-  const key = useWorkspace((s) =>
-    s.data.wallets
-      .filter((w) => !w.archived)
-      .map((w) => w.id)
-      .join("|"),
-  );
+  const key = `${workspaceId}:${params}`;
   const [state, setState] = useState<{
-    workspaceId: string;
-    trades: VenueExecution[];
+    key: string;
+    data?: T;
     warning: string;
     loading: boolean;
-  }>({ workspaceId: "", trades: [], warning: "", loading: true });
+  }>({ key: "", warning: "", loading: true });
   useEffect(() => {
-    if (!workspaceId || !key) return;
-    let active = true,
-      busy = false;
+    if (!workspaceId || params === null) return;
     const controller = new AbortController();
+    let pending = false;
+    let queued = false;
+    let warning = "";
     async function read() {
-      if (busy || document.visibilityState !== "visible") return;
-      busy = true;
+      if (controller.signal.aborted) return;
+      if (pending) {
+        queued = true;
+        return;
+      }
+      pending = true;
       try {
-        const r = await fetch("/api/wallets/executions", {
+        const response = await fetch(endpoint + params, {
           cache: "no-store",
-          signal: controller.signal,
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(12000),
+          ]),
         });
-        const body = await r.json();
-        if (!r.ok) throw Error();
-        if (active)
-          setState((old) => ({
-            workspaceId,
-            trades: [
-              ...new Map(
-                [
-                  ...(old.workspaceId === workspaceId
-                    ? old.trades.filter((t) =>
-                        body.unavailableWalletIds?.includes(t.walletId),
-                      )
-                    : []),
-                  ...body.trades,
-                ].map((t: VenueExecution) => [t.id, t]),
-              ).values(),
-            ].sort((a, b) => b.time - a.time),
-            loading: false,
-            warning: body.unavailable?.length
-              ? `История временно недоступна: ${body.unavailable.join(", ")}. Показаны последние подтверждённые данные.`
-              : "",
-          }));
+        if (!response.ok) throw Error();
+        const data: T = await response.json();
+        if (!controller.signal.aborted)
+          setState({ key, data, warning, loading: false });
       } catch {
-        if (active)
+        if (!controller.signal.aborted)
           setState((old) => ({
-            ...old,
-            trades: old.workspaceId === workspaceId ? old.trades : [],
-            workspaceId,
+            key,
+            data: old.key === key ? old.data : undefined,
+            warning: "История исполнений временно недоступна.",
             loading: false,
-            warning:
-              "История исполнений временно недоступна. Повторяем проверку.",
           }));
       } finally {
-        busy = false;
+        pending = false;
+        if (queued) {
+          queued = false;
+          void read();
+        }
       }
     }
-    void read();
+    const update = (event: Event) => {
+      warning = (event as CustomEvent<string>).detail;
+      void read();
+    };
     const foreground = () => {
       if (document.visibilityState === "visible") void read();
     };
+    void read();
+    window.addEventListener(historyChanged, update);
     document.addEventListener("visibilitychange", foreground);
-    const timer = setInterval(() => void read(), 5000);
+    const timer = setInterval(foreground, 30000);
     return () => {
-      active = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", foreground);
       controller.abort();
+      clearInterval(timer);
+      window.removeEventListener(historyChanged, update);
+      document.removeEventListener("visibilitychange", foreground);
     };
-  }, [workspaceId, key]);
-  const current = state.workspaceId === workspaceId;
+  }, [workspaceId, params, key]);
+  return state.key === key
+    ? state
+    : {
+        data: undefined,
+        warning: "",
+        loading: !!workspaceId && params !== null,
+      };
+}
+
+export function useVenueExecutions(eventSlug?: string) {
+  const state = useExecutionHistory<{
+    trades: VenueExecution[];
+    unavailable?: string[];
+  }>(eventSlug ? `?event=${encodeURIComponent(eventSlug)}` : "");
+  const trades = (state.data?.trades ?? []).filter(
+    (t) => !eventSlug || t.eventSlug === eventSlug,
+  );
   return {
-    trades:
-      key && current
-        ? state.trades
-            .filter((t) => !eventSlug || t.eventSlug === eventSlug)
-            .slice(0, 50)
-        : [],
-    loading: !!key && (!current || state.loading),
-    warning: key && current ? state.warning : "",
+    trades,
+    loading: state.loading,
+    warning:
+      state.warning ||
+      (state.data?.unavailable?.length
+        ? "История временно недоступна для части счетов."
+        : ""),
   };
 }

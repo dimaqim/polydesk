@@ -1,4 +1,5 @@
 "use client";
+import { startExecutionHistory } from "./use-venue-executions";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
 import { browserSupabase } from "@/lib/supabase/client";
@@ -30,11 +31,13 @@ import { ConnectWallet } from "./connect-wallet";
 import { CounterScope } from "./counter-text";
 import { fastSpring } from "./motion-tokens";
 import { OrderQueueRunner } from "./order-queue";
-import { Overview } from "./overview";
 import { PhoneWalletDialog } from "./phone-wallet-dialog";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { WalletsPage } from "./wallets";
+const Overview = dynamic(() =>
+  import("./overview").then((module) => module.Overview),
+);
 const LiquidMetalBackground = dynamic(
   () => import("./liquid-metal-background"),
   { ssr: false },
@@ -98,12 +101,14 @@ export function Terminal() {
   useEffect(() => {
     if (!store.workspaceId) return;
     let disposed = false;
+    const stopHistory = startExecutionHistory(store.workspaceId);
     let stop: (() => void) | undefined;
     void import("@/domain/wallet-updates").then(({ startWalletUpdates }) => {
       if (!disposed) stop = startWalletUpdates(store.workspaceId);
     });
     return () => {
       disposed = true;
+      stopHistory();
       stop?.();
     };
   }, [store.workspaceId]);

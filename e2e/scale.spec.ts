@@ -123,7 +123,7 @@ async function mockWorkspace(context: BrowserContext, state: State) {
   await context.route("**/api/wallets/sync", (route) =>
     route.fulfill({ status: 503, json: { error: "No financial test writes" } }),
   );
-  await context.route("**/api/wallets/executions", (route) =>
+  await context.route("**/api/wallets/executions**", (route) =>
     route.fulfill({ json: { trades: [], unavailable: [] } }),
   );
   await context.route("**/api/wallets/metamask-balances", (route) =>
@@ -547,4 +547,113 @@ test("MetaMask balances follow 20-account identity changes without quote or name
       .locator(".metamask-primary strong"),
   ).toHaveText("10,25 USDC");
   expect(writes()).toBe(0);
+});
+
+test("overview filters and copies both charts without clipping on desktop", async ({
+  page,
+  context,
+}) => {
+  await mockWorkspace(context, fixture(20));
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.route("**/api/wallets/executions**", (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "POST")
+      return route.fulfill({ json: { changed: false, unavailable: [] } });
+    if (!url.searchParams.has("from"))
+      return route.fulfill({ json: { trades: [] } });
+    return route.fulfill({
+      json: {
+        rows: [
+          {
+            bucket: `${url.searchParams.get("from")}T00:00`,
+            sport: "cs2",
+            side: "BUY",
+            executions: 2,
+            turnover: 31.5,
+          },
+          ...(!url.searchParams.has("sport")
+            ? [
+                {
+                  bucket: `${url.searchParams.get("to")}T00:00`,
+                  sport: "dota",
+                  side: "SELL",
+                  executions: 1,
+                  turnover: 9,
+                },
+              ]
+            : []),
+        ],
+        importing: false,
+        limited: false,
+      },
+    });
+  });
+  await login(page);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Статистика торговли" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Динамика исполнений" }),
+  ).toBeVisible();
+  for (const width of [1506, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 749 });
+    await fitsPage(page, width);
+    expect(
+      await page
+        .locator(".statistic-card")
+        .evaluateAll((cards) =>
+          cards.every((c) => c.scrollWidth <= c.clientWidth + 1),
+        ),
+    ).toBe(true);
+  }
+  await page.getByRole("combobox", { name: "Вид спорта" }).click();
+  await page.getByRole("option", { name: "Counter-Strike" }).click();
+  await expect(
+    page.getByText("31,50 $", { exact: true }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Все кошельки", exact: true }).click();
+  const walletDialog = page.getByRole("dialog", {
+    name: "Кошелёк для статистики",
+  });
+  await walletDialog.getByRole("textbox").fill("20");
+  await walletDialog.getByRole("button", { name: /Счёт 20/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Кошелёк Счёт 20/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Вчера", exact: true }).click();
+  await page.getByRole("button", { name: "Исполнения", exact: true }).click();
+  await expect(page.getByText("Исполнения по часам")).toBeVisible();
+  for (const chart of ["Динамика", "Виды спорта"]) {
+    const card = page
+      .locator(".statistic-card")
+      .filter({ has: page.getByRole("heading", { name: chart, exact: true }) });
+    await card
+      .getByRole("button", { name: `Копировать график «${chart}»` })
+      .click();
+    await expect(card.getByRole("status")).toHaveText("Скопировано");
+    const image = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const blob = await item.getType("image/png");
+      const bitmap = await createImageBitmap(blob);
+      const result = {
+        width: bitmap.width,
+        height: bitmap.height,
+        bytes: blob.size,
+      };
+      bitmap.close();
+      return result;
+    });
+    expect(image).toEqual({
+      width: 2400,
+      height: 1290,
+      bytes: expect.any(Number),
+    });
+    expect(image.bytes).toBeGreaterThan(15000);
+  }
+  await page.setViewportSize({ width: 1506, height: 749 });
+  await page.screenshot({
+    path: "qa/overview-statistics.png",
+    animations: "disabled",
+  });
 });

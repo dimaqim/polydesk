@@ -9,7 +9,7 @@
     transform: none;
   }
 }
-.page-content :is(.panel, .capital-portrait, .deals-board, .metric-card) {
+.page-content :is(.panel, .deals-board, .metric-card) {
   animation: page-appear 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .page-content :is(.panel, .metric-card):nth-child(2) {
@@ -26,7 +26,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-content :is(.panel, .capital-portrait, .deals-board, .metric-card) {
+  .page-content :is(.panel, .deals-board, .metric-card) {
     animation: none;
   }
 }

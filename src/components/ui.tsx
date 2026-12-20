@@ -45,7 +45,6 @@ import {
 import { createPortal } from "react-dom";
 import { CounterText } from "./counter-text";
 import { surfaceSpring } from "./motion-tokens";
-import { SegmentedControl } from "./segmented-control";
 import { useRibbonField } from "./use-ribbon-field";
 import { useMobile } from "./use-mobile";
 import { WalletAvatar } from "./wallet-avatar";
@@ -416,30 +415,6 @@ export function Select({
     </div>
   );
 }
-export function Tabs<T extends string>({
-  values,
-  value,
-  onChange,
-  label,
-  small = false,
-}: {
-  values: T[];
-  value: T;
-  onChange: (v: T) => void;
-  label: string;
-  small?: boolean;
-}) {
-  return (
-    <SegmentedControl
-      label={ru(label)}
-      value={value}
-      onChange={onChange}
-      options={values.map((v) => ({ value: v, label: ru(v) }))}
-      className={`segmented ${small ? "small" : ""}`}
-    />
-  );
-}
-
 export function CheckBox({
   checked,
   onChange,

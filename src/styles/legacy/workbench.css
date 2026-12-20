@@ -1307,9 +1307,6 @@ body {
   flex: none;
   border-radius: 8px;
 }
-.overview-sidebar:has(> .capital-portrait:only-child) {
-  align-self: start;
-}
 .account-guide {
   padding: 12px !important;
   gap: 0;

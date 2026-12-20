@@ -17,8 +17,7 @@ strong {
 .panel-head {
   padding: 18px 20px;
 }
-.panel,
-.capital-portrait {
+.panel {
   border-radius: 12px;
   box-shadow: none;
 }
@@ -31,9 +30,7 @@ strong {
 .desktop-nav a {
   font-size: 14px;
 }
-.data-table,
-.snapshot-table,
-.ledger-table {
+.data-table {
   font-variant-numeric: tabular-nums;
 }
 code,
@@ -91,18 +88,6 @@ kbd,
 .summary-card-badge {
   display: none;
 }
-.ledger-header .segmented > button {
-  min-height: 36px;
-  padding: 8px 16px;
-  font-size: 14px;
-}
-.ledger-header .segmented > button.active {
-  color: var(--primary-ink);
-  background: var(--primary-fill);
-}
-.ledger-header .tab-lens {
-  display: none;
-}
 .filter-bar {
   padding: 14px 20px;
   gap: 8px;
@@ -131,123 +116,6 @@ kbd,
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-}
-.overview-compact.precision-overview {
-  grid-template-columns: 300px minmax(0, 1fr);
-  align-items: start;
-  gap: 20px;
-}
-.overview-sidebar,
-.overview-main {
-  display: grid;
-  align-content: start;
-  gap: 20px;
-  min-width: 0;
-}
-.overview-compact .overview-sidebar > *,
-.overview-compact .overview-main > * {
-  grid-area: auto;
-  min-width: 0;
-}
-.overview-compact .capital-portrait {
-  min-height: 0;
-  padding: 20px;
-  background: var(--panel);
-  border-color: var(--border);
-  color: var(--text);
-  --muted: var(--subtle);
-}
-.overview-compact .capital-total {
-  margin: 20px 0;
-}
-.overview-compact .capital-total > strong {
-  font-size: 34px;
-  margin: 6px 0 8px;
-  font-weight: 500;
-}
-.overview-compact .capital-total > div {
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.overview-compact .capital-stats {
-  padding-top: 16px;
-  gap: 12px;
-}
-.overview-compact .capital-stats > div > span {
-  font-size: 13px;
-}
-.overview-compact .capital-stats strong {
-  font-size: 20px;
-}
-.overview-compact .capital-composition {
-  padding-top: 20px;
-}
-.overview-compact .capital-actions {
-  padding-top: 20px;
-}
-.overview-compact .wallet-performance .panel-head {
-  flex-wrap: nowrap;
-  padding: 18px 20px;
-}
-.overview-compact .wallet-performance .wallet-management-cta {
-  border-radius: 8px;
-  min-height: 36px;
-  padding: 8px 12px;
-}
-.overview-compact .snapshot-table {
-  width: 100%;
-  table-layout: auto;
-}
-.overview-compact .snapshot-table th {
-  width: auto;
-  white-space: nowrap;
-  vertical-align: middle;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 12px;
-  background: var(--surface-inset);
-}
-.overview-compact .snapshot-table td {
-  padding: 12px;
-  font-size: 14px;
-}
-.overview-compact .snapshot-table th:first-child {
-  width: 24%;
-  padding-left: 20px;
-}
-.overview-compact .snapshot-table td:first-child {
-  padding-left: 20px;
-}
-.overview-compact .snapshot-table th:last-child {
-  width: 36px;
-}
-.overview-compact .wallet-capital-bar {
-  margin-bottom: 6px;
-}
-.overview-compact .wallet-performance .wallet-cell {
-  font-size: 14px;
-}
-.overview-compact .allocation-ranking {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0 20px 20px;
-  gap: 12px;
-}
-.overview-compact .allocation-total {
-  padding: 0 20px 16px;
-}
-.overview-compact .allocation-total > strong {
-  font-size: 28px;
-}
-.overview-compact .portfolio-allocation .allocation-bar {
-  margin: 0 20px 16px;
-}
-.overview-compact .ledger-header {
-  padding: 14px 20px;
-  gap: 8px;
-}
-.overview-compact .ledger-table th {
-  padding-top: 12px;
-  background: var(--surface-inset);
 }
 .bridge-workspace {
   grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
@@ -413,49 +281,6 @@ kbd,
   .summary-strip.metric-grid .summary-card > small {
     display: none;
   }
-  .overview-compact.precision-overview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .overview-sidebar,
-  .overview-main {
-    display: contents;
-  }
-  .overview-compact .capital-portrait {
-    order: 0;
-  }
-  .overview-compact .wallet-performance {
-    order: 1;
-  }
-  .overview-compact .overview-ledger {
-    order: 2;
-  }
-  .overview-compact .portfolio-allocation {
-    order: 3;
-  }
-  .overview-compact .wallet-performance .panel-head {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .overview-compact .wallet-performance .panel-head > div {
-    flex: 1;
-  }
-  .overview-compact .wallet-performance .wallet-management-cta {
-    width: auto;
-  }
-  .overview-compact .ledger-header {
-    flex-wrap: wrap;
-    padding: 12px;
-  }
-  .overview-compact .ledger-header .segmented > button {
-    padding-inline: 12px;
-  }
-  .overview-compact .snapshot-table td {
-    padding: 0;
-  }
-  .overview-compact .snapshot-table td:first-child {
-    padding-left: 0;
-  }
   .bridge-form,
   .bridge-review {
     padding: 16px;
@@ -465,16 +290,6 @@ kbd,
     width: 44px;
     height: 44px;
   }
-}
-
-.overview-empty {
-  padding: 20px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-.overview-compact .overview-empty + .table-wrap {
-  display: none;
 }
 
 .empty {
@@ -487,18 +302,4 @@ kbd,
 .bridge-form .empty,
 .bridge-history .empty {
   padding-block: 24px;
-}
-.overview-compact .capital-stats > div > span {
-  white-space: nowrap;
-}
-@media (min-width: 768px) and (max-width: 1199px) {
-  .overview-compact.precision-overview {
-    grid-template-columns: 260px minmax(0, 1fr);
-  }
-  .overview-compact .wallet-performance .panel-head {
-    flex-wrap: wrap;
-  }
-  .overview-compact .snapshot-table {
-    min-width: 660px;
-  }
 }
