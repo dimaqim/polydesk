@@ -1,0 +1,21 @@
+{
+  "source": "https://raw.githubusercontent.com/MetaMask/metamask-design-system/e15e499e13b7244459e4286a75305c9fc833266a/packages/design-system-react/src/components/temp-components/Maskicon/Maskicon.utilities.ts",
+  "fixtures": [
+    {
+      "address": "0x9Cbf7c41B7787F6c621115010D3B044029FE2Ce8",
+      "svgSha256": "5466588a6b7c81f402d3da305d7b182a364350ba539ac8b97e90bf972bd3e85a"
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000001",
+      "svgSha256": "ade15a2311f447e0983ef10bb4e8895fcdb442e6633f11c0299a54be9eb8e892"
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000000",
+      "svgSha256": "ade15a2311f447e0983ef10bb4e8895fcdb442e6633f11c0299a54be9eb8e892"
+    },
+    {
+      "address": "0x1234567890abcdef1234567890abcdef12345678",
+      "svgSha256": "84b01f414625651e3c46c422aaf45012083954d5f2aeff3096cda8336d22ba4e"
+    }
+  ]
+}

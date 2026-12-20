@@ -199,9 +199,7 @@ export function Overview() {
                       <td>
                         <Link href="/wallets" className="wallet-cell">
                           <WalletMark
-                            name={w.name}
-                            color={w.color}
-                            identity={w.id}
+                            address={w.signerAddress || w.tradingWalletAddress}
                           />
                           <span>
                             {ru(w.name)}

@@ -142,11 +142,7 @@ export function AccountsPage() {
           <Panel className="account-map-card" key={group.owner}>
             <div className="compact-section-heading">
               <h2>
-                <WalletMark
-                  name={group.name}
-                  color={group.trading[0]?.color ?? "#6256a4"}
-                  identity={group.trading[0]?.id ?? group.owner}
-                />
+                <WalletMark address={group.owner} />
                 {group.name}
               </h2>
               <Badge>

@@ -740,22 +740,10 @@ export function DetailRow({
     </div>
   );
 }
-export function WalletMark({
-  name,
-  color,
-  identity,
-}: {
-  name: string;
-  color: string;
-  identity?: string;
-}) {
+export function WalletMark({ address }: { address: string }) {
   return (
-    <span
-      className="wallet-mark"
-      aria-hidden="true"
-      style={{ "--wallet-color": color } as React.CSSProperties}
-    >
-      <WalletAvatar identity={identity ?? color ?? name} />
+    <span className="wallet-mark" aria-hidden="true">
+      <WalletAvatar address={address} />
     </span>
   );
 }

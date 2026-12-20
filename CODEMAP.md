@@ -9,6 +9,7 @@
 | Меню, маршруты, общий каркас | `src/components/terminal.tsx` |
 | Обзор | `src/components/overview.tsx` |
 | Кошельки, поиск, добавление/удаление, карточка кошелька | `src/components/wallets.tsx` |
+| Иконки как в MetaMask (Maskicon) | `src/domain/metamask-avatar.ts`, `src/components/wallet-avatar.tsx`; адрес владельца передаёт `WalletMark`, оригинал и MIT-лицензия — `public/licenses/metamask-maskicon.txt` |
 | Настройка доступа: владелец, разрешения, торговые ключи | `src/components/wallet-setup.tsx`, `src/styles/wallet-setup.css` |
 | Проверки подключённого окна и первичной настройки | `tests/wallet-setup-render.test.ts`, `e2e/access-controls.spec.ts`; настоящий SSR-компонент, геометрия отдельно от финансовых действий |
 | Схема счетов | `src/components/accounts.tsx` |

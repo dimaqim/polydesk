@@ -324,9 +324,9 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                             onClick={() => open(w.id)}
                           >
                             <WalletMark
-                              name={w.name}
-                              color={w.color}
-                              identity={w.id}
+                              address={
+                                w.signerAddress || w.tradingWalletAddress
+                              }
                             />
                             <span>
                               {ru(w.name)}
@@ -541,7 +541,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
         {w && stats && (
           <div className="wallet-details-content">
             <div className="wallet-detail-hero">
-              <WalletMark name={w.name} color={w.color} identity={w.id} />
+              <WalletMark address={w.signerAddress || w.tradingWalletAddress} />
               <div>
                 <strong>{w.name}</strong>
                 <span>Аккаунт Polymarket</span>
