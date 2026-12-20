@@ -304,6 +304,65 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
 }
+
+test("phone MetaMask opens a real relay QR without an extension, cancels by keyboard and never sends funds", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1506, height: 749 });
+  const state = fixture(false);
+  const requests = await mockWorkspace(context, state, false);
+  await context.route("**/api/bridge", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { transfers: [] } })
+      : route.fulfill({
+          status: 503,
+          json: { error: "No financial writes in QA" },
+        }),
+  );
+  await context.route("**/api/bridge/assets", (route) =>
+    route.fulfill({ json: { assets: [] } }),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await login(page);
+  await page.goto("/funding");
+  expect(await page.evaluate(() => "ethereum" in window)).toBe(false);
+  const phone = page.getByRole("button", {
+    name: "MetaMask на телефоне",
+    exact: true,
+  });
+  await expect(phone).toBeVisible();
+  await phone.click();
+  const dialog = page.getByRole("dialog", {
+    name: "Подключить MetaMask на телефоне",
+  });
+  await expect(dialog).toBeVisible();
+  const qr = dialog.getByRole("img", {
+    name: "QR-код для подключения MetaMask",
+  });
+  await expect(qr).toBeVisible({ timeout: 25000 });
+  await expect(qr).toHaveAttribute("src", /^data:image\/gif;base64,/);
+  const bounds = await qr.boundingBox();
+  expect(bounds!.y + bounds!.height).toBeLessThan(749);
+  // One local bitmap inside the app dialog; no iframe or third-party QR image.
+  expect(await dialog.locator("iframe").count()).toBe(0);
+  await expect(
+    dialog.getByRole("button", { name: "Отменить подключение" }),
+  ).toBeVisible();
+  await screenshot(page, "qa/phone-wallet-qr.png");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(phone).toBeEnabled();
+  await expect(phone).toBeFocused();
+  await phone.click();
+  await expect(dialog).toBeVisible();
+  await expect(qr).toBeVisible({ timeout: 25000 });
+  await dialog.getByRole("button", { name: "Отменить подключение" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(requests.writes()).toBe(0);
+  expect(errors).toEqual([]);
+});
 async function screenshot(page: Page, path: string) {
   await page.evaluate(async () => {
     await document.fonts.ready;

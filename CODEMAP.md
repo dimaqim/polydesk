@@ -24,6 +24,7 @@
 | Таблицы заявок, текущих долей и исполнений | `src/components/deal-tables.tsx`, `src/styles/deals.css` |
 | История реальных покупок/продаж | `src/components/use-venue-executions.ts`, `src/app/api/wallets/executions/route.ts` |
 | Переводы, форма и автоматическая сверка | `src/components/bridge-funding.tsx`, `src/lib/bridge.ts` |
+| MetaMask на телефоне: QR, подключение без расширения, отключение при выходе | `src/domain/phone-wallet.ts`, `src/components/phone-wallet-connection.tsx`, `phone-wallet-dialog.tsx`; официальный MetaMask Connect загружается по действию пользователя |
 | Журнал переводов: колонки и действия | `src/components/bridge-history.tsx`, `src/styles/bridge-history.css` |
 | Проверка этапов моста и фактического зачисления | `src/domain/bridge-settlement.ts`, `src/app/api/bridge/route.ts`; `BridgeCompleted` не финальный статус |
 | Общая плавная подсветка строк и списков | `src/components/use-list-hover.ts`, `src/styles/list-hover.css` — один элемент на список, без React-рендера при наведении |

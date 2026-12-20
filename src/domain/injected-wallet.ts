@@ -1,12 +1,16 @@
 "use client";
 import type { EIP1193Provider } from "viem";
+import {
+  activePhoneProvider,
+  connectPhoneWallet,
+  phoneWalletGeneration,
+} from "./phone-wallet";
 
 type InjectedProvider = EIP1193Provider & {
   isMetaMask?: boolean;
   isPhantom?: boolean;
   isBraveWallet?: boolean;
   providers?: InjectedProvider[];
-  on?: (event: string, listener: () => void) => void;
 };
 type Announcement = CustomEvent<{
   info: { rdns: string };
@@ -18,22 +22,35 @@ const addressPattern = /^0x[0-9a-fA-F]{40}$/;
 
 /** Select MetaMask explicitly when several extensions inject Ethereum providers. */
 export async function metamaskProvider(): Promise<InjectedProvider> {
+  const phone = activePhoneProvider();
+  if (phone) return phone;
   if (selected) return selected;
   if (discovery) return discovery;
+  const generation = phoneWalletGeneration();
   discovery = new Promise<InjectedProvider>((resolve, reject) => {
     const legacy = (window as unknown as { ethereum?: InjectedProvider })
       .ethereum;
+    let finished = false;
     const finish = (provider?: InjectedProvider) => {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
       window.removeEventListener("eip6963:announceProvider", announce);
+      if (generation !== phoneWalletGeneration()) {
+        reject(
+          Error(
+            "Подключение прервано. Войдите в PolyDesk и подключите кошелёк заново.",
+          ),
+        );
+        return;
+      }
       if (provider) {
         selected = provider;
         resolve(provider);
       } else {
-        reject(
-          Error(
-            "MetaMask не найден. Включите расширение MetaMask для этого сайта и обновите страницу.",
-          ),
+        void connectPhoneWallet().then(
+          () => resolve(activePhoneProvider()!),
+          reject,
         );
       }
     };
@@ -74,13 +91,13 @@ export function walletError(
       status?: number;
     };
     if (item.code === 4001)
-      return "Подключение отменено в MetaMask. Вы можете попробовать ещё раз.";
+      return "Действие отменено в MetaMask. Вы можете попробовать ещё раз.";
     if (item.code === -32002)
-      return "В MetaMask уже открыт запрос. Откройте расширение и подтвердите или отмените его.";
+      return "В MetaMask уже открыт запрос. Откройте кошелёк на телефоне или в расширении и подтвердите или отмените его.";
     if (item.code === 4100)
       return "Разрешите этому сайту доступ к выбранному аккаунту в MetaMask.";
     if (item.code === 4900 || item.code === 4901)
-      return "MetaMask отключён от сети. Откройте расширение, проверьте соединение и повторите попытку.";
+      return "MetaMask отключён от сети. Откройте кошелёк, проверьте соединение и повторите попытку.";
     if (
       item.name === "CancelledSigningError" ||
       item.name === "UserRejectedRequestError"
@@ -127,7 +144,7 @@ export function walletError(
     ? error.message
     : service === "Polymarket"
       ? "Не удалось завершить операцию Polymarket. Проверьте готовность счёта; доступ MetaMask сам по себе не подтверждает торговые разрешения. [PM-UNKNOWN]"
-      : "Не удалось подключить MetaMask. Проверьте расширение и повторите попытку.";
+      : "Не удалось подключить MetaMask. Проверьте интернет на компьютере и телефоне и подключитесь заново.";
 }
 export async function chooseWalletAccount() {
   const provider = await metamaskProvider();
@@ -187,7 +204,7 @@ export async function connectInjectedWallet(wallet?: string) {
     const signer = accounts[0];
     if (!signer || !addressPattern.test(signer))
       throw Error(
-        "MetaMask не предоставил доступ к аккаунту. Выберите аккаунт в расширении.",
+        "MetaMask не предоставил доступ к аккаунту. Выберите аккаунт в кошельке.",
       );
     return { wallet: wallet ?? signer, signer };
   } catch (error) {

@@ -31,6 +31,7 @@ import { CounterScope } from "./counter-text";
 import { fastSpring } from "./motion-tokens";
 import { OrderQueueRunner } from "./order-queue";
 import { Overview } from "./overview";
+import { PhoneWalletDialog } from "./phone-wallet-dialog";
 import { TradeWorkspace } from "./trade";
 import { Button, IconButton, Modal } from "./ui";
 import { WalletsPage } from "./wallets";
@@ -291,6 +292,7 @@ export function Terminal() {
         </div>
       </header>
       <main id="main" className={`page-container page-${current}`}>
+        <PhoneWalletDialog />
         <h1 className="sr-only">{ru(label)}</h1>
         {ru(
           store.error && (

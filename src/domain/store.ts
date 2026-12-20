@@ -29,6 +29,7 @@ import type {
 } from "./types";
 import { uid } from "./utils";
 import { clearWalletSessions } from "./wallet-sessions";
+import { disconnectPhoneWallet } from "./phone-wallet";
 import { rebaseWorkspace } from "./workspace-merge";
 interface Store {
   data: State;
@@ -196,6 +197,7 @@ export const useWorkspace = create<Store>((set, get) => {
       });
     },
     resetSession() {
+      void disconnectPhoneWallet().catch(() => {});
       clearWalletSessions();
       clearTradeProgress();
       session++;

@@ -74,7 +74,11 @@ beforeEach(() => {
     setItem: (k: string, v: string) => memory.set(k, v),
   });
   mocks.request.mockImplementation(async ({ method }) =>
-    method === "eth_accounts" ? [sender] : null,
+    method === "eth_accounts"
+      ? [sender]
+      : method === "eth_chainId"
+        ? "0x1"
+        : null,
   );
   mocks.balance.mockResolvedValue(200000000n);
   mocks.native.mockResolvedValue(1000000000000000000n);
@@ -115,6 +119,13 @@ describe("Real deposit safety", () => {
     expect(() => fundingNetwork(137, sender)).toThrow();
   });
   it("sends the reviewed USDC.e contract instead of native USDC", async () => {
+    mocks.request.mockImplementation(async ({ method }) =>
+      method === "eth_accounts"
+        ? [sender]
+        : method === "eth_chainId"
+          ? "0x89"
+          : null,
+    );
     const p = {
       ...plan(),
       chain_id: 137,
@@ -182,7 +193,28 @@ describe("Real deposit safety", () => {
     );
     await sendBridgeDeposit(p);
     expect(mocks.write).toHaveBeenCalledTimes(1);
-    expect(mocks.request).toHaveBeenCalledTimes(3);
+    expect(mocks.request).toHaveBeenCalledTimes(4);
+  });
+  it("refuses an expired quote after waiting for the phone or a changed wallet network", async () => {
+    const p = plan();
+    mocks.request.mockImplementation(async ({ method }) =>
+      method === "eth_accounts"
+        ? [sender]
+        : method === "eth_chainId"
+          ? "0x89"
+          : null,
+    );
+    await expect(sendBridgeDeposit(p)).rejects.toThrow(
+      "Сеть MetaMask изменилась",
+    );
+    expect(mocks.write).not.toHaveBeenCalled();
+    mocks.gas.mockImplementationOnce(async () => {
+      p.created_at = new Date(Date.now() - 121000).toISOString();
+      return 70000n;
+    });
+    await expect(sendBridgeDeposit(p)).rejects.toThrow("во время подключения");
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
   it("keeps the sent hash when journal submission fails; retry never sends funds again", async () => {
     vi.mocked(fetch)

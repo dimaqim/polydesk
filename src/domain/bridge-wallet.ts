@@ -273,6 +273,17 @@ export async function sendBridgeDeposit(plan: BridgePlan) {
       throw Error(
         "Аккаунт MetaMask изменился. Верните Main и повторите действие.",
       );
+    if (Date.now() - Date.parse(plan.created_at) > 120000)
+      throw Error(
+        "Расчёт устарел во время подключения кошелька. Рассчитайте перевод заново.",
+      );
+    if (
+      Number(await provider.request({ method: "eth_chainId" })) !==
+      plan.chain_id
+    )
+      throw Error(
+        "Сеть MetaMask изменилась. Выберите сеть из расчёта и повторите действие.",
+      );
     await bridgeAction({ action: "authorize", id: plan.id });
     let hash: `0x${string}`;
     try {

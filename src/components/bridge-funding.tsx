@@ -32,6 +32,7 @@ import { formatUnits, zeroAddress } from "viem";
 import { BridgeHistory } from "./bridge-history";
 import { CounterText } from "./counter-text";
 import { ProviderBrand } from "./provider-brand";
+import { PhoneWalletConnection } from "./phone-wallet-connection";
 import { SegmentedControl } from "./segmented-control";
 import {
   Button,
@@ -417,6 +418,28 @@ export function FundingPage() {
             }}
           />
           <>
+            <PhoneWalletConnection
+              chainId={chain}
+              expectedAddress={
+                withdrawal ? undefined : mainAddress || undefined
+              }
+              disabled={!!busy || restoringMain}
+              onConnected={async (accounts) => {
+                const workspace = useWorkspace.getState().workspaceId;
+                await run("Проверяем Main…", async () => {
+                  if (withdrawal) return;
+                  const fresh = await readFundingSource(
+                    mainAddress || accounts[0],
+                    chain,
+                    token,
+                  );
+                  if (useWorkspace.getState().workspaceId !== workspace) return;
+                  setSourceAccounts(accounts);
+                  rememberMain(fresh);
+                  setPlans([]);
+                });
+              }}
+            />
             <Field
               label={
                 withdrawal
