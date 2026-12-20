@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CounterText } from "./counter-text";
+import { useListHover } from "./use-list-hover";
 import { FinancialValue } from "./financial-value";
 import {
   cents,
@@ -37,6 +38,9 @@ import {
 const signedPercent = (value: number) =>
   `${value >= 0 ? "+" : "−"}${number(Math.abs(value), 2)}%`;
 export function Overview() {
+  const listHover = useListHover<HTMLDivElement>(
+    "tbody > tr, .overview-orders > a, .ledger-activity > a",
+  );
   const s = useWorkspace((x) => x.data),
     p = portfolio(s);
   const wallets = useMemo(
@@ -175,7 +179,7 @@ export function Overview() {
               </Link>
             }
           />
-          <div className="table-wrap">
+          <div className="table-wrap" ref={listHover}>
             <table className="snapshot-table">
               <thead>
                 <tr>
@@ -273,7 +277,7 @@ export function Overview() {
                   ? "/positions#holdings"
                   : ledger === "Orders"
                     ? "/positions#orders"
-                    : "/activity"
+                    : "/positions#journal"
               }
               className="text-link"
             >
@@ -297,7 +301,7 @@ export function Overview() {
             <p className="overview-empty">Операций пока нет</p>
           )}
           {ledger === "Positions" ? (
-            <div className="table-wrap">
+            <div className="table-wrap" ref={listHover}>
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -377,7 +381,7 @@ export function Overview() {
               </table>
             </div>
           ) : ledger === "Orders" ? (
-            <div className="overview-orders">
+            <div className="overview-orders" ref={listHover}>
               {s.orders.slice(0, 5).map((o) => (
                 <Link href="/positions#orders" key={o.id}>
                   <div>
@@ -404,13 +408,15 @@ export function Overview() {
                           ? cents(o.averagePrice)
                           : "Уточняется"}
                     </CounterText>
-                    <small>
-                      {number(o.quantity)} долей ·{" "}
-                      {o.type === "Limit"
-                        ? `≈ ${money(o.quantity * o.price)}`
-                        : o.filled > 0
-                          ? `Исполнено на ${money(o.filled * o.averagePrice)}`
-                          : "Сумма уточняется"}
+                    <small className="inline-meta">
+                      <span>{number(o.quantity)} долей</span>
+                      <span>
+                        {o.type === "Limit"
+                          ? `≈ ${money(o.quantity * o.price)}`
+                          : o.filled > 0
+                            ? `Исполнено на ${money(o.filled * o.averagePrice)}`
+                            : "Сумма уточняется"}
+                      </span>
                     </small>
                     <time dateTime={o.created}>{dateTime(o.created)}</time>
                   </span>
@@ -420,9 +426,9 @@ export function Overview() {
               ))}
             </div>
           ) : (
-            <div className="ledger-activity">
+            <div className="ledger-activity" ref={listHover}>
               {s.activity.slice(0, 5).map((a) => (
-                <Link href="/activity" key={a.id}>
+                <Link href="/positions#journal" key={a.id}>
                   <span className="activity-icon">
                     {a.type.includes("Deposit") ? (
                       <ArrowDownLeft size={16} />
@@ -434,9 +440,9 @@ export function Overview() {
                   </span>
                   <div>
                     <strong>{ru(a.type)}</strong>
-                    <small>
-                      {activityContext(s, a).market} ·{" "}
-                      {activityContext(s, a).wallet}
+                    <small className="inline-meta">
+                      <span>{activityContext(s, a).market}</span>
+                      <span>{activityContext(s, a).wallet}</span>
                     </small>
                   </div>
                   <span>{ru(dateTime(a.time))}</span>

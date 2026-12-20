@@ -28,12 +28,13 @@ function Identity({
   const { market, outcome } = getOutcome(state, marketId, outcomeId);
   return (
     <>
-      <strong>
-        {market.shortName} · {outcome.name}
-      </strong>
-      <small>
-        {state.wallets.find((w) => w.id === walletId)?.name ??
-          "Кошелёк недоступен"}
+      <strong>{market.shortName}</strong>
+      <small className="inline-meta">
+        <span>{outcome.name}</span>
+        <span>
+          {state.wallets.find((w) => w.id === walletId)?.name ??
+            "Кошелёк недоступен"}
+        </span>
       </small>
     </>
   );
@@ -257,10 +258,11 @@ export function ExecutionsTable({
             {trades.map((t) => (
               <tr key={t.id}>
                 <td className="deal-identity">
-                  <strong>
-                    {t.market} · {t.outcome}
-                  </strong>
-                  <small>{t.walletName}</small>
+                  <strong>{t.market}</strong>
+                  <small className="inline-meta">
+                    <span>{t.outcome}</span>
+                    <span>{t.walletName}</span>
+                  </small>
                 </td>
                 <td>
                   <Direction buy={t.side === "BUY"} />

@@ -133,7 +133,7 @@ export function ConnectWallet({
             onChange={setRole}
             options={[
               { value: "trading", label: "Аккаунт Polymarket" },
-              { value: "main", label: "Main · источник USDC" },
+              { value: "main", label: "Main (источник USDC)" },
             ]}
           />
         </ChoiceField>
@@ -264,7 +264,7 @@ export function ConnectWallet({
                   <option value="">Выберите счёт</option>
                   {found.map((f) => (
                     <option key={f.address} value={f.address}>
-                      {f.type} · {f.address}
+                      {f.type}: {f.address}
                     </option>
                   ))}
                 </Select>

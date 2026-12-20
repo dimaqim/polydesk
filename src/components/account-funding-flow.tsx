@@ -35,10 +35,11 @@ export function AccountFundingFlow() {
     >
       <div className={styles.node} data-flow-node>
         <strong>
-          <ProviderBrand provider="metamask" /> · Main
+          <ProviderBrand provider="metamask" />
+          <span>Main</span>
         </strong>
         <span>
-          {network ? `${network.symbol} · ${network.chain.name}` : "USDC"}
+          {network ? `${network.symbol} (${network.chain.name})` : "USDC"}
           <InfoTip label="Сети и балансы">
             MetaMask хранит деньги в выбранной сети. Балансы Ethereum и Polygon
             независимы.
@@ -73,7 +74,7 @@ export function AccountFundingFlow() {
         <strong>
           <ProviderBrand provider="polymarket" />
         </strong>
-        <span>pUSD · Polygon</span>
+        <span>pUSD (Polygon)</span>
       </div>
     </div>
   );

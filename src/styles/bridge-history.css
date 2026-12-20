@@ -1,0 +1,113 @@
+.bridge-history .wallet-setup-heading {
+  margin-bottom: 16px;
+  justify-content: space-between;
+}
+.bridge-history-columns,
+.bridge-history-item {
+  display: grid;
+  grid-template-columns:
+    minmax(190px, 1.5fr) minmax(90px, 0.65fr) minmax(120px, 0.8fr)
+    minmax(170px, 1.25fr) 128px;
+  gap: 20px;
+  align-items: center;
+}
+.bridge-history-columns {
+  padding: 12px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.bridge-history-item {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.bridge-history-item:last-child {
+  border-bottom: 0;
+}
+.bridge-history-identity,
+.bridge-history-amount,
+.bridge-history-actions {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bridge-history-identity strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.bridge-history-identity > span,
+.bridge-history-item time,
+.bridge-history-status {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.bridge-history-item small,
+.bridge-history-item time {
+  color: var(--muted);
+}
+.bridge-history-amount strong {
+  font-family: var(--font-numeric), sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+}
+.bridge-history-amount small {
+  font-size: 13px;
+}
+.bridge-history-status {
+  color: #805715;
+  overflow-wrap: anywhere;
+}
+.bridge-history-status[data-status="Completed"],
+.bridge-history-status[data-status="BridgeCompleted"] {
+  color: var(--positive);
+}
+.bridge-history-status[data-status="Failed"] {
+  color: var(--negative);
+}
+.bridge-history-actions {
+  justify-items: stretch;
+}
+.bridge-history-actions .button {
+  min-height: 34px;
+}
+.bridge-history-actions .text-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.bridge-history-reference,
+.bridge-history-item > .bridge-recovery {
+  grid-column: 1 / -1;
+}
+.inline-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .bridge-history-columns,
+  .bridge-history-item {
+    grid-template-columns:
+      minmax(150px, 1.25fr) 80px 110px minmax(130px, 1fr)
+      114px;
+    gap: 12px;
+    padding-inline: 12px;
+  }
+}
+.deals-table small.inline-meta,
+.overview-orders .inline-meta,
+.ledger-activity .inline-meta {
+  display: flex;
+  gap: 10px;
+}
+.funding-main-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

@@ -3,7 +3,6 @@ import { activityContext } from "@/domain/activity-context";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import Link from "next/link";
 import { useState } from "react";
 import { CounterText } from "./counter-text";
 import {
@@ -12,28 +11,33 @@ import {
   Empty,
   Modal,
   money,
-  Panel,
   SearchBox,
   Select,
   Status,
 } from "./ui";
-export { FundingPage } from "./bridge-funding";
-export function ActivityPage() {
+export function ActivityLog() {
   const [hovered, setHovered] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
   const s = useWorkspace((x) => x.data);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("All");
   const [wallet, setWallet] = useState("All");
+  const [sort, setSort] = useState("newest");
   const [detail, setDetail] = useState<string | null>(null);
-  const rows = s.activity.filter(
-    (a) =>
-      `${ru(a.description)} ${ru(a.type)} ${a.ref ?? ""} ${activityContext(s, a).market} ${activityContext(s, a).wallet}`
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
-      (type === "All" || a.type.includes(type)) &&
-      (wallet === "All" || a.walletId === wallet),
-  );
+  const rows = s.activity
+    .filter(
+      (a) =>
+        `${ru(a.description)} ${ru(a.type)} ${a.ref ?? ""} ${activityContext(s, a).market} ${activityContext(s, a).wallet}`
+          .toLowerCase()
+          .includes(search.toLowerCase()) &&
+        (type === "All" || a.type.includes(type)) &&
+        (wallet === "All" || a.walletId === wallet),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "newest" ? -1 : 1) *
+        (Date.parse(a.time) - Date.parse(b.time)),
+    );
   const dates = [
     ...new Set(
       rows.map((a) =>
@@ -48,7 +52,7 @@ export function ActivityPage() {
   ];
   const item = s.activity.find((a) => a.id === detail);
   return (
-    <Panel className="activity-panel">
+    <div className="activity-log">
       <div className="filter-bar">
         <SearchBox
           value={search}
@@ -86,6 +90,14 @@ export function ActivityPage() {
               {ru(w.name)}
             </option>
           ))}
+        </Select>
+        <Select
+          aria-label="Порядок событий"
+          value={sort}
+          onChange={(event) => setSort(event.target.value)}
+        >
+          <option value="newest">Новые сначала</option>
+          <option value="oldest">Старые сначала</option>
         </Select>
       </div>
       {rows.length ? (
@@ -153,14 +165,9 @@ export function ActivityPage() {
         <Empty
           title={ru("No matching activity")}
           description={ru(
-            "Здесь появятся ваши операции. Измените фильтры или откройте рынок на странице «Торговля».",
+            "Здесь появятся ваши операции. Если выбраны фильтры, попробуйте изменить их.",
           )}
         />
-      )}
-      {!rows.length && (
-        <Link className="button" href="/trade">
-          Перейти к рынкам
-        </Link>
       )}
       <Modal
         open={!!item}
@@ -172,7 +179,7 @@ export function ActivityPage() {
         <CounterText>
           {item && (
             <>
-              <DetailRow label={ru("Timestamp · Kyiv")}>
+              <DetailRow label={"Время (Киев)"}>
                 {ru(dateTime(item.time))}
               </DetailRow>
               <DetailRow label={ru("Status")}>
@@ -196,6 +203,6 @@ export function ActivityPage() {
           )}
         </CounterText>
       </Modal>
-    </Panel>
+    </div>
   );
 }

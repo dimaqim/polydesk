@@ -3,7 +3,8 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { marketArtwork } from "@/domain/market-artwork";
 import { MAX_MATCH_TABS, type matchTabs } from "@/domain/trade-tabs";
 import { Plus, X } from "lucide-react";
-import { useRef } from "react";
+import { useReducedMotion } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
 import { IconButton, MarketMark } from "./ui";
 const gameLogos: Record<string, string> = {
   CS2: "/game-logos/counterstrike.svg",
@@ -11,14 +12,41 @@ const gameLogos: Record<string, string> = {
 };
 export function MarketTabs({
   tabs,
+  activeKey,
   onAdd,
   onClose,
 }: {
   tabs: ReturnType<typeof matchTabs>;
+  activeKey?: string | null;
   onAdd: () => void;
   onClose: (key: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const scroll =
+        root.current?.querySelector<HTMLElement>(".match-tab-scroll");
+      const selected = root.current?.querySelector<HTMLElement>(
+        '[role="tab"][aria-selected="true"]',
+      );
+      if (!scroll || !selected) return;
+      const viewport = scroll.getBoundingClientRect(),
+        tab = selected.getBoundingClientRect();
+      const delta =
+        tab.left < viewport.left
+          ? tab.left - viewport.left
+          : tab.right > viewport.right
+            ? tab.right - viewport.right
+            : 0;
+      if (delta)
+        scroll.scrollTo({
+          left: scroll.scrollLeft + delta,
+          behavior: reduced ? "instant" : "smooth",
+        });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeKey, tabs.length, reduced]);
   function close(key: string) {
     onClose(key);
     requestAnimationFrame(() =>
@@ -39,7 +67,7 @@ export function MarketTabs({
                 className="match-tab"
                 key={tab.key}
                 value={tab.key}
-                title={`${tab.sport} · ${tab.title}`}
+                title={`${tab.sport}: ${tab.title}`}
                 aria-keyshortcuts="Delete"
                 onKeyDown={(e) => {
                   if (e.key === "Delete") {

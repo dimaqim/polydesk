@@ -63,16 +63,14 @@ export function settlementReport(
     // This is only a candidate: the route still verifies the actual pUSD logs.
     const wrappedDeposit =
       (plan.direction ?? "Deposit") === "Deposit" &&
-      plan.chain_id === 137 &&
       (plan.destination_chain_id ?? 137) === 137 &&
       (
         plan.destination_token_address ?? POLYMARKET_COLLATERAL
       ).toLowerCase() === POLYMARKET_COLLATERAL.toLowerCase() &&
-      t.toTokenAddress.toLowerCase() === plan.token_address.toLowerCase() &&
       [
         "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
         "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
-      ].includes(plan.token_address.toLowerCase()) &&
+      ].includes(t.toTokenAddress.toLowerCase()) &&
       !!t.txHash &&
       t.txHash.toLowerCase() !== plan.transaction_hash?.toLowerCase();
     if (!wrappedDeposit) return null;

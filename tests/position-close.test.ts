@@ -104,7 +104,7 @@ it("does not report an accepted sale as rejected when the following workspace re
   await expect(
     useWorkspace.getState().close([state.positions[0].id], 100, "Market", 0),
   ).resolves.toBeUndefined();
-  expect(useWorkspace.getState().toast).toContain("принял");
+  expect(useWorkspace.getState().toast).toContain("приняты Polymarket");
   expect(mocks.place).toHaveBeenCalledTimes(1);
 });
 it("never sends a sale for a settled market", async () => {

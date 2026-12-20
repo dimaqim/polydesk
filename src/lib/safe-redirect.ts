@@ -5,6 +5,7 @@ const pages = new Set([
   "/trade",
   "/orders",
   "/positions",
+  "/positions#journal",
   "/funding",
   "/activity",
   "/settings",

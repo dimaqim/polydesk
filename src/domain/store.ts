@@ -54,10 +54,14 @@ interface Store {
   ) => void;
   hideMarket: (id: string) => void;
   hideEvent: (key: string) => void;
-  execute: (
-    r: OrderRequest,
-  ) => Promise<{ walletId: string; orderId?: string; error?: string }[]>;
-  amend: (id: string, price: number) => Promise<void>;
+  execute: (r: OrderRequest) => Promise<
+    {
+      walletId: string;
+      orderId?: string;
+      error?: string;
+      uncertain?: boolean;
+    }[]
+  >;
   close: (
     ids: string[],
     percentage: number,
@@ -514,6 +518,7 @@ export const useWorkspace = create<Store>((set, get) => {
       set({ data: { ...current, markets } });
     },
     async execute(request) {
+      const epoch = session;
       if (
         tradeProgressSnapshot().some(
           (entry) =>
@@ -533,34 +538,37 @@ export const useWorkspace = create<Store>((set, get) => {
         const results = await placeLiveOrders(
           get().data,
           request,
-          (walletId, message, orderId) =>
-            updateTradeProgress(request.id, walletId, message, orderId),
-        );
-        let readDelayed = false;
-        await get()
-          .refresh()
-          .catch(() => {
-            readDelayed = true;
-          });
-        const accepted = new Set(results.map((r) => r.orderId).filter(Boolean));
-        set({
-          data: {
-            ...get().data,
-            orders: get().data.orders.map((o) =>
-              accepted.has(o.id) ? { ...o, batchId: request.id } : o,
-            ),
+          (walletId, message, orderId) => {
+            if (epoch === session)
+              updateTradeProgress(request.id, walletId, message, orderId);
           },
-          toast: results.some((r) => !r.orderId)
-            ? `Принято: ${results.filter((r) => r.orderId).length}. Не отправлено: ${results.filter((r) => !r.orderId).length}. Проверьте результаты по счетам.`
-            : readDelayed || results.some((r) => r.error)
-              ? "Polymarket принял заявки. Синхронизация задерживается; повторно отправлять их не нужно."
-              : "Заявки приняты Polymarket.",
+          {
+            backgroundVerification: true,
+            onVerified: async () => {
+              if (epoch === session) await get().refresh();
+            },
+          },
+        );
+        if (epoch !== session)
+          throw Error(
+            "Сеанс изменился. Проверьте результаты в прежнем аккаунте перед повторной отправкой.",
+          );
+        const accepted = results.filter((result) => result.orderId).length;
+        const uncertain = results.filter((result) => result.uncertain).length;
+        const rejected = results.length - accepted - uncertain;
+        set({
+          toast: uncertain
+            ? `Принято: ${accepted}. Результат отправки уточняется: ${uncertain}. Проверьте Polymarket перед повторной отправкой.`
+            : rejected
+              ? `Принято: ${accepted}. Не отправлено: ${rejected}. Проверьте результаты по счетам.`
+              : "Заявки приняты Polymarket. Исполнение проверяется автоматически.",
         });
         for (const result of results)
-          if (!result.orderId)
+          if (!result.orderId && !result.uncertain)
             failTradeProgress(
               request.id,
               result.error ?? "Заявка не отправлена",
+              result.walletId,
             );
         return results;
       } catch (error) {
@@ -570,37 +578,6 @@ export const useWorkspace = create<Store>((set, get) => {
         );
         throw error;
       }
-    },
-    async amend(id, price) {
-      if (!Number.isFinite(price) || price <= 0 || price >= 1)
-        throw Error("Введите цену от 0 до 1.");
-      const current = get().data,
-        order = current.orders.find((o) => o.id === id && o.active);
-      if (!order) throw Error("Активная заявка не найдена.");
-      const { cancelLiveOrders, placeLiveOrders } =
-        await import("./live-wallet");
-      await cancelLiveOrders(current, [id]);
-      await get().refresh();
-      await placeLiveOrders(get().data, {
-        id: uid(),
-        marketId: order.marketId,
-        outcomeId: order.outcomeId,
-        side: order.side,
-        type: "Limit",
-        tif: order.tif,
-        limitPrice: price,
-        maxPrice: order.side === "Buy" ? price : 0.01,
-        slippage: 0,
-        expires: order.expires,
-        allocations: [
-          {
-            walletId: order.walletId,
-            amount:
-              order.side === "Buy" ? order.remaining * price : order.remaining,
-          },
-        ],
-      });
-      await get().refresh();
     },
     async close(ids, percentage, type, price) {
       if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100)

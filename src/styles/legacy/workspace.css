@@ -382,11 +382,6 @@ kbd,
   width: 100%;
   height: 8px;
 }
-.info-tip button:focus-visible,
-.bridge-address-details summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 @media (max-width: 900px) {
   .bridge-workspace {
     grid-template-columns: minmax(0, 1fr);

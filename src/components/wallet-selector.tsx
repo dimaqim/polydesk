@@ -107,6 +107,7 @@ export function WalletSelector({
               role="checkbox"
               aria-checked={ids.includes(w.id)}
               aria-label={`Выбрать ${w.name}`}
+              title={w.name}
               className="wallet-choice"
               disabled={!w.enabled}
               onClick={() => toggle(w.id)}

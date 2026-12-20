@@ -118,8 +118,21 @@ export const bridgeStatusLabel = (status: BridgePlan["status"]) =>
     Prepared: "Ожидает отправки",
     Authorizing: "Ожидается подпись или подтверждение отправки",
     Submitted: "Транзакция отправлена",
-    SourceConfirmed: "Отправка подтверждена · ожидаем мост",
+    SourceConfirmed: "Отправка подтверждена, ожидаем мост",
     BridgeCompleted: "Мост завершил перевод",
     Completed: "Зачислено",
     Failed: "Транзакция отклонена",
   })[status];
+
+/** Bridge confirmation is an intermediate stage, not destination settlement. */
+export const bridgeIsFinal = (status: BridgePlan["status"]) =>
+  status === "Completed" || status === "Failed";
+export function bridgeNeedsVerification(plan: BridgePlan) {
+  return (
+    !bridgeIsFinal(plan.status) &&
+    plan.status !== "Prepared" &&
+    (plan.status !== "Authorizing" ||
+      !!plan.transaction_hash ||
+      !!plan.relayer_id)
+  );
+}

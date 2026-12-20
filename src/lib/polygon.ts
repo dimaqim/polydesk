@@ -1,7 +1,7 @@
 import "server-only";
 import { createPublicClient, fallback, http } from "viem";
 import { polygon } from "viem/chains";
-export function polygonClient() {
+export function polygonClient(options: { retryCount?: number } = {}) {
   const custom = process.env.POLYGON_RPC_URL;
   // Read-only RPCs fail over promptly; a stalled provider must not hold every wallet refresh.
   const endpoints = [
@@ -16,7 +16,7 @@ export function polygonClient() {
     chain: polygon,
     transport: fallback(
       endpoints.map((url) => http(url, { timeout: 4000, retryCount: 0 })),
-      { retryCount: 1 },
+      { retryCount: options.retryCount ?? 1 },
     ),
   });
 }

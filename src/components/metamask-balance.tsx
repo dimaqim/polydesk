@@ -6,50 +6,119 @@ import { InfoTip, number } from "./ui";
 const recentBalances = new Map<string, OwnerBalance[]>();
 export function useMetaMaskBalances() {
   const workspace = useWorkspace((s) => s.workspaceId) ?? "";
-  const [balances, setBalances] = useState<OwnerBalance[]>(
-      () => recentBalances.get(workspace) ?? [],
+  // Identity only: quote and balance updates must not restart owner-network reads.
+  const owners = useWorkspace((s) =>
+    JSON.stringify(
+      s.data.wallets
+        .filter((wallet) => !wallet.archived)
+        .map((wallet) => [wallet.id, wallet.signerAddress.toLowerCase()])
+        .sort(),
     ),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
+  );
+  const [state, setState] = useState(() => ({
+    workspace,
+    balances: recentBalances.get(workspace) ?? [],
+    loading: true,
+    error: "",
+  }));
   const request = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
+      activeRequest.current?.abort();
+      const controller = new AbortController();
+      activeRequest.current = controller;
       const sequence = ++request.current;
-      setLoading(true);
+      const boundedSignal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(35000),
+        ...(signal ? [signal] : []),
+      ]);
+      setState((previous) => ({
+        workspace,
+        balances:
+          previous.workspace === workspace
+            ? previous.balances
+            : (recentBalances.get(workspace) ?? []),
+        loading: true,
+        error: "",
+      }));
+      if (!workspace) {
+        setState({ workspace, balances: [], loading: false, error: "" });
+        return;
+      }
       try {
         const r = await fetch("/api/wallets/metamask-balances", {
-          signal,
+          signal: boundedSignal,
           cache: "no-store",
         });
         const data = await r.json();
         if (!r.ok) throw Error(data.error);
         if (!Array.isArray(data.wallets))
           throw Error("Не удалось проверить балансы MetaMask.");
-        if (signal?.aborted || sequence !== request.current) return;
-        recentBalances.set(workspace, data.wallets);
-        setBalances(data.wallets);
-        setError("");
+        if (boundedSignal.aborted || sequence !== request.current) return;
+        const identities = new Map<string, string>(JSON.parse(owners));
+        const balances = (data.wallets as OwnerBalance[]).filter(
+          (entry) =>
+            identities.get(entry.walletId) === entry.address.toLowerCase(),
+        );
+        recentBalances.set(workspace, balances);
+        if (recentBalances.size > 10)
+          recentBalances.delete(recentBalances.keys().next().value!);
+        setState({
+          workspace,
+          balances: data.wallets,
+          loading: false,
+          error: "",
+        });
       } catch (e) {
-        if (!signal?.aborted && sequence === request.current)
-          setError((e as Error).message);
+        if (
+          !signal?.aborted &&
+          !controller.signal.aborted &&
+          sequence === request.current
+        )
+          setState((previous) => ({
+            ...previous,
+            loading: false,
+            error: boundedSignal.aborted
+              ? "Сети не ответили вовремя. Повторим проверку автоматически."
+              : (e as Error).message,
+          }));
       } finally {
-        if (!signal?.aborted && sequence === request.current) setLoading(false);
+        if (sequence === request.current) activeRequest.current = null;
       }
     },
-    [workspace],
+    [workspace, owners],
   );
   useEffect(() => {
-    const a = new AbortController();
-    void refresh(a.signal);
+    const controller = new AbortController();
+    void refresh(controller.signal);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh(a.signal);
+      if (document.visibilityState === "visible")
+        void refresh(controller.signal);
     }, 60000);
     return () => {
-      a.abort();
+      controller.abort();
+      activeRequest.current?.abort();
       clearInterval(timer);
     };
   }, [refresh]);
-  return { balances, loading, error, refresh };
+  // Do not expose a previous workspace or an old signer while effects catch up.
+  const current = state.workspace === workspace ? state : undefined;
+  const identities = new Map<string, string>(JSON.parse(owners));
+  const balances = (
+    current?.balances ??
+    recentBalances.get(workspace) ??
+    []
+  ).filter(
+    (entry) => identities.get(entry.walletId) === entry.address.toLowerCase(),
+  );
+  return {
+    balances,
+    loading: current?.loading ?? true,
+    error: current?.error ?? "",
+    refresh,
+  };
 }
 export function MetaMaskBalance({
   entry,
@@ -82,7 +151,7 @@ export function MetaMaskBalance({
               <div className="metamask-balance-details">
                 {entry?.balances.map((b) => (
                   <div key={b.chainId + b.symbol}>
-                    {b.symbol} · {b.network}:{" "}
+                    {b.symbol} ({b.network}):{" "}
                     {b.amount === null
                       ? "не удалось проверить"
                       : number(b.amount, 4)}

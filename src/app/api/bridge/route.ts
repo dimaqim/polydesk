@@ -1,5 +1,6 @@
 import {
   bridgeQuoteSchema,
+  bridgeIsFinal,
   fundingNetwork,
   type BridgePlan,
 } from "@/domain/bridge";
@@ -397,8 +398,7 @@ export async function POST(request: Request) {
         plan = saved.data as BridgePlan;
       }
     }
-    if (["Completed", "BridgeCompleted", "Failed"].includes(plan.status))
-      return Response.json({ plan }, { headers });
+    if (bridgeIsFinal(plan.status)) return Response.json({ plan }, { headers });
     if (!plan.transaction_hash && plan.relayer_id) {
       try {
         const transaction = await fetchTransaction(
@@ -435,44 +435,50 @@ export async function POST(request: Request) {
       }
     }
     if (!plan.transaction_hash) return Response.json({ plan }, { headers });
-    const sourceRpc = createPublicClient({
-      chain: fundingNetwork(plan.chain_id).chain,
-      transport: http(undefined, { timeout: 8000, retryCount: 0 }),
-    });
     let status: BridgePlan["status"] = plan.status;
-    try {
-      const receipt = await sourceRpc.getTransactionReceipt({
-        hash: plan.transaction_hash as Hex,
-      });
-      if (receipt.status !== "success") status = "Failed";
-      else {
-        if (
-          received(
-            receipt.logs,
-            plan.token_address,
-            plan.bridge_address,
-            plan.source_address,
-          ) !== BigInt(plan.amount_base_units)
-        )
-          throw Error("Транзакция не соответствует маршруту перевода.");
-        const block = await sourceRpc.getBlock({
-          blockHash: receipt.blockHash,
+    // Reuse the persisted, verified source proof; do not wait on its RPC on every poll.
+    if (!sourceConfirmed.has(status)) {
+      const sourceRpc =
+        plan.chain_id === 137
+          ? polygonClient()
+          : createPublicClient({
+              chain: fundingNetwork(plan.chain_id).chain,
+              transport: http(undefined, { timeout: 8000, retryCount: 0 }),
+            });
+      try {
+        const receipt = await sourceRpc.getTransactionReceipt({
+          hash: plan.transaction_hash as Hex,
         });
-        if (
-          Number(block.timestamp) * 1000 <
-          Date.parse(plan.created_at) - 30000
-        )
-          throw Error(
-            "Транзакция не соответствует времени подготовки маршрута.",
-          );
-        if (
-          !sourceConfirmed.has(status) &&
-          (await sourceRpc.getBlockNumber()) >= receipt.blockNumber + 1n
-        )
-          status = "SourceConfirmed";
+        if (receipt.status !== "success") status = "Failed";
+        else {
+          if (
+            received(
+              receipt.logs,
+              plan.token_address,
+              plan.bridge_address,
+              plan.source_address,
+            ) !== BigInt(plan.amount_base_units)
+          )
+            throw Error("Транзакция не соответствует маршруту перевода.");
+          const block = await sourceRpc.getBlock({
+            blockHash: receipt.blockHash,
+          });
+          if (
+            Number(block.timestamp) * 1000 <
+            Date.parse(plan.created_at) - 30000
+          )
+            throw Error(
+              "Транзакция не соответствует времени подготовки маршрута.",
+            );
+          if (
+            !sourceConfirmed.has(status) &&
+            (await sourceRpc.getBlockNumber()) >= receipt.blockNumber + 1n
+          )
+            status = "SourceConfirmed";
+        }
+      } catch (e) {
+        if (e instanceof Error && /маршрут/.test(e.message)) throw e;
       }
-    } catch (e) {
-      if (e instanceof Error && /маршрут/.test(e.message)) throw e;
     }
     if (sourceConfirmed.has(status)) {
       try {
@@ -501,17 +507,24 @@ export async function POST(request: Request) {
           if (!report) continue;
           if (report === "source-reported") {
             if (status !== "Completed") status = "BridgeCompleted";
-            break;
+            continue;
           }
           // A matched COMPLETED report confirms the bridge stage even while
           // its destination receipt is not yet available from our RPC.
           // Only independently verified pUSD logs below can mark it Completed.
           if (status !== "Completed") status = "BridgeCompleted";
           try {
-            const destinationRpc = createPublicClient({
-              chain: fundingNetwork(plan.destination_chain_id ?? 137).chain,
-              transport: http(undefined, { timeout: 6000, retryCount: 0 }),
-            });
+            const destinationRpc =
+              (plan.destination_chain_id ?? 137) === 137
+                ? polygonClient()
+                : createPublicClient({
+                    chain: fundingNetwork(plan.destination_chain_id ?? 137)
+                      .chain,
+                    transport: http(undefined, {
+                      timeout: 6000,
+                      retryCount: 0,
+                    }),
+                  });
             const receipt = await destinationRpc.getTransactionReceipt({
               hash: t.txHash as Hex,
             });

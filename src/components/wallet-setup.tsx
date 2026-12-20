@@ -142,7 +142,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
             ? "Разрешения готовы"
             : !ready
               ? session?.persistent
-                ? "Доступ восстановлен · проверяем разрешения"
+                ? "Доступ восстановлен, проверяем разрешения"
                 : "Проверяем разрешения…"
               : "Требуется настройка"}
         </Badge>
@@ -376,7 +376,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                       <span>
                         <code>{shortAddress(s.address)}</code>
                         <small>
-                          {s.scopes.join(", ")} · до{" "}
+                          {s.scopes.join(", ")}, до{" "}
                           {new Date(s.validUntil * 1000).toLocaleDateString(
                             "ru-RU",
                           )}

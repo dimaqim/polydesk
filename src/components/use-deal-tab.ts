@@ -1,7 +1,7 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 const readTab = () =>
-  ["holdings", "executions"].includes(location.hash.slice(1))
+  ["holdings", "executions", "journal"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "orders";
 const serverTab = () => "orders";

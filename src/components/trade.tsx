@@ -319,6 +319,7 @@ function LoadedTradeWorkspace() {
     >
       <MarketTabs
         tabs={tabs}
+        activeKey={activeKey}
         onAdd={() => {
           setError("");
           setUrl("");
@@ -354,8 +355,8 @@ function LoadedTradeWorkspace() {
                         ? "Завершён"
                         : feed.status === "live"
                           ? feed.transport === "snapshot"
-                            ? "Цены · резервный канал"
-                            : "Цены · онлайн"
+                            ? "Цены (резервный канал)"
+                            : "Цены онлайн"
                           : feed.status === "offline"
                             ? "Нет связи"
                             : feed.status === "reconnecting"

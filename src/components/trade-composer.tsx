@@ -7,7 +7,7 @@ import { useWorkspace } from "@/domain/store";
 import type { Order, OrderRequest, OrderType, TIF } from "@/domain/types";
 import { round, uid } from "@/domain/utils";
 import { orderTypeName, ru } from "@/lib/locale";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { CounterText } from "./counter-text";
 import { QueueLaunch } from "./order-queue";
@@ -82,10 +82,22 @@ export function TradeComposer({
     request: OrderRequest;
     orders: Order[];
   } | null>(null);
-  const [results, setResults] = useState<Order[] | null>(null);
+  const [resultRequestId, setResultRequestId] = useState<string | null>(null);
   const [receipts, setReceipts] = useState<
-    { walletId: string; orderId?: string; error?: string }[]
+    {
+      walletId: string;
+      orderId?: string;
+      error?: string;
+      uncertain?: boolean;
+    }[]
   >([]);
+  const results = resultRequestId
+    ? s.orders.filter(
+        (order) =>
+          order.batchId === resultRequestId ||
+          receipts.some((receipt) => receipt.orderId === order.id),
+      )
+    : null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const ids = s.selectedWallets;
@@ -186,11 +198,7 @@ export function TradeComposer({
     try {
       const accepted = await act.execute(preview.request);
       setReceipts(accepted);
-      setResults(
-        useWorkspace
-          .getState()
-          .data.orders.filter((o) => o.batchId === preview.request.id),
-      );
+      setResultRequestId(preview.request.id);
       setPreview(null);
     } catch (e) {
       setError((e as Error).message);
@@ -270,7 +278,7 @@ export function TradeComposer({
           />
           <div className="two-fields composer-price-amount">
             {type === "Limit" ? (
-              <Field label="Лимитная цена · USD">
+              <Field label="Лимитная цена (USD)">
                 <Input
                   aria-label={ru("Limit price")}
                   type="number"
@@ -291,13 +299,13 @@ export function TradeComposer({
             <Field
               label={
                 allocation === "% available"
-                  ? "От доступного · %"
+                  ? "От доступного (%)"
                   : allocation === "Custom"
                     ? side === "Buy"
-                      ? "Всего · pUSD"
+                      ? "Всего (pUSD)"
                       : "Всего долей"
                     : side === "Buy"
-                      ? "Сумма · pUSD"
+                      ? "Сумма (pUSD)"
                       : "Количество долей"
               }
             >
@@ -434,7 +442,7 @@ export function TradeComposer({
               </ChoiceField>
             </div>
             {tif === "GTD" && (
-              <Field label="Срок · местное время">
+              <Field label="Срок (местное время)">
                 <Input
                   aria-label={ru("Order expiration")}
                   type="datetime-local"
@@ -464,8 +472,8 @@ export function TradeComposer({
                 <Field
                   label={
                     side === "Buy"
-                      ? "Не дороже · USD за долю"
-                      : "Не дешевле · USD за долю"
+                      ? "Не дороже (USD за долю)"
+                      : "Не дешевле (USD за долю)"
                   }
                 >
                   <Input
@@ -478,7 +486,7 @@ export function TradeComposer({
                     onChange={(e) => updateDraft({ maxPrice: e.target.value })}
                   />
                 </Field>
-                <Field label="Допуск цены · %">
+                <Field label="Допуск цены (%)">
                   <Input
                     aria-label={ru("Max slippage")}
                     type="number"
@@ -619,7 +627,7 @@ export function TradeComposer({
                 <div>
                   <h3>{ru(market.name)}</h3>
                   <span>
-                    {ru(side)} {ru(outcome.name)} · {orderTypeName(type)} ·{" "}
+                    {ru(side)} {ru(outcome.name)}, {orderTypeName(type)},{" "}
                     {ru(tif)}
                   </span>
                 </div>
@@ -716,49 +724,49 @@ export function TradeComposer({
       </Modal>
       <Modal
         open={!!results}
-        onClose={() => setResults(null)}
-        title={ru("Execution results")}
-        description={ru(
-          "Individual wallet outcomes from your demo order batch.",
-        )}
+        onClose={() => setResultRequestId(null)}
+        title="Результаты отправки"
+        description="Принятые заявки и подтверждённые исполнения по счетам."
         wide
       >
         {results && (
           <>
             <div className="result-summary">
-              <ShieldCheck size={26} />
               <div>
                 <h3>
+                  Принято заявок:{" "}
                   <CounterText>
-                    {results.filter((o) => o.status === "Filled").length}
-                  </CounterText>
-                  {ru(" of")}
-                  {ru(" ")}
-                  <CounterText>{results.length}</CounterText>
-                  {ru(" fully filled")}
-                  {receipts.some(
-                    (r) =>
-                      r.orderId && !results.some((o) => o.id === r.orderId),
-                  ) && <span> · статус обновляется</span>}
+                    {receipts.filter((receipt) => receipt.orderId).length}
+                  </CounterText>{" "}
+                  из <CounterText>{receipts.length}</CounterText>
                 </h3>
                 <p>
+                  Исполнено полностью:{" "}
                   <CounterText>
-                    {results.filter((o) => o.status === "Partial").length}
+                    {
+                      results.filter((order) => order.status === "Filled")
+                        .length
+                    }
                   </CounterText>
-                  {ru(" ")}
-                  {ru("partial,")}
-                  {ru(" ")}
+                  . Частично:{" "}
                   <CounterText>
-                    {results.filter((o) => o.active).length}
+                    {
+                      results.filter((order) => order.status === "Partial")
+                        .length
+                    }
                   </CounterText>
-                  {ru(" pending,")}
-                  {ru(" ")}
+                  . В работе:{" "}
                   <CounterText>
-                    {results.filter((o) => o.status === "Rejected").length}
+                    {results.filter((order) => order.active).length}
                   </CounterText>
-                  {ru(" ")}
-                  {ru("rejected")}
+                  .
                 </p>
+                {receipts.some((receipt) => receipt.uncertain) && (
+                  <p>
+                    Результат части отправок уточняется. Проверьте Polymarket
+                    перед повтором.
+                  </p>
+                )}
               </div>
             </div>
             <div className="preview-rows">
@@ -787,13 +795,13 @@ export function TradeComposer({
                   <p>
                     <CounterText>{ru(number(o.filled))}</CounterText> /{" "}
                     <CounterText>{ru(number(o.quantity))}</CounterText>
-                    {ru(" shares · Fee")}
+                    {ru(" долей, комиссия")}
                     {ru(" ")}
                     <CounterText>{ru(money(o.fee))}</CounterText>
                     <CounterText>
                       {ru(
                         o.averagePrice > 0
-                          ? ` · Avg ${cents(o.averagePrice)}`
+                          ? `, средняя цена ${cents(o.averagePrice)}`
                           : "",
                       )}
                     </CounterText>
@@ -810,7 +818,7 @@ export function TradeComposer({
               <Button
                 variant="primary"
                 onClick={() => {
-                  setResults(null);
+                  setResultRequestId(null);
                   onComplete?.();
                 }}
               >

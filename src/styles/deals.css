@@ -59,7 +59,7 @@
   font-variant-numeric: tabular-nums;
 }
 .deal-tabs > button:focus-visible {
-  outline-offset: -3px;
+  background: var(--surface-inset);
 }
 .deal-table-scroll {
   min-width: 0;
@@ -317,4 +317,17 @@
 .deals-empty > svg {
   color: var(--muted);
   flex: none;
+}
+
+.deal-journal {
+  min-width: 0;
+}
+.deal-journal[data-state="inactive"] {
+  display: none;
+}
+.activity-log > .filter-bar {
+  border-top: 0;
+}
+.activity-log .activity-timeline {
+  padding-bottom: 20px;
 }

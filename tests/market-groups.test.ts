@@ -46,7 +46,7 @@ describe("event market organization", () => {
     expect(marketSection(market("cs2-alpha-beta-game1"))).toBe("Карты");
     expect(
       marketLabel(market("cs2-alpha-beta-handicap", { line: "-1.5" })),
-    ).toBe("Фора по картам · -1.5");
+    ).toBe("Фора по картам: -1.5");
     expect(
       marketLabel(
         market("cs2-alpha-beta-map2-rounds-handicap", {
@@ -54,10 +54,10 @@ describe("event market organization", () => {
           line: "+2.5",
         }),
       ),
-    ).toBe("Карта 2 · Фора по раундам · +2.5");
+    ).toBe("Карта 2: Фора по раундам: +2.5");
     expect(
       marketLabel(market("cs2-alpha-beta-total-games", { line: "2.5" })),
-    ).toBe("Тотал карт · 2.5");
+    ).toBe("Тотал карт: 2.5");
   });
   it("searches the event and localized market labels while retaining event boundaries", () => {
     expect(
@@ -89,8 +89,8 @@ describe("event market organization", () => {
         name: index ? "Alpha" : "Beta",
       })),
     };
-    expect(marketLabel(first)).toBe("Фора по картам · Alpha -1.5");
-    expect(marketLabel(second)).toBe("Фора по картам · Beta -1.5");
+    expect(marketLabel(first)).toBe("Фора по картам: Alpha -1.5");
+    expect(marketLabel(second)).toBe("Фора по картам: Beta -1.5");
   });
 });
 

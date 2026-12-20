@@ -11,6 +11,7 @@ import {
   settlementReport,
 } from "../src/domain/bridge-settlement";
 import { POLYMARKET_COLLATERAL } from "../src/domain/contracts";
+import { bridgeIsFinal, bridgeNeedsVerification } from "../src/domain/bridge";
 import type { BridgePlan } from "../src/domain/bridge";
 const from = "0x1111111111111111111111111111111111111111",
   to = "0x2222222222222222222222222222222222222222";
@@ -134,4 +135,51 @@ describe("Independent bridge settlement proof", () => {
       transferredAmount([transfer(token)], POLYMARKET_COLLATERAL, to),
     ).toBe(0n);
   });
+});
+
+it("accepts Ethereum to Polygon USDC.e bridge reports only as destination candidates", () => {
+  const candidate = {
+    ...report,
+    toTokenAddress: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+    txHash: `0x${"b".repeat(64)}`,
+    createdTimeMs: Date.now(),
+  };
+  expect(settlementReport(plan, candidate)).toBe("destination-candidate");
+  for (const change of [
+    { fromChainId: "137" },
+    { fromAmountBaseUnit: "1" },
+    { toChainId: "1" },
+    { toTokenAddress: to },
+    { createdTimeMs: Date.now() - 600000 },
+    { txHash: plan.transaction_hash! },
+  ])
+    expect(settlementReport(plan, { ...candidate, ...change })).toBeNull();
+  expect(
+    settlementReport({ ...plan, direction: "Withdrawal" }, candidate),
+  ).toBeNull();
+});
+it("keeps checking bridge-confirmed transfers until independently verified destination settlement", () => {
+  for (const status of [
+    "Submitted",
+    "SourceConfirmed",
+    "BridgeCompleted",
+  ] as const) {
+    expect(bridgeIsFinal(status)).toBe(false);
+    expect(bridgeNeedsVerification({ ...plan, status })).toBe(true);
+  }
+  for (const status of ["Completed", "Failed"] as const) {
+    expect(bridgeIsFinal(status)).toBe(true);
+    expect(bridgeNeedsVerification({ ...plan, status })).toBe(false);
+  }
+  expect(bridgeNeedsVerification({ ...plan, status: "Prepared" })).toBe(false);
+  expect(
+    bridgeNeedsVerification({
+      ...plan,
+      status: "Authorizing",
+      transaction_hash: null,
+    }),
+  ).toBe(false);
+  expect(bridgeNeedsVerification({ ...plan, status: "Authorizing" })).toBe(
+    true,
+  );
 });

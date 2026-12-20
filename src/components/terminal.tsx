@@ -4,7 +4,6 @@ import { ru } from "@/lib/locale";
 import { browserSupabase } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import {
-  Activity,
   ArrowDownUp,
   ChartNoAxesCombined,
   Check,
@@ -25,7 +24,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AccountsPage } from "./accounts";
-import { ActivityPage, FundingPage } from "./activity";
+import { FundingPage } from "./bridge-funding";
 import { BetsPage } from "./bets";
 import { ConnectWallet } from "./connect-wallet";
 import { CounterScope } from "./counter-text";
@@ -49,7 +48,6 @@ const nav = [
   { id: "trade", label: "Trade", icon: ChartNoAxesCombined },
   { id: "positions", label: "Мои ставки", icon: Layers3 },
   { id: "funding", label: "Funding", icon: ArrowDownUp },
-  { id: "activity", label: "Activity", icon: Activity },
 ];
 export function Terminal() {
   const path = usePathname();
@@ -344,15 +342,13 @@ export function Terminal() {
                 <BetsPage />
               ) : current === "funding" ? (
                 <FundingPage />
-              ) : current === "activity" ? (
-                <ActivityPage />
               ) : null}
             </div>
           </CounterScope>
         )}
       </main>
       <nav className="mobile-nav" aria-label={ru("Mobile navigation")}>
-        {["overview", "trade", "wallets", "funding", "activity"].map((id) => {
+        {["overview", "trade", "wallets", "funding"].map((id) => {
           const n = nav.find((n) => n.id === id)!;
           return (
             <Link

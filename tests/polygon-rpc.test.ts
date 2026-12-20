@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { erc20Abi } from "viem";
 vi.mock("server-only", () => ({}));
 import { polygonClient } from "../src/lib/polygon";
-const read = () =>
-  polygonClient().readContract({
+const read = (options?: Parameters<typeof polygonClient>[0]) =>
+  polygonClient(options).readContract({
     address: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB",
     abi: erc20Abi,
     functionName: "balanceOf",
@@ -43,4 +43,15 @@ it("rejects rather than inventing a zero balance if every RPC is unavailable", a
     }),
   );
   await expect(read()).rejects.toThrow();
+});
+
+it("polling tries each RPC once without repeating an unavailable provider chain", async () => {
+  vi.stubEnv("POLYGON_RPC_URL", "https://unavailable.invalid");
+  const fetch = vi.fn<(url: string) => Promise<never>>(async () => {
+    throw Error("RPC unavailable");
+  });
+  vi.stubGlobal("fetch", fetch);
+  await expect(read({ retryCount: 0 })).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(new Set(fetch.mock.calls.map((call) => String(call[0]))).size).toBe(4);
 });

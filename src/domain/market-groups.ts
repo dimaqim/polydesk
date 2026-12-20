@@ -63,7 +63,7 @@ export function marketLabel(market: Market) {
   const map = `${market.slug} ${market.name}`.match(
     /(?:game|map)[-_ ]?(\d+)|карт[аы] (\d+)/i,
   );
-  const prefix = map ? `Карта ${map[1] ?? map[2]} · ` : "";
+  const prefix = map ? `Карта ${map[1] ?? map[2]}: ` : "";
   const line =
     market.line ??
     market.groupTitle?.match(/[+-]?\d+(?:\.\d+)?/)?.[0] ??
@@ -77,10 +77,10 @@ export function marketLabel(market: Market) {
         ? first
         : undefined;
     const condition = [team, line].filter(Boolean).join(" ");
-    return `${prefix}${/round|раунд/i.test(market.name) ? "Фора по раундам" : "Фора по картам"}${condition ? ` · ${condition}` : ""}`;
+    return `${prefix}${/round|раунд/i.test(market.name) ? "Фора по раундам" : "Фора по картам"}${condition ? `: ${condition}` : ""}`;
   }
   if (section === "Тоталы")
-    return `${prefix}${/round|раунд/i.test(market.name) ? "Тотал раундов" : "Тотал карт"}${line ? ` · ${line}` : ""}`;
+    return `${prefix}${/round|раунд/i.test(market.name) ? "Тотал раундов" : "Тотал карт"}${line ? `: ${line}` : ""}`;
   return market.shortName;
 }
 export function groupMarkets(markets: Market[], search = "") {

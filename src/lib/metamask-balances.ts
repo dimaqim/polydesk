@@ -30,7 +30,7 @@ export async function readOwnerBalances(
           chain = networks[0].chain;
         const client =
           chainId === 137
-            ? polygonClient()
+            ? polygonClient({ retryCount: 0 })
             : createPublicClient({
                 chain,
                 transport: http(undefined, { timeout: 8000, retryCount: 0 }),

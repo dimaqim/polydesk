@@ -146,7 +146,7 @@ export function QueueLaunch({
         title="Очередь лимитных заявок"
         description={
           preview
-            ? `${preview.plan.marketName} · ${preview.plan.outcomeName}`
+            ? `${preview.plan.marketName}, ${preview.plan.outcomeName}`
             : ""
         }
       >
@@ -171,7 +171,7 @@ export function QueueLaunch({
                   <div>
                     <strong>{s.name}</strong>
                     <span>
-                      {number(Number(s.size), 2)} долей · не более{" "}
+                      {number(Number(s.size), 2)} долей, не более{" "}
                       {money(Number(s.budget))}
                     </span>
                   </div>
@@ -264,12 +264,12 @@ export function OrderQueuePanel() {
       <div className="queue-body">
         <div className="queue-heading">
           {q.execution === "server" && (
-            <Badge>На сервере · вкладку можно закрыть</Badge>
+            <Badge>На сервере, вкладку можно закрыть</Badge>
           )}
           <div>
             <strong>{q.plan.marketName}</strong>
             <span>
-              {q.plan.outcomeName} · {number(Number(q.plan.price), 4)} USD · GTC
+              {q.plan.outcomeName}, {number(Number(q.plan.price), 4)} USD, GTC
             </span>
           </div>
           <strong>
@@ -279,9 +279,9 @@ export function OrderQueuePanel() {
         <details className="queue-progress-details">
           <summary>
             {step
-              ? `${step.name} · ${queueStepLabel(step.status)}`
+              ? `${step.name}, ${queueStepLabel(step.status)}`
               : queueStatusLabel(q.status)}{" "}
-            · Показать все счета
+            , Показать все счета
           </summary>
           <ol className="queue-steps">
             {q.steps.map((s, i) => (

@@ -1,6 +1,7 @@
 "use client";
 import {
   bridgeStatusLabel,
+  bridgeNeedsVerification,
   fundingNetwork,
   fundingNetworks,
   splitFundingAmount,
@@ -23,12 +24,12 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ExternalLink,
-  RefreshCw,
   Wallet as WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { formatUnits, zeroAddress } from "viem";
+import { BridgeHistory } from "./bridge-history";
 import { CounterText } from "./counter-text";
 import { ProviderBrand } from "./provider-brand";
 import { SegmentedControl } from "./segmented-control";
@@ -86,6 +87,7 @@ export function FundingPage() {
   const [recovery, setRecovery] = useState<Record<string, string>>({});
   const [plans, setPlans] = useState<BridgePlan[]>([]);
   const [history, setHistory] = useState<BridgePlan[]>([]);
+  const verificationOffset = useRef(0);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [sourceError, setSourceError] = useState("");
@@ -167,23 +169,46 @@ export function FundingPage() {
   }, []);
   useEffect(() => {
     const c = new AbortController();
-    load(c.signal).catch((e) => {
-      if (e.name !== "AbortError") setError(e.message);
-    });
-    return () => c.abort();
+    let running = false;
+    const refreshHistory = async (initial = false) => {
+      if (running || (!initial && document.visibilityState !== "visible"))
+        return;
+      running = true;
+      try {
+        await load(c.signal);
+      } catch (error) {
+        if (initial && !c.signal.aborted) setError((error as Error).message);
+      } finally {
+        running = false;
+      }
+    };
+    void refreshHistory(true);
+    const timer = setInterval(() => void refreshHistory(), 15000);
+    const foreground = () => void refreshHistory();
+    document.addEventListener("visibilitychange", foreground);
+    return () => {
+      c.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", foreground);
+    };
   }, []);
   useEffect(() => {
-    const pending = history
-      .filter((p) => p.status === "Submitted" || p.status === "SourceConfirmed")
-      .slice(0, 3);
+    const pending = history.filter(bridgeNeedsVerification);
     if (!pending.length) return;
     let stopped = false,
       running = false;
-    const timer = setInterval(async () => {
+    const verify = async () => {
       if (document.visibilityState !== "visible" || running) return;
       running = true;
+      const batch = Array.from(
+        { length: Math.min(3, pending.length) },
+        (_, index) =>
+          pending[(verificationOffset.current + index) % pending.length],
+      );
+      verificationOffset.current =
+        (verificationOffset.current + batch.length) % pending.length;
       const results = await Promise.allSettled(
-        pending.map((p) => bridgeAction({ action: "refresh", id: p.id })),
+        batch.map((p) => bridgeAction({ action: "refresh", id: p.id })),
       );
       running = false;
       if (stopped) return;
@@ -196,7 +221,11 @@ export function FundingPage() {
       setHistory(merge);
       setPlans(merge);
       if (
-        updates.some((p) => ["Completed", "BridgeCompleted"].includes(p.status))
+        updates.some(
+          (p) =>
+            ["Completed", "BridgeCompleted"].includes(p.status) &&
+            history.find((old) => old.id === p.id)?.status !== p.status,
+        )
       ) {
         void useWorkspace.getState().refreshBalances();
         if (source)
@@ -212,10 +241,16 @@ export function FundingPage() {
             )
             .catch(() => {});
       }
-    }, 5000);
+    };
+    const timer = setInterval(verify, 5000);
+    const foreground = () => {
+      if (document.visibilityState === "visible") void verify();
+    };
+    document.addEventListener("visibilitychange", foreground);
     return () => {
       stopped = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", foreground);
     };
   }, [history, source]);
   const withdrawal = direction === "Вывод";
@@ -289,7 +324,11 @@ export function FundingPage() {
       )
     ) {
       setNotice(
-        "Перевод подтверждён в исходной сети. Доставка мостом занимает время. Баланс Polymarket обновляется только по фактическому зачислению.",
+        result.plan.status === "Completed"
+          ? "Зачисление подтверждено в сети."
+          : result.plan.status === "BridgeCompleted"
+            ? "Мост подтвердил перевод. Проверяем зачисление в конечной сети; баланс обновится по подтверждённым данным."
+            : "Отправка подтверждена в исходной сети. Статус доставки обновляется автоматически.",
       );
       await useWorkspace.getState().refreshBalances();
       if (source) {
@@ -307,7 +346,7 @@ export function FundingPage() {
       <SummaryCards
         items={[
           {
-            label: `Main · ${network.symbol}`,
+            label: `Main (${network.symbol})`,
             visual: "wallets",
             value: source ? money(source.balance) : "—",
             badge: network.chain.name,
@@ -319,7 +358,7 @@ export function FundingPage() {
               wallets.length && wallets.every((w) => w.balanceKnown)
                 ? money(wallets.reduce((n, w) => n + w.cash, 0))
                 : "—",
-            badge: "pUSD · Polygon",
+            badge: "pUSD (Polygon)",
           },
           {
             label: withdrawal ? "Счета к выводу" : "Счета к пополнению",
@@ -339,8 +378,9 @@ export function FundingPage() {
         <Panel className="bridge-form bridge-source">
           <div className="compact-section-heading">
             <h2>
-              {withdrawal ? "Получатель · " : "Источник · "}
-              <ProviderBrand provider="metamask" /> · Main
+              {withdrawal ? "Получатель: " : "Источник: "}
+              <ProviderBrand provider="metamask" />
+              <span>Main</span>
             </h2>
             <InfoTip label="Как работает перевод">
               {withdrawal
@@ -403,7 +443,7 @@ export function FundingPage() {
                       key={`${n.chain.id}:${n.token}`}
                       value={`${n.chain.id}:${n.token}`}
                     >
-                      {n.symbol} · {n.chain.name}
+                      {n.symbol} ({n.chain.name})
                     </option>
                   ))}
               </Select>
@@ -442,8 +482,9 @@ export function FundingPage() {
             </Button>
             {mainAddress && (
               <div className="funding-main-note">
-                <code>{shortAddress(mainAddress)}</code> · {network.symbol} ·{" "}
-                {network.chain.name}{" "}
+                <code>{shortAddress(mainAddress)}</code>
+                <span>{network.symbol}</span>
+                <span>{network.chain.name}</span>
                 <InfoTip label="О балансе Main">
                   Баланс относится только к выбранному токену и сети. Отправку
                   отдельно подтверждает владелец.
@@ -504,7 +545,7 @@ export function FundingPage() {
                 <DetailRow label={`Доступно ${network.symbol}`}>
                   <CounterText>{money(source.balance)}</CounterText>
                 </DetailRow>
-                <DetailRow label={`Комиссия сети · ${source.nativeSymbol}`}>
+                <DetailRow label={`Комиссия сети (${source.nativeSymbol})`}>
                   {Number(source.nativeBalance).toLocaleString("ru-RU", {
                     maximumFractionDigits: 6,
                   })}
@@ -518,7 +559,7 @@ export function FundingPage() {
           <>
             <div className="compact-section-heading">
               <h2>
-                {withdrawal ? "Источники · " : "Получатели · "}
+                {withdrawal ? "Источники: " : "Получатели: "}
                 <ProviderBrand provider="polymarket" />
               </h2>
               {supportedAsset && (
@@ -739,19 +780,19 @@ export function FundingPage() {
           <>
             <DetailRow label="Источник">
               {withdrawal
-                ? "Аккаунт Polymarket · Polygon"
-                : `Main · ${network.chain.name}`}
+                ? "Аккаунт Polymarket (Polygon)"
+                : `Main (${network.chain.name})`}
             </DetailRow>
             <DetailRow label="Получатель">
               {withdrawal
                 ? mainAddress
-                  ? `Main · ${network.chain.name}`
+                  ? `Main (${network.chain.name})`
                   : "Main не выбран"
                 : selected.length
                   ? wallets
                       .filter((w) => selected.includes(w.id))
                       .map((w) => w.name)
-                      .join(", ") + " · Polygon"
+                      .join(", ") + " (Polygon)"
                   : "Счета не выбраны"}
             </DetailRow>
             <DetailRow
@@ -833,7 +874,7 @@ export function FundingPage() {
                   <details className="bridge-address-details">
                     <summary>Адреса перевода</summary>
                     <span className="muted">
-                      Адрес моста · {fundingNetwork(p.chain_id).chain.name}
+                      Адрес моста ({fundingNetwork(p.chain_id).chain.name})
                     </span>
                     <code>
                       {p.bridge_address === zeroAddress
@@ -842,8 +883,8 @@ export function FundingPage() {
                     </code>
                     <span className="muted">
                       {p.direction === "Withdrawal"
-                        ? `Main · ${fundingNetwork(p.destination_chain_id ?? 137).chain.name}`
-                        : "Конечный аккаунт Polymarket · Polygon"}
+                        ? `Main (${fundingNetwork(p.destination_chain_id ?? 137).chain.name})`
+                        : "Конечный аккаунт Polymarket (Polygon)"}
                     </span>
                     <code>{p.recipient_address ?? p.trading_address}</code>
                   </details>
@@ -898,118 +939,38 @@ export function FundingPage() {
           </>
         </Panel>
       </div>
-      <Panel className="bridge-history">
-        <div className="wallet-setup-heading">
-          <h2>Журнал переводов</h2>
-          <Button
-            disabled={!!busy}
-            onClick={() =>
-              run("Обновляем журнал…", async () => {
-                await load();
-                for (const [id, hash] of Object.entries(
-                  pendingBridgeHashes(),
-                ).filter(([id]) => history.some((p) => p.id === id)))
-                  await bridgeAction({ action: "submitted", id, hash });
-                for (const [id, relayerId] of Object.entries(
-                  pendingRelayerIds(),
-                ).filter(([id]) => history.some((p) => p.id === id)))
-                  await bridgeAction({ action: "submitted", id, relayerId });
-                await load();
-              })
-            }
-          >
-            <RefreshCw size={16} />
-            Обновить
-          </Button>
-        </div>
-        {history.length ? (
-          history.map((p) => (
-            <div className="bridge-history-item" key={p.id}>
-              <div>
-                <strong>
-                  {allWallets.find((w) => w.id === p.wallet_id)?.name ?? "Счёт"}{" "}
-                  · {formatUnits(BigInt(p.amount_base_units), 6)}{" "}
-                  {p.direction === "Withdrawal"
-                    ? "pUSD → Main"
-                    : `${fundingNetwork(p.chain_id, p.token_address).symbol} → Polymarket`}
-                </strong>
-                <small>
-                  {fundingNetwork(p.chain_id).chain.name} →{" "}
-                  {fundingNetwork(p.destination_chain_id ?? 137).chain.name} ·{" "}
-                  {bridgeStatusLabel(p.status)}
-                </small>
-                {p.relayer_id && (
-                  <small>
-                    Relayer: <code>{p.relayer_id}</code>
-                  </small>
-                )}
-                {p.status === "Authorizing" &&
-                  !p.transaction_hash &&
-                  !p.relayer_id && (
-                    <div className="bridge-recovery">
-                      <Field label="Хеш уже отправленной транзакции">
-                        <Input
-                          value={recovery[p.id] ?? ""}
-                          onChange={(e) =>
-                            setRecovery((r) => ({
-                              ...r,
-                              [p.id]: e.target.value,
-                            }))
-                          }
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="0x… из истории MetaMask"
-                        />
-                      </Field>
-                      <Button
-                        disabled={
-                          !!busy ||
-                          !/^0x[0-9a-fA-F]{64}$/.test(recovery[p.id] ?? "")
-                        }
-                        onClick={() =>
-                          run(
-                            "Проверяем хеш без повторной отправки…",
-                            async () => {
-                              await bridgeAction({
-                                action: "submitted",
-                                id: p.id,
-                                hash: recovery[p.id],
-                              });
-                              await load();
-                            },
-                          )
-                        }
-                      >
-                        Восстановить статус по хешу
-                      </Button>
-                    </div>
-                  )}
-                {p.transaction_hash && (
-                  <a
-                    className="text-link"
-                    href={`${fundingNetwork(p.chain_id).chain.blockExplorers.default.url}/tx/${p.transaction_hash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Транзакция <ExternalLink size={14} />
-                  </a>
-                )}
-              </div>
-              <Button
-                disabled={!!busy}
-                onClick={() => run("Проверяем перевод…", () => refreshPlan(p))}
-              >
-                Проверить
-              </Button>
-            </div>
-          ))
-        ) : (
-          <Empty
-            title="Переводов пока нет"
-            description="Расчёт маршрута не отправляет средства."
-          />
-        )}
-      </Panel>
+      <BridgeHistory
+        history={history}
+        wallets={allWallets}
+        busy={!!busy}
+        recovery={recovery}
+        onRecovery={(id, hash) =>
+          setRecovery((old) => ({ ...old, [id]: hash }))
+        }
+        onRecover={(plan, hash) =>
+          void run("Проверяем хеш без повторной отправки…", async () => {
+            await bridgeAction({ action: "submitted", id: plan.id, hash });
+            await load();
+          })
+        }
+        onCheck={(plan) =>
+          void run("Проверяем перевод…", () => refreshPlan(plan))
+        }
+        onRefresh={() =>
+          void run("Обновляем журнал…", async () => {
+            await load();
+            for (const [id, hash] of Object.entries(
+              pendingBridgeHashes(),
+            ).filter(([id]) => history.some((plan) => plan.id === id)))
+              await bridgeAction({ action: "submitted", id, hash });
+            for (const [id, relayerId] of Object.entries(
+              pendingRelayerIds(),
+            ).filter(([id]) => history.some((plan) => plan.id === id)))
+              await bridgeAction({ action: "submitted", id, relayerId });
+            await load();
+          })
+        }
+      />
     </>
   );
 }

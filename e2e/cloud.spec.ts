@@ -48,6 +48,19 @@ async function login(
   await expect(page.locator(".page-content")).toBeVisible({ timeout: 25000 });
 }
 
+async function settleEntrance(page: import("@playwright/test").Page) {
+  await page.locator(".page-content").evaluate(async (root) => {
+    await Promise.all(
+      root
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => {})),
+    );
+  });
+}
+
 async function expectRenderedProductFonts(
   page: import("@playwright/test").Page,
   selectors: string[],
@@ -158,15 +171,15 @@ test("empty accounts render the selected light kit with either saved theme witho
         await expect(page.locator(".topbar .theme-sun")).toHaveCount(0);
         await expect(page.locator(".page-header")).toHaveCount(0);
         if (width >= 1024)
-          await expect(page.locator(".desktop-nav a > svg")).toHaveCount(7);
+          await expect(page.locator(".desktop-nav a > svg")).toHaveCount(6);
         if (section === "accounts") {
           if (width >= 768) {
-            for (const href of ["/funding", "/activity", "/accounts"])
+            for (const href of ["/funding", "/accounts"])
               await expect(
                 page.locator(`.desktop-nav a[href="${href}"]`),
               ).toBeVisible();
           } else {
-            for (const href of ["/funding", "/activity"])
+            for (const href of ["/funding"])
               await expect(
                 page.locator(`.mobile-nav a[href="${href}"]`),
               ).toBeVisible();
@@ -276,6 +289,7 @@ test("empty accounts render the selected light kit with either saved theme witho
             path: `qa/cloud-${section || "overview"}-${theme}-${width}.png`,
             fullPage: true,
           });
+          await settleEntrance(page);
           const audit = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
             .analyze();
@@ -480,13 +494,16 @@ test("MetaMask permission can be retried without trading authentication or walle
 test("wallet connections can be removed, retained in history, restored and separated from Main", async ({
   page,
 }) => {
+  // A fixed public address can acquire real upstream positions and legitimately
+  // fail the archive safety gate. This test needs an unused watch-only address.
+  const watchAddress = `0x${crypto.randomBytes(20).toString("hex")}`;
   await login(page);
   await page.goto("/wallets");
   await page
     .getByRole("button", { name: "Добавить кошелёк", exact: true })
     .click();
   await page
-    .getByRole("radio", { name: "Main · источник USDC", exact: true })
+    .getByRole("radio", { name: "Main (источник USDC)", exact: true })
     .click();
   await expect(
     page.getByRole("link", { name: "Перейти к подключению Main", exact: true }),
@@ -503,7 +520,7 @@ test("wallet connections can be removed, retained in history, restored and separ
   await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
   await page
     .getByLabel("Адрес кошелька Polymarket", { exact: true })
-    .fill("0x0000000000000000000000000000000000000001");
+    .fill(watchAddress);
   await page
     .getByRole("button", { name: "Добавить для просмотра", exact: true })
     .click();
@@ -517,6 +534,7 @@ test("wallet connections can be removed, retained in history, restored and separ
   await expect(page.getByRole("dialog")).toContainText(
     "Средства, аккаунты Polymarket и история останутся",
   );
+  await settleEntrance(page);
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -551,7 +569,7 @@ test("wallet connections can be removed, retained in history, restored and separ
   await page.getByLabel("Название счёта", { exact: true }).fill("Боба");
   await page
     .getByLabel("Адрес кошелька Polymarket", { exact: true })
-    .fill("0x0000000000000000000000000000000000000001");
+    .fill(watchAddress);
   await page
     .getByRole("button", { name: "Добавить для просмотра", exact: true })
     .click();
@@ -633,12 +651,12 @@ test("saved Main restores fresh balances without MetaMask and survives RPC failu
     name: "Обновить баланс Main",
     exact: true,
   });
-  await expect(asset).toContainText("USDC.e · Polygon");
+  await expect(asset).toContainText("USDC.e (Polygon)");
   await expect(refresh).toBeEnabled();
   await expect(page.locator(".funding-main-note")).toContainText("0x1111…1111");
   await asset.click();
   await page
-    .getByRole("option", { name: "USDC · Ethereum", exact: true })
+    .getByRole("option", { name: "USDC (Ethereum)", exact: true })
     .click();
   await expect(refresh).toBeEnabled();
   await expect(page.locator(".cloud-status")).toHaveAttribute(
@@ -655,7 +673,7 @@ test("saved Main restores fresh balances without MetaMask and survives RPC failu
     ["address", "chainId", "token"],
   );
   await page.reload();
-  await expect(asset).toContainText("USDC · Ethereum");
+  await expect(asset).toContainText("USDC (Ethereum)");
   await expect(refresh).toBeEnabled();
   failed = true;
   await page.reload();
@@ -699,9 +717,9 @@ test("funding distinguishes USDC.e from native USDC and resets withdrawal to nat
   });
   await asset.click();
   await page
-    .getByRole("option", { name: "USDC.e · Polygon", exact: true })
+    .getByRole("option", { name: "USDC.e (Polygon)", exact: true })
     .click();
-  await expect(asset).toContainText("USDC.e · Polygon");
+  await expect(asset).toContainText("USDC.e (Polygon)");
   await expect(
     page.getByText("Общая сумма пополнения USDC.e", { exact: true }),
   ).toBeVisible();
@@ -727,19 +745,28 @@ test("funding distinguishes USDC.e from native USDC and resets withdrawal to nat
   await expect(
     page.getByRole("spinbutton", { name: /^Общая сумма пополнения/ }),
   ).toHaveValue("2.35");
+  await settleEntrance(page);
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
-  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  expect(
+    audit.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([]);
   await page.getByRole("button", { name: /^Вывод/ }).click();
   const destination = page.getByRole("combobox", {
     name: "Сеть получения USDC на Main",
     exact: true,
   });
-  await expect(destination).toContainText("USDC · Polygon");
+  await expect(destination).toContainText("USDC (Polygon)");
   await destination.click();
   await expect(
-    page.getByRole("option", { name: "USDC.e · Polygon", exact: true }),
+    page.getByRole("option", { name: "USDC.e (Polygon)", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
@@ -852,7 +879,7 @@ test("trade separates real events, exposes inline choices and keeps the layout r
   expect(
     (
       await current.locator(".catalog-market-text strong").allTextContents()
-    ).every((name) => /^Победитель матча|^Карта \d+ · Победитель/.test(name)),
+    ).every((name) => /^Победитель матча|^Карта \d+: Победитель/.test(name)),
   ).toBe(true);
   await expect(current.locator(".catalog-categories")).toHaveCount(0);
   expect(
@@ -927,6 +954,7 @@ test("trade separates real events, exposes inline choices and keeps the layout r
       undefined,
       { timeout: 5000 },
     );
+    await settleEntrance(page);
     const audit = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
@@ -1251,6 +1279,7 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
     path: "qa/Торговля десктоп.png",
     animations: "disabled",
   });
+  await settleEntrance(page);
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -1422,6 +1451,15 @@ test("four-account trading management keeps clear tables and settings across des
   const browserErrors: string[] = [];
   page.on("pageerror", (e) => browserErrors.push(e.message));
   await context.addInitScript(() => localStorage.setItem("theme", "light"));
+  await context.addInitScript(() => {
+    const events: string[] = [];
+    Object.assign(window, { counterMotionEvents: events });
+    document.addEventListener("animationsstart", (event) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.matches(".rolling-number"))
+        events.push(target.dataset.counterMotion ?? "");
+    });
+  });
   // Financial fixtures exist only in mocked browser GET responses. No financial rows
   // are written to Supabase, and the test never confirms a sale or cancellation.
   const state = uiFixture();
@@ -1575,6 +1613,7 @@ test("four-account trading management keeps clear tables and settings across des
     id: "ui-journal-second",
     walletId: state.wallets[1].id,
     type: "Продажа исполнена",
+    time: new Date(Date.now() - 60000).toISOString(),
     amount: 7,
   });
   state.snapshots = [];
@@ -1953,6 +1992,21 @@ test("four-account trading management keeps clear tables and settings across des
     "data-state",
     "saved",
   );
+  for (const value of ["4", "3"]) {
+    await page
+      .getByRole("spinbutton", { name: "Распределение Main", exact: true })
+      .fill(value);
+    await expect(
+      page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
+    ).toHaveValue(value);
+  }
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { counterMotionEvents: string[] }
+      ).counterMotionEvents.includes("update"),
+    ),
+  ).toBe(true);
   await page.reload();
   await expect(
     page.getByRole("spinbutton", { name: "Сумма сделки", exact: true }),
@@ -1989,6 +2043,7 @@ test("four-account trading management keeps clear tables and settings across des
     path: "qa/Торговля четыре аккаунта.png",
     animations: "disabled",
   });
+  await settleEntrance(page);
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -2011,9 +2066,17 @@ test("four-account trading management keeps clear tables and settings across des
   await expect(page.locator(".bets-page .summary-strip")).toHaveCount(0);
   await expect(page.locator(".account-refresh")).toHaveCount(0);
   const dealTabs = page.getByRole("tablist", { name: "Разделы моих сделок" });
-  await expect(dealTabs.getByRole("tab")).toHaveCount(3);
+  await expect(dealTabs.getByRole("tab")).toHaveCount(4);
   await expect(page.locator(".orders-table tbody tr")).toHaveCount(5);
   await dealTabs.getByRole("tab", { name: /^Купленные доли/ }).focus();
+  expect(
+    await dealTabs
+      .getByRole("tab", { name: /^Купленные доли/ })
+      .evaluate((el) => ({
+        outline: getComputedStyle(el).outlineStyle,
+        shadow: getComputedStyle(el).boxShadow,
+      })),
+  ).toEqual({ outline: "none", shadow: "none" });
   await page.keyboard.press("Enter");
   await expect(page.locator(".holdings-table tbody tr")).toHaveCount(4);
   await expectRenderedProductFonts(
@@ -2046,6 +2109,7 @@ test("four-account trading management keeps clear tables and settings across des
     path: "qa/Мои сделки таблица.png",
     animations: "disabled",
   });
+  await settleEntrance(page);
   const betsAudit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -2070,6 +2134,19 @@ test("four-account trading management keeps clear tables and settings across des
   });
   await page.goto("/wallets");
   await expect(page.getByText("3,14 USDC", { exact: true })).toHaveCount(4);
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { counterMotionEvents: string[] }
+      ).counterMotionEvents.includes("entry"),
+    ),
+  ).toBe(true);
+  expect(
+    await page
+      .locator(".metric-card")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("page-appear");
   const ribbon = page.locator(".metric-bg-01");
   await expect(ribbon).toHaveAttribute("data-ribbon-state", "ready");
   await expect(ribbon.locator("canvas")).toHaveCount(4);
@@ -2107,6 +2184,21 @@ test("four-account trading management keeps clear tables and settings across des
   expect(frameA.equals(frameB)).toBe(false);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(ribbon).toHaveAttribute("data-ribbon-animated", "false");
+  expect(
+    await page
+      .locator(".metric-card")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("none");
+  await expect
+    .poll(() =>
+      page
+        .locator(".counter-digits")
+        .evaluateAll((nodes) =>
+          nodes.every((el) => el.getAnimations({ subtree: true }).length === 0),
+        ),
+    )
+    .toBe(true);
   const frozenA = await canvas.screenshot();
   await page.waitForTimeout(120);
   expect(frozenA.equals(await canvas.screenshot())).toBe(true);
@@ -2280,7 +2372,15 @@ test("four-account trading management keeps clear tables and settings across des
     name: "Поиск по имени или адресу...",
     exact: true,
   });
-  if (await search.count()) await search.focus();
+  if (await search.count()) {
+    await search.focus();
+    expect(
+      await search.evaluate((el) => ({
+        outline: getComputedStyle(el).outlineStyle,
+        shadow: getComputedStyle(el.closest(".search-box")!).boxShadow,
+      })),
+    ).toEqual({ outline: "none", shadow: "none" });
+  }
   await page.screenshot({
     path: "qa/Кошельки компактно.png",
     animations: "disabled",
@@ -2308,7 +2408,7 @@ test("four-account trading management keeps clear tables and settings across des
   await page.goto("/positions");
   await expect(
     page.getByRole("tablist", { name: "Разделы моих сделок" }).getByRole("tab"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   await page.goto("/accounts");
   await expect(
     page.locator(".account-guide h2,.account-guide-actions"),
@@ -2352,11 +2452,38 @@ test("four-account trading management keeps clear tables and settings across des
       await events.nth(1).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/positions#journal$/);
+      await expect(
+        page.locator('.desktop-nav a[href="/activity"]'),
+      ).toHaveCount(0);
+      const sorting = page.getByRole("combobox", {
+        name: "Порядок событий",
+        exact: true,
+      });
+      await sorting.click();
+      await page
+        .getByRole("option", { name: "Старые сначала", exact: true })
+        .click();
+      await expect(events.first()).toContainText("Продажа исполнена");
+      const walletFilter = page
+        .locator(".activity-log")
+        .getByRole("combobox")
+        .nth(1);
+      await walletFilter.click();
+      await page.getByRole("option", { name: "Main", exact: true }).click();
+      await expect(events).toHaveCount(1);
+      await expect(events.first()).toContainText("Заявка принята");
+      await walletFilter.click();
+      await page
+        .getByRole("option", { name: "Все кошельки", exact: true })
+        .click();
+      await expect(events).toHaveCount(2);
     }
     await page.screenshot({
       path: "qa/" + section + " компактно.png",
       animations: "disabled",
     });
+    await settleEntrance(page);
     const audit = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
@@ -2602,4 +2729,151 @@ test("funding explains account minimum and unavailable calculation without submi
     "Расчёт маршрута временно недоступен",
   );
   expect(prepares).toBe(1);
+});
+
+test("transfer history keeps columns aligned and rechecks every bridge stage without sending funds", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000);
+  const state = uiFixture();
+  state.wallets = state.wallets.slice(0, 4);
+  state.rules = [];
+  state.positions = [];
+  state.orders = [];
+  state.funding = [];
+  state.activity = [];
+  state.groups = [];
+  state.selectedWallets = [];
+  const now = Date.now();
+  const history = state.wallets.map((wallet, index) => ({
+    id: crypto.randomUUID(),
+    wallet_id: wallet.id,
+    direction: "Deposit",
+    source_address: "0x1111111111111111111111111111111111111111",
+    trading_address: wallet.tradingWalletAddress,
+    bridge_address: "0x3333333333333333333333333333333333333333",
+    chain_id: 1,
+    token_address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    destination_chain_id: 137,
+    destination_token_address: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB",
+    amount_base_units: "4000000",
+    transaction_hash: `0x${String(index + 1).repeat(64)}`,
+    status: index === 0 ? "BridgeCompleted" : "SourceConfirmed",
+    quote: { estFeeBreakdown: { minReceived: 3.9 } },
+    created_at: new Date(now - 3600000 - index * 60000).toISOString(),
+    updated_at: new Date(now).toISOString(),
+  }));
+  const actions: string[] = [];
+  await context.route("**/api/workspace", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ json: { revision: 2 } })
+      : route.fulfill({
+          json: {
+            ...state,
+            id: "88888888-8888-4888-8888-888888888888",
+            revision: 1,
+            preferences: {
+              settings: state.settings,
+              selectedWallets: [],
+              groups: [],
+            },
+          },
+        }),
+  );
+  await context.route("**/api/bridge/assets", (route) =>
+    route.fulfill({ json: { assets: [] } }),
+  );
+  await context.route("**/api/bridge", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { transfers: history } });
+    const body = route.request().postDataJSON();
+    actions.push(body.action);
+    const plan = history.find((plan) => plan.id === body.id)!;
+    if (body.action === "refresh")
+      plan.status =
+        plan.status === "SourceConfirmed" ? "BridgeCompleted" : "Completed";
+    return route.fulfill({ json: { plan } });
+  });
+  await context.route("**/api/wallets/source?**", (route) =>
+    route.fulfill({
+      json: {
+        address: history[0].source_address,
+        chainId: 1,
+        token: history[0].token_address,
+        symbol: "USDC",
+        balance: 10,
+        nativeBalance: "1",
+        nativeSymbol: "ETH",
+      },
+    }),
+  );
+  await context.route("**/api/wallets/sync", (route) =>
+    route.fulfill({ status: 503, json: { error: "No financial test writes" } }),
+  );
+  await login(page);
+  await page.goto("/funding");
+  await expect(page.locator(".bridge-history-item")).toHaveCount(4);
+  const rows = page.locator(".bridge-history-item");
+  await rows.first().hover();
+  const hoverId = await page
+    .locator(".bridge-history-list")
+    .getAttribute("data-hover-surface");
+  const hoverSurface = page.locator(
+    `.smooth-list-portal[data-list-hover="${hoverId}"] .smooth-list-highlight`,
+  );
+  await expect(hoverSurface).toBeVisible();
+  await rows.nth(1).hover();
+  await expect
+    .poll(() =>
+      page
+        .locator(
+          `.smooth-list-portal[data-list-hover="${hoverId}"] .smooth-list-highlight`,
+        )
+        .evaluate((el) =>
+          Math.abs(
+            el.getBoundingClientRect().top -
+              document
+                .querySelectorAll(".bridge-history-item")[1]
+                .getBoundingClientRect().top,
+          ),
+        ),
+    )
+    .toBeLessThan(1);
+  expect(
+    await rows.evaluateAll((rows) =>
+      rows.every((row) => {
+        const actions = row
+            .querySelector(".bridge-history-actions")!
+            .getBoundingClientRect(),
+          bound = row.getBoundingClientRect();
+        return (
+          actions.right <= bound.right &&
+          actions.left > bound.left &&
+          !row.textContent?.includes("·")
+        );
+      }),
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "qa/Журнал переводов колонки.png",
+    animations: "disabled",
+  });
+  await expect(
+    page.locator('.bridge-history-status[data-status="Completed"]'),
+  ).toHaveCount(4, { timeout: 24000 });
+  await expect
+    .poll(() =>
+      hoverSurface.evaluate((el) =>
+        Math.abs(
+          el.getBoundingClientRect().height -
+            document
+              .querySelectorAll(".bridge-history-item")[1]
+              .getBoundingClientRect().height,
+        ),
+      ),
+    )
+    .toBeLessThan(1);
+  expect(actions.length).toBeGreaterThanOrEqual(7);
+  expect(actions.every((action) => action === "refresh")).toBe(true);
 });

@@ -162,7 +162,7 @@ export function AccountsPage() {
               <span>Пополнение</span>
               <Link href="/funding">
                 {group.main && source
-                  ? `${fundingNetwork(source.chainId, source.token).symbol} · ${fundingNetwork(source.chainId, source.token).chain.name}`
+                  ? `${fundingNetwork(source.chainId, source.token).symbol} (${fundingNetwork(source.chainId, source.token).chain.name})`
                   : "Переводы"}
               </Link>
               <InfoTip label={`Пополнение ${group.name}`}>
@@ -264,7 +264,7 @@ export function AccountsPage() {
       <Modal
         open={!!selected}
         onClose={() => setSelected(null)}
-        title={`Настройка · ${selected?.name ?? ""}`}
+        title={`Настройка: ${selected?.name ?? ""}`}
         description="Один раз подтвердите владельца и включите постоянный торговый доступ."
       >
         {selected && <WalletSetup key={selected.id} wallet={selected} />}

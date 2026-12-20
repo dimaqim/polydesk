@@ -27,6 +27,7 @@ import {
   SummaryCards,
   WalletMark,
 } from "./ui";
+import { useListHover } from "./use-list-hover";
 import { WalletSetup } from "./wallet-setup";
 function useFilters(key: string) {
   const [search, setSearch] = useState(() =>
@@ -55,6 +56,7 @@ function useFilters(key: string) {
   };
 }
 export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
+  const listHover = useListHover<HTMLDivElement>("tbody > tr");
   const meta = useMetaMaskBalances();
   const store = useWorkspace();
   const [refreshing, setRefreshing] = useState(false);
@@ -202,7 +204,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           }}
         >
           {rows.length ? (
-            <div className="table-wrap">
+            <div className="table-wrap" ref={listHover}>
               <table className="data-table wallets-table">
                 <colgroup>
                   <col className="wallet-col-check" />

@@ -2510,14 +2510,6 @@ small {
     color: var(--muted);
   }
 }
-.dropdown > div:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.search-box input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
 @media (min-width: 768px) {
   .data-table th {
     position: sticky;
@@ -2592,7 +2584,6 @@ small {
   padding: 9px 34px 9px 12px;
   border-radius: 6px;
   outline: 2px solid transparent;
-  outline-offset: -2px;
   cursor: pointer;
   user-select: none;
   overflow-wrap: anywhere;
@@ -2849,9 +2840,6 @@ body {
 }
 .data-table tbody tr {
   transition: background-color 120ms ease-out;
-}
-.data-table tbody tr:hover {
-  background: var(--hover);
 }
 .data-table tbody tr:has(input:checked) {
   background: color-mix(in srgb, var(--accent-soft) 48%, var(--panel));

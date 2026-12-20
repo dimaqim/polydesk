@@ -11,9 +11,11 @@ import {
 import type { Market } from "@/domain/types";
 import { RefreshCw } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { ActivityLog } from "./activity";
 import { DealStat } from "./deal-stat";
 import { OrdersTable, HoldingsTable, ExecutionsTable } from "./deal-tables";
 import { useVenueExecutions } from "./use-venue-executions";
+import { useListHover } from "./use-list-hover";
 import { useDealTab } from "./use-deal-tab";
 import { TradeProgress } from "./trade-progress";
 import { Button, ErrorMessage, Modal, money, number } from "./ui";
@@ -24,6 +26,7 @@ export function TradeActivity({
   market?: Market;
   standalone?: boolean;
 }) {
+  const listHover = useListHover<HTMLDivElement>("tbody > tr");
   const store = useWorkspace(),
     s = store.data;
   const [all, setAll] = useState(standalone);
@@ -129,11 +132,23 @@ export function TradeActivity({
             Исполненные покупки и продажи{" "}
             <span>{executions.loading ? "…" : executions.trades.length}</span>
           </Tabs.Trigger>
+          {standalone && (
+            <Tabs.Trigger value="journal">
+              Журнал <span>{s.activity.length}</span>
+            </Tabs.Trigger>
+          )}
         </Tabs.List>
-        <p className="table-scroll-hint">
-          Прокрутите таблицу вправо, чтобы увидеть все столбцы
-        </p>
-        <Tabs.Content value="orders" className="deal-table-scroll" tabIndex={0}>
+        {tab !== "journal" && (
+          <p className="table-scroll-hint">
+            Прокрутите таблицу вправо, чтобы увидеть все столбцы
+          </p>
+        )}
+        <Tabs.Content
+          value="orders"
+          className="deal-table-scroll"
+          ref={listHover}
+          tabIndex={0}
+        >
           <OrdersTable
             state={s}
             orders={orders}
@@ -147,6 +162,7 @@ export function TradeActivity({
         <Tabs.Content
           value="holdings"
           className="deal-table-scroll"
+          ref={listHover}
           tabIndex={0}
         >
           <HoldingsTable
@@ -163,10 +179,16 @@ export function TradeActivity({
         <Tabs.Content
           value="executions"
           className="deal-table-scroll"
+          ref={listHover}
           tabIndex={0}
         >
           <ExecutionsTable {...executions} />
         </Tabs.Content>
+        {standalone && (
+          <Tabs.Content value="journal" className="deal-journal" tabIndex={0}>
+            <ActivityLog />
+          </Tabs.Content>
+        )}
       </Tabs.Root>
       <ErrorMessage>{!sale && !cancel ? error : ""}</ErrorMessage>
       <Modal
@@ -189,7 +211,7 @@ export function TradeActivity({
                     getOutcome(s, position.marketId, position.outcomeId).market
                       .shortName
                   }{" "}
-                  ·{" "}
+                  <br />
                   {
                     getOutcome(s, position.marketId, position.outcomeId).outcome
                       .name

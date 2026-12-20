@@ -5,6 +5,7 @@ import { executionPrice } from "@/domain/quote-price";
 import type { Market } from "@/domain/types";
 import { ChevronDown, Layers3, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useListHover } from "./use-list-hover";
 import { cents, IconButton, MarketMark } from "./ui";
 export function TradeCatalog({
   markets,
@@ -19,6 +20,7 @@ export function TradeCatalog({
   onDelete: (id: string) => void;
   onDeleteEvent: (key: string) => void;
 }) {
+  const listHover = useListHover<HTMLDivElement>(".catalog-row");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const groups = groupMarkets(markets);
   return (
@@ -76,7 +78,7 @@ export function TradeCatalog({
               </IconButton>
             </div>
             {open && (
-              <div className="catalog-event-body">
+              <div className="catalog-event-body" ref={listHover}>
                 {rows.map((market) => (
                   <div key={market.id}>
                     <div
@@ -96,7 +98,7 @@ export function TradeCatalog({
                           <small>
                             {market.status === "Closed"
                               ? "Завершён"
-                              : "Купить · "}
+                              : "Купить: "}
                             {market.status !== "Closed" &&
                               market.outcomes
                                 .slice(0, 2)

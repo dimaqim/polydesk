@@ -31,6 +31,7 @@ import {
   sessionRequest,
   updatingPersistentSessions,
 } from "./persistent-sessions";
+import { markUncertainTradeProgress } from "./trade-progress";
 import { polymarketEnvironment } from "./polymarket-environment";
 import type { Market, OrderRequest, State, Wallet } from "./types";
 import {
@@ -89,7 +90,7 @@ export async function setupAccount(wallet: Wallet, relayerKey: string) {
     throw Error("Введите Relayer API Key этого подписанта.");
   const response = await fetch(
     `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
-    { cache: "no-store" },
+    { cache: "no-store", signal: AbortSignal.timeout(12000) },
   );
   const ready = await response.json();
   if (!response.ok)
@@ -307,7 +308,7 @@ async function forWallet(wallet: Wallet) {
 async function requireReady(wallet: Wallet) {
   const response = await fetch(
     `/api/wallets/readiness?walletId=${encodeURIComponent(wallet.id)}`,
-    { cache: "no-store" },
+    { cache: "no-store", signal: AbortSignal.timeout(12000) },
   );
   const ready = await response.json();
   if (!response.ok || !ready.verified || !ready.deployed || !ready.approved)
@@ -347,6 +348,8 @@ async function readWalletSnapshot(
     try {
       const response = await fetch("/api/wallets/sync", {
         method: "POST",
+        // The server may reconcile for 60s; do not start a duplicate read while it is still committing.
+        signal: AbortSignal.timeout(65000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           walletId: wallet.id,
@@ -418,7 +421,12 @@ export async function placeLiveOrders(
     message: string,
     orderId?: string,
   ) => void = () => {},
+  options: {
+    backgroundVerification?: boolean;
+    onVerified?: () => Promise<void>;
+  } = {},
 ) {
+  const sessionEpoch = walletSessionEpoch();
   const saved = state.markets.find((m) => m.id === request.marketId);
   if (!saved || saved.source !== "polymarket")
     throw Error("Откройте рынок Polymarket.");
@@ -440,9 +448,12 @@ export async function placeLiveOrders(
         "Не удалось проверить доступность торговли в вашем регионе. Повторите позже.",
       );
     }),
-    createPublicClient({ environment: polymarketEnvironment }).fetchOrderBook({
-      assetId: tokenId,
-    }),
+    createPublicClient({ environment: polymarketEnvironment }).fetchOrderBook(
+      {
+        assetId: tokenId,
+      },
+      { signal: AbortSignal.timeout(12000), timeout: 12000, retries: 0 },
+    ),
   ]);
   const catalog = await fresh.json();
   if (!fresh.ok)
@@ -461,6 +472,7 @@ export async function placeLiveOrders(
     throw Error(
       "Торговые идентификаторы рынка обновились. Откройте событие по ссылке заново и проверьте заявку: цена и сумма должны остаться вашими.",
     );
+  const liveTokenId = outcome.tokenId;
   if (!request.allocations.length)
     throw Error("Выберите хотя бы один кошелёк.");
   if (!geoResponse.ok)
@@ -472,7 +484,12 @@ export async function placeLiveOrders(
     throw Error(
       "Polymarket ограничивает торговлю для текущего местоположения. Заявки не отправлены.",
     );
-  const results: { walletId: string; orderId?: string; error?: string }[] = [];
+  const results: {
+    walletId: string;
+    orderId?: string;
+    error?: string;
+    uncertain?: boolean;
+  }[] = [];
   const levels = request.side === "Buy" ? limitBook.asks : limitBook.bids;
   const prices = levels
     .map((level) => Number(level.price))
@@ -501,7 +518,8 @@ export async function placeLiveOrders(
     throw Error(
       `Цена должна соответствовать шагу рынка ${limitBook.tickSize}. Измените её в форме и проверьте заявку заново.`,
     );
-  for (const allocation of request.allocations) {
+  const seenWallets = new Set<string>();
+  const allocations = request.allocations.map((allocation) => {
     const wallet = state.wallets.find((w) => w.id === allocation.walletId);
     if (!wallet || wallet.archived || !wallet.enabled)
       throw Error("Выберите активный кошелёк.");
@@ -509,96 +527,171 @@ export async function placeLiveOrders(
       throw Error("Введите положительную сумму для каждого кошелька.");
     if (allocation.amount > state.settings.maxOrder)
       throw Error("Сумма превышает лимит одной заявки.");
-    try {
-      const size =
-        request.type === "Limit"
-          ? request.side === "Buy"
-            ? queueSize(
-                String(allocation.amount),
-                String(request.limitPrice),
-                Number(limitBook!.minOrderSize),
-              ).size
-            : String(allocation.amount)
-          : undefined;
-      if (
-        request.type === "Limit" &&
-        request.side === "Sell" &&
-        (!/^\d+(\.\d{1,2})?$/.test(size!) ||
-          Number(size) < Number(limitBook!.minOrderSize))
-      )
-        throw Error(
-          `Укажите минимум ${limitBook!.minOrderSize} долей с точностью до 2 знаков.`,
-        );
-      const [, client] = await Promise.all([
-        requireReady(wallet),
-        forWallet(wallet),
-      ]);
-      if (request.side === "Buy" && (await client.fetchClosedOnlyMode()))
-        throw Error(
-          "Polymarket разрешает этому счёту только закрытие позиций.",
-        );
-      const orderType = request.tif === "FOK" ? OrderType.FOK : OrderType.FAK;
-      progress(wallet.id, "Отправляем в Polymarket");
-      const response =
-        request.type === "Limit"
-          ? await client.placeLimitOrder({
-              assetId: outcome.tokenId,
-              side: request.side === "Buy" ? OrderSide.BUY : OrderSide.SELL,
-              price: request.limitPrice,
-              size: size!,
-              ...(request.expires
-                ? { expiration: Math.floor(Date.parse(request.expires) / 1000) }
-                : {}),
-            })
-          : request.side === "Buy"
-            ? await client.placeMarketOrder({
-                assetId: outcome.tokenId,
-                side: OrderSide.BUY,
-                amount: allocation.amount,
-                maxSpend: allocation.amount,
-                maxPrice: protection!,
-                orderType,
-              })
-            : await client.placeMarketOrder({
-                assetId: outcome.tokenId,
-                side: OrderSide.SELL,
-                shares: allocation.amount,
-                minPrice: protection!,
-                orderType,
-              });
-      if (!response.ok) throw Error(response.message);
-      rememberOrderRead(wallet.id, response.orderId);
-      progress(
-        wallet.id,
-        "Принято Polymarket — проверяем исполнение",
-        response.orderId,
-      );
-      const receipt = {
-        walletId: wallet.id,
-        orderId: response.orderId,
-        error: undefined as string | undefined,
-      };
-      results.push(receipt);
-      // Persist a result only after the server independently reads it from the venue.
+    if (seenWallets.has(wallet.id))
+      throw Error("Каждый кошелёк должен быть выбран только один раз.");
+    seenWallets.add(wallet.id);
+    return { allocation, wallet };
+  });
+  const verifications: (() => Promise<void>)[] = [];
+  // Bound requests independently: venue acceptance must not wait for another account's indexing.
+  async function parallel(items: (() => Promise<void>)[]) {
+    let cursor = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(4, items.length) }, async () => {
+        while (cursor < items.length) {
+          const index = cursor++;
+          await items[index]();
+        }
+      }),
+    );
+  }
+  await parallel(
+    allocations.map(({ allocation, wallet }, index) => async () => {
+      let posting = false,
+        explicitlyRejected = false;
       try {
-        await syncWallet(wallet, true, [response.orderId], request.id, client);
-      } catch {
+        if (sessionEpoch !== walletSessionEpoch())
+          throw Error("Сеанс завершён. Новые заявки не отправлены.");
+        const size =
+          request.type === "Limit"
+            ? request.side === "Buy"
+              ? queueSize(
+                  String(allocation.amount),
+                  String(request.limitPrice),
+                  Number(limitBook!.minOrderSize),
+                ).size
+              : String(allocation.amount)
+            : undefined;
+        if (
+          request.type === "Limit" &&
+          request.side === "Sell" &&
+          (!/^\d+(\.\d{1,2})?$/.test(size!) ||
+            Number(size) < Number(limitBook!.minOrderSize))
+        )
+          throw Error(
+            `Укажите минимум ${limitBook!.minOrderSize} долей с точностью до 2 знаков.`,
+          );
+        const [, client] = await Promise.all([
+          requireReady(wallet),
+          forWallet(wallet),
+        ]);
+        if (
+          request.side === "Buy" &&
+          (await client.fetchClosedOnlyMode({
+            signal: AbortSignal.timeout(12000),
+            timeout: 12000,
+            retries: 0,
+          }))
+        )
+          throw Error(
+            "Polymarket разрешает этому счёту только закрытие позиций.",
+          );
+        const orderType = request.tif === "FOK" ? OrderType.FOK : OrderType.FAK;
+        if (sessionEpoch !== walletSessionEpoch())
+          throw Error("Сеанс завершён. Новые заявки не отправлены.");
+        progress(wallet.id, "Отправляем в Polymarket");
+        posting = true;
+        const response =
+          request.type === "Limit"
+            ? await client.placeLimitOrder({
+                assetId: liveTokenId,
+                side: request.side === "Buy" ? OrderSide.BUY : OrderSide.SELL,
+                price: request.limitPrice,
+                size: size!,
+                ...(request.expires
+                  ? {
+                      expiration: Math.floor(
+                        Date.parse(request.expires) / 1000,
+                      ),
+                    }
+                  : {}),
+              })
+            : request.side === "Buy"
+              ? await client.placeMarketOrder({
+                  assetId: liveTokenId,
+                  side: OrderSide.BUY,
+                  amount: allocation.amount,
+                  maxSpend: allocation.amount,
+                  maxPrice: protection!,
+                  orderType,
+                })
+              : await client.placeMarketOrder({
+                  assetId: liveTokenId,
+                  side: OrderSide.SELL,
+                  shares: allocation.amount,
+                  minPrice: protection!,
+                  orderType,
+                });
+        if (!response.ok) {
+          explicitlyRejected = true;
+          throw Error(response.message);
+        }
+        rememberOrderRead(wallet.id, response.orderId);
         progress(
           wallet.id,
-          "Статус уточняется — повторять заявку не нужно",
+          "Принято Polymarket — проверяем исполнение",
           response.orderId,
         );
-        receipt.error =
-          "Polymarket принял заявку. Статус ещё обновляется — не отправляйте её повторно. Проверьте раздел «Заявки».";
+        const receipt = {
+          walletId: wallet.id,
+          orderId: response.orderId,
+          error: undefined as string | undefined,
+        };
+        results[index] = receipt;
+        // Persist a result only after the server independently reads it from the venue.
+        verifications.push(async () => {
+          try {
+            if (sessionEpoch !== walletSessionEpoch()) return;
+            await syncWallet(
+              wallet,
+              true,
+              [response.orderId],
+              request.id,
+              client,
+            );
+            if (sessionEpoch === walletSessionEpoch())
+              await options.onVerified?.();
+          } catch {
+            progress(
+              wallet.id,
+              "Статус уточняется — повторять заявку не нужно",
+              response.orderId,
+            );
+            if (!options.backgroundVerification)
+              receipt.error =
+                "Polymarket принял заявку. Статус ещё обновляется — не отправляйте её повторно. Проверьте раздел «Заявки».";
+          }
+        });
+      } catch (error) {
+        const name = error instanceof Error ? error.name : "";
+        const knownRejection =
+          /^(SigningError|CancelledSigningError|UserInputError|RequestRejectedError|RateLimitError|InsufficientLiquidityError|TransactionFailedError)$/.test(
+            name,
+          );
+        if (posting && !explicitlyRejected && !knownRejection) {
+          const message =
+            "Ответ Polymarket не получен. Не повторяйте заявку: проверьте её на Polymarket и обновите страницу перед повторной отправкой.";
+          markUncertainTradeProgress(request.id, wallet.id, message);
+          progress(wallet.id, message);
+          results[index] = {
+            walletId: wallet.id,
+            error: message,
+            uncertain: true,
+          };
+        } else {
+          results[index] = {
+            walletId: wallet.id,
+            error:
+              error instanceof Error ? error.message : "Заявка не отправлена.",
+          };
+        }
       }
-    } catch (error) {
-      results.push({
-        walletId: wallet.id,
-        error: error instanceof Error ? error.message : "Заявка не отправлена.",
-      });
-    }
-  }
-  if (!results.some((r) => r.orderId))
+    }),
+  );
+  if (options.backgroundVerification)
+    void parallel(verifications).catch(() => {});
+  else await parallel(verifications);
+  if (!results.some((r) => r.orderId || r.uncertain))
     throw Error(
       results
         .map((r) => r.error)

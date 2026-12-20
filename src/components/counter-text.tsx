@@ -50,33 +50,36 @@ const RollingDigits = memo(function RollingDigits({ text }: { text: string }) {
     const before = last.current;
     last.current = entered ? text : null;
     if (
-      before === null ||
       !entered ||
       !animate ||
       before === text ||
       typeof next.animate !== "function"
     )
       return;
-    old.textContent = before ?? "";
+    const entering = before === null;
+    const timing = entering
+      ? { ...rollTiming, duration: 420, delay: 40, fill: "backwards" as const }
+      : rollTiming;
+    old.textContent = before ?? "0";
+    root.dataset.counterMotion = entering ? "entry" : "update";
     const animations = [
       next.animate(
         [
           { transform: "translateY(.32em)", opacity: 0 },
           { transform: "translateY(0)", opacity: 1 },
         ],
-        rollTiming,
+        timing,
       ),
     ];
-    if (before !== null)
-      animations.push(
-        old.animate(
-          [
-            { transform: "translateY(0)", opacity: 1 },
-            { transform: "translateY(-.32em)", opacity: 0 },
-          ],
-          rollTiming,
-        ),
-      );
+    animations.push(
+      old.animate(
+        [
+          { transform: "translateY(0)", opacity: 1 },
+          { transform: "translateY(-.32em)", opacity: 0 },
+        ],
+        timing,
+      ),
+    );
     let active = true;
     root.dispatchEvent(new Event("animationsstart", { bubbles: true }));
     Promise.all(animations.map((animation) => animation.finished))

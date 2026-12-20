@@ -1528,21 +1528,6 @@ body {
   margin-top: 16px;
   border-radius: 14px;
 }
-.activity-panel {
-  overflow: hidden;
-  border-radius: 14px;
-}
-.activity-panel > .filter-bar {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) 200px 200px;
-  gap: 10px;
-  padding: 14px 18px;
-  background: var(--surface-inset);
-}
-.activity-panel > .filter-bar .search-box {
-  width: 100%;
-  min-width: 0;
-}
 .activity-timeline {
   padding: 0 18px 12px;
 }
@@ -1793,8 +1778,8 @@ body {
 }
 .search-box:focus-within {
   outline: none;
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
 .search-box input:focus-visible {
   outline: none;

@@ -1,0 +1,19 @@
+/* A clipped portal keeps the moving surface out of table layout and scroll extents. */
+.smooth-list-portal {
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+  border-radius: 8px;
+}
+.smooth-list-highlight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border-radius: 8px;
+  background: rgb(27 39 59 / 0.055);
+  pointer-events: none;
+}

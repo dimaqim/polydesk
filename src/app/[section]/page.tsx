@@ -20,5 +20,6 @@ export default async function Section({
   if (section === "settings") redirect("/");
   if (!sections.includes(section)) notFound();
   if (section === "orders") redirect("/positions");
+  if (section === "activity") redirect("/positions#journal");
   return null;
 }

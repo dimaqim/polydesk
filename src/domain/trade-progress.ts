@@ -10,6 +10,7 @@ export interface TradeProgressEntry {
   message: string;
   orderId?: string;
   failed?: boolean;
+  uncertain?: boolean;
 }
 const empty: TradeProgressEntry[] = [];
 let snapshot = empty;
@@ -67,10 +68,30 @@ export function updateTradeProgress(
     ),
   );
 }
-export function failTradeProgress(requestId: string, message: string) {
+export function markUncertainTradeProgress(
+  requestId: string,
+  walletId: string,
+  message: string,
+) {
+  emit(
+    snapshot.map((entry) =>
+      entry.requestId === requestId && entry.walletId === walletId
+        ? { ...entry, message, uncertain: true, failed: false }
+        : entry,
+    ),
+  );
+}
+export function failTradeProgress(
+  requestId: string,
+  message: string,
+  walletId?: string,
+) {
   emit(
     snapshot.map((e) =>
-      e.requestId === requestId && !e.orderId
+      e.requestId === requestId &&
+      !e.orderId &&
+      !e.uncertain &&
+      (!walletId || e.walletId === walletId)
         ? { ...e, message, failed: true }
         : e,
     ),

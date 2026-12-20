@@ -39,7 +39,6 @@
   --capital-shadow: none;
   --nav-shadow: none;
   --overlay: #19252759;
-  --focus-ring: #3159d3;
   --shadow: 0 12px 32px #1b253226, 0 2px 6px #1b253210;
   --shadow-tooltip: 0 4px 20px #17244810, 0 1px 3px #1724480b;
   --duration-quick: 120ms;
@@ -110,9 +109,19 @@ textarea {
 button:active:not(:disabled) {
   transform: none;
 }
+/* Keyboard focus changes the surface, never adds an external rectangular ring. */
+:focus {
+  outline: none;
+}
 :focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: none;
+  background-color: var(--surface-inset);
+  filter: brightness(0.92);
+}
+a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .counter-text,
 .financial-value,
@@ -282,8 +291,9 @@ textarea.input {
 .input:focus,
 .input:focus-visible,
 textarea.input:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-color: var(--border-strong);
+  background: var(--surface-inset);
+  box-shadow: none;
   outline: none;
 }
 .input[aria-invalid="true"] {
@@ -328,8 +338,9 @@ textarea.input:focus-visible {
   padding: 0;
 }
 .search-box:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-color: var(--border-strong);
+  background: var(--surface-inset);
+  box-shadow: none;
 }
 .search-box input:focus-visible {
   outline: none;
@@ -342,8 +353,9 @@ textarea.input:focus-visible {
   gap: 8px;
 }
 .styled-select-trigger[data-state="open"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-color: var(--border-strong);
+  background: var(--surface-inset);
+  box-shadow: none;
 }
 .styled-select-content,
 .dropdown {
@@ -447,6 +459,10 @@ textarea.input:focus-visible {
 .trade-choices[aria-label="Исход"] strong {
   font-size: 13px;
   font-weight: 500;
+}
+.check:has(input:focus-visible) {
+  background: var(--surface-inset);
+  border-radius: 4px;
 }
 .check > span,
 .wallet-choice-check {
@@ -930,9 +946,6 @@ td small,
     background: var(--accent-soft);
   }
   .catalog-event-toggle:hover {
-    background: var(--surface-inset);
-  }
-  .catalog-row:not(.active):hover {
     background: var(--surface-inset);
   }
   .catalog-row > .catalog-item:hover {

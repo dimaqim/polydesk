@@ -46,10 +46,6 @@
   padding: 12px 0;
   font-weight: 600;
 }
-.wallet-setup summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
 .wallet-session-row {
   display: flex;
   align-items: center;
@@ -115,8 +111,7 @@
 .bridge-account-row strong {
   font-size: 15px;
 }
-.bridge-account-row small,
-.bridge-history-item small {
+.bridge-account-row small {
   font-size: 13px;
   color: var(--muted);
 }
@@ -146,23 +141,6 @@
   padding: 24px;
   margin-top: 24px;
 }
-.bridge-history-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--border);
-  align-items: center;
-}
-.bridge-history-item > div {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-}
-.bridge-history-item code {
-  overflow-wrap: anywhere;
-  font-size: 12px;
-}
 @media (max-width: 900px) {
   .bridge-workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -179,9 +157,6 @@
   }
   .bridge-account-row .field {
     grid-column: 2;
-  }
-  .bridge-history-item {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

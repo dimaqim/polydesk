@@ -24,7 +24,7 @@ export async function bridgeRequest(
     throw Error(
       response.status === 429
         ? "Мост ограничил запросы. Повторите позже."
-        : "Мост Polymarket временно недоступен. Средства не отправлены.",
+        : "Мост Polymarket временно недоступен. Повторите проверку статуса.",
     );
   }
   return response.json();

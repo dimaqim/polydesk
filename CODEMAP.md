@@ -17,12 +17,17 @@
 | Форма покупки/продажи, предварительная проверка | `src/components/trade-composer.tsx` |
 | Матч и карты в каталоге | `src/components/trade-catalog.tsx` |
 | Мои ставки, вкладки и действия продажи/отмены | `src/components/bets.tsx`, `trade-activity.tsx` |
-| Вкладка, открываемая ссылкой из обзора | `src/components/use-deal-tab.ts` (`#holdings`, `#orders`, `#executions`) |
+| Вкладка, открываемая ссылкой из обзора | `src/components/use-deal-tab.ts` (`#holdings`, `#orders`, `#executions`, `#journal`) |
 | Таблицы заявок, текущих долей и исполнений | `src/components/deal-tables.tsx`, `src/styles/deals.css` |
 | История реальных покупок/продаж | `src/components/use-venue-executions.ts`, `src/app/api/wallets/executions/route.ts` |
-| Переводы | `src/components/bridge-funding.tsx`, `src/lib/bridge.ts` |
-| Журнал и разрешение связей с рынком/кошельком | `src/components/activity.tsx`, `src/domain/activity-context.ts` |
+| Переводы, форма и автоматическая сверка | `src/components/bridge-funding.tsx`, `src/lib/bridge.ts` |
+| Журнал переводов: колонки и действия | `src/components/bridge-history.tsx`, `src/styles/bridge-history.css` |
+| Проверка этапов моста и фактического зачисления | `src/domain/bridge-settlement.ts`, `src/app/api/bridge/route.ts`; `BridgeCompleted` не финальный статус |
+| Общая плавная подсветка строк и списков | `src/components/use-list-hover.ts`, `src/styles/list-hover.css` — один элемент на список, без React-рендера при наведении |
+| Журнал — четвёртая вкладка «Моих ставок», фильтры/сортировка/карточка события | `src/components/activity.tsx`, `src/domain/activity-context.ts` |
 | Кнопки, диалоги, списки, статусы | `src/components/ui.tsx`, `segmented-control.tsx`, `trade-choices.tsx` |
+| Появление блоков при открытии страницы | `src/styles/page-motion.css` — CSS transform/opacity, без задержки действий |
+| Прокрутка цифр при появлении/смене значения | `src/components/counter-text.tsx` — Web Animations API, без React-обновлений на каждом кадре |
 | Шрифты | `src/app/layout.tsx`, четыре WOFF2 в `src/app/fonts/` |
 | Токены, кнопки и состояния элементов | `src/styles/theme.css` |
 | Общая читаемость и мобильная компоновка | `src/styles/readability.css` |
@@ -39,6 +44,8 @@
 | Расчёт доступного баланса, резерва и портфеля | `src/domain/portfolio.ts` |
 | Предварительная оценка заявки; **не исполнение** | `src/domain/order-estimate.ts` |
 | Реальная отправка/отмена через официальный SDK | `src/domain/live-wallet.ts` |
+| Принятие заявок на нескольких счетах и защита от повторной отправки | `live-wallet.ts`, `trade-progress.ts`: максимум 4 параллельные отправки; сверка отдельно, неопределённый ответ сохраняет блокировку |
+| Балансы владельцев MetaMask и смена подключений | `src/components/metamask-balance.tsx`, `src/lib/metamask-balances.ts`; перечитываются при смене адресов, без перезапуска на котировках |
 | Публичные котировки: WebSocket, быстрый резерв, повторное подключение | `src/domain/market-feed.ts` |
 | Разбор снимков и дельт стакана | `src/domain/market-stream.ts` |
 | React-подключение подписки на матч и карты | `src/components/use-market-stream.ts` |
@@ -67,6 +74,7 @@ npm run format:check
 npm run build
 npm run check:secrets
 DESKTOP_ONLY=1 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e -- --grep 'empty accounts render|four-account trading management'
+PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test e2e/scale.spec.ts
 ```
 
 Для браузерных тестов сначала запустите production build через `npm run start -- --port 3001`. Они используют отдельные временные Supabase Auth/workspace записи и удаляют их. Финансовые сценарии интерфейса подменяют GET-ответы; реальные покупки, продажи и отмены не выполняются.
@@ -82,3 +90,5 @@ DESKTOP_ONLY=1 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e -- --g
 Стили компонентов — в одноимённых таблице файлах. Не добавляйте новый override поверх старого для заменённого блока: удаляйте прежние селекторы. Данные для браузерной проверки разрешены только в mock GET-ответах `e2e/cloud.spec.ts`, не в приложении и не в production-базе.
 
 Пустые состояния сделок — `NoDeals` в `deal-tables.tsx`: значок и короткая надпись без CTA. Ширины таблиц заданы в `deals.css`, длинные названия переносятся внутри первой колонки. Проверка переполнения: заполненный desktop-сценарий в `e2e/cloud.spec.ts`. Список кошельков показывает только действующие подключения; повторное добавление ранее отключённого адреса восстанавливает его через `ConnectWallet`, отдельного экрана архива нет.
+
+Отдельного пункта журнала в меню нет. Старый `/activity` перенаправляет на `/positions#journal`; компонент `ActivityLog` встраивается без вложенной панели. Встроенные «Мои сделки» на торговле сохраняют три торговые вкладки.
