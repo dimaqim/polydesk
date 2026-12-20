@@ -19,6 +19,7 @@ import {
 import type { SessionKey } from "@polymarket/client";
 import {
   Check,
+  ChevronDown,
   ExternalLink,
   KeyRound,
   RefreshCw,
@@ -35,11 +36,10 @@ import { ConnectWallet } from "./connect-wallet";
 import {
   Badge,
   Button,
-  DetailRow,
   ErrorMessage,
   Field,
-  InfoTip,
   Input,
+  IconButton,
   Modal,
   accessDeadline,
   shortAddress,
@@ -61,7 +61,7 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
   const [sessions, setSessions] = useState<SessionKey[] | null>(null);
   const [add, setAdd] = useState(false);
   const [forget, setForget] = useState(false);
-  const keyField = useRef<HTMLDivElement>(null);
+  const keyField = useRef<HTMLDetailsElement>(null);
   const sessionHelpId = useId();
   const owner = ownerClients.get(wallet.tradingWalletAddress.toLowerCase());
   const gasless = relayerOwners.has(wallet.tradingWalletAddress.toLowerCase());
@@ -81,17 +81,14 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
         connected: !!session?.persistent,
       });
   const sessionHelp = {
-    check: "Сначала проверим тип счёта и выданные разрешения.",
-    connect:
-      "Один раз подключите владельца и Relayer API Key, чтобы создать постоянный торговый доступ. После сохранения обновление страницы не потребует повторного подключения.",
+    check: "Проверим тип счёта и разрешения.",
+    connect: "Подключите владельца и Relayer API Key для первой настройки.",
     verify:
-      "Подключение есть. Следующий шаг — подтвердить, что выбранный аккаунт MetaMask управляет этим счётом.",
-    approve:
-      "Владелец подключён. Следующий шаг — выдать контрактам Polymarket торговые разрешения.",
+      "Подтвердите, что выбранный аккаунт MetaMask управляет этим счётом.",
+    approve: "Разрешите контрактам Polymarket выполнять торговые операции.",
     authorize:
-      "Разрешите торговлю один раз. Доступ сохранится в вашем аккаунте и восстановится при следующем входе без MetaMask.",
-    connected:
-      "Постоянный торговый доступ подключён. Покупки, продажи и отмена своих заявок не требуют MetaMask.",
+      "Один раз подтвердите доступ. Он восстановится при следующем входе без MetaMask.",
+    connected: "Покупки, продажи и отмена своих заявок работают без MetaMask.",
   }[sessionStep];
   async function refresh(signal?: AbortSignal) {
     const r = await fetch(
@@ -133,250 +130,281 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
       aria-busy={!!busy}
     >
       <div className="wallet-setup-heading">
-        <ShieldCheck size={20} />
-        <h3>Доступ к торговле</h3>
-        <Badge
-          tone={ready?.verified && ready?.approved ? "positive" : "neutral"}
+        <div className="wallet-setup-title">
+          <ShieldCheck size={19} aria-hidden="true" />
+          <h3>Доступ к торговле</h3>
+          <Badge
+            tone={
+              session?.persistent || (ready?.verified && ready?.approved)
+                ? "positive"
+                : "neutral"
+            }
+          >
+            {session?.persistent
+              ? "Подключён"
+              : ready?.verified && ready?.approved
+                ? "Разрешения готовы"
+                : !ready
+                  ? "Проверяем…"
+                  : "Нужна настройка"}
+          </Badge>
+        </div>
+        <IconButton
+          label="Проверить готовность"
+          disabled={!!busy}
+          onClick={() =>
+            action("Проверяем…", (api) => api.restoreSavedTrading(wallet))
+          }
         >
-          {ready?.verified && ready?.approved
-            ? "Разрешения готовы"
-            : !ready
-              ? session?.persistent
-                ? "Доступ восстановлен, проверяем разрешения"
-                : "Проверяем разрешения…"
-              : "Требуется настройка"}
-        </Badge>
+          <RefreshCw size={17} />
+        </IconButton>
       </div>
       {restoring && !session && (
-        <p role="status">Восстанавливаем сохранённый торговый доступ…</p>
+        <p className="wallet-setup-note" role="status">
+          Восстанавливаем сохранённый доступ…
+        </p>
       )}
       {session?.persistent && (
-        <div className="wallet-session-help">
-          <strong>Постоянный торговый доступ включён</strong>
-          <div className="session-deadline">
-            До {accessDeadline(session.session.validUntil)}{" "}
-            <InfoTip label="О постоянном доступе">
-              Восстанавливается после обновления и входа. Покупки, продажи и
-              отмена собственных заявок выполняются без MetaMask. Торговый ключ
-              не разрешает вывод: его отдельно подтверждает владелец.
-            </InfoTip>
+        <div className="wallet-access-summary">
+          <div>
+            <strong>Торговля без MetaMask</strong>
+            <span>
+              Действует до {accessDeadline(session.session.validUntil)}
+            </span>
+            <p>
+              Доступ восстановится после входа. Вывод средств отдельно
+              подтверждает владелец.
+            </p>
           </div>
-          <Button disabled={!!busy} onClick={() => setForget(true)}>
+          <Button
+            variant="ghost"
+            disabled={!!busy}
+            onClick={() => setForget(true)}
+          >
             Отключить автоподключение
           </Button>
         </div>
       )}
       <ErrorMessage>{savedError}</ErrorMessage>
-      <details open={!session?.persistent}>
-        <summary>Подключение владельца и управление разрешениями</summary>
+      <details className="wallet-access-details" open={!session?.persistent}>
+        <summary>
+          <span>Владелец и разрешения</span>
+          <ChevronDown size={17} aria-hidden="true" />
+        </summary>
         <div className="wallet-owner-settings">
-          <DetailRow label="Тип счёта">
-            {ready?.walletTypeName ?? "Проверяем…"}
-          </DetailRow>
-          <Button
-            disabled={!!busy}
-            onClick={() =>
-              action("Выберите владельца в MetaMask…", async () => {
-                await chooseWalletAccount();
-                await requireWalletAccount(wallet.signerAddress);
-              })
-            }
-          >
-            Выбрать владельца в MetaMask
-          </Button>
-          <DetailRow label="Владелец подтверждён">
-            {ready?.verified ? <Check size={18} aria-label="Да" /> : "Нет"}
-          </DetailRow>
-          <DetailRow label="Торговые разрешения">
-            {ready?.approved ? "Выданы" : "Не подтверждены"}
-          </DetailRow>
-          <div className="address-box">
-            <span>Адрес Polymarket</span>
-            <code>{wallet.tradingWalletAddress}</code>
-            <span>Владелец MetaMask</span>
-            <code>{wallet.signerAddress || "Не подключён"}</code>
-          </div>
-          <div ref={keyField} className="wallet-key-field">
-            <Field label="Relayer API Key владельца">
-              <Input
-                disabled={!!busy || !ready || !!ready.reason}
-                type="password"
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                maxLength={300}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Для первой настройки"
-              />
-            </Field>
-          </div>
-          {!ready?.reason && (
-            <>
+          <dl className="wallet-access-facts">
+            <div>
+              <dt>Тип счёта</dt>
+              <dd>{ready?.walletTypeName ?? "Проверяем…"}</dd>
+            </div>
+            <div>
+              <dt>Владелец</dt>
+              <dd className={ready?.verified ? "positive" : ""}>
+                {ready?.verified && <Check size={15} aria-hidden="true" />}
+                {ready?.verified ? "Подтверждён" : "Не подтверждён"}
+              </dd>
+            </div>
+            <div>
+              <dt>Разрешения</dt>
+              <dd className={ready?.approved ? "positive" : ""}>
+                {ready?.approved && <Check size={15} aria-hidden="true" />}
+                {ready?.approved ? "Выданы" : "Не выданы"}
+              </dd>
+            </div>
+          </dl>
+          <dl className="wallet-access-addresses">
+            <div>
+              <dt>Счёт Polymarket</dt>
+              <dd>
+                <code title={wallet.tradingWalletAddress}>
+                  {shortAddress(wallet.tradingWalletAddress)}
+                </code>
+              </dd>
+            </div>
+            <div>
+              <dt>Владелец MetaMask</dt>
+              <dd>
+                <code title={wallet.signerAddress || undefined}>
+                  {wallet.signerAddress
+                    ? shortAddress(wallet.signerAddress)
+                    : "Не подключён"}
+                </code>
+              </dd>
+            </div>
+          </dl>
+          <div className="wallet-access-owner-actions">
+            <Button
+              disabled={!!busy}
+              onClick={() =>
+                action("Выберите владельца в MetaMask…", async () => {
+                  await chooseWalletAccount();
+                  await requireWalletAccount(wallet.signerAddress);
+                })
+              }
+            >
+              Выбрать владельца в MetaMask
+            </Button>
+            {!ready?.reason && !ready?.verified && (
               <Button
-                variant="primary"
-                disabled={!!busy || restoring || (!key.trim() && !pendingSave)}
-                onClick={() =>
-                  action(
-                    "Подключение…",
-                    (api) =>
-                      ready?.walletType === 3
-                        ? api.setupPersistentTrading(wallet, key)
-                        : api.setupAccount(wallet, key),
-                    true,
-                  )
-                }
-              >
-                <KeyRound size={16} />
-                {pendingSave
-                  ? "Сохранить доступ повторно"
-                  : ready?.walletType === 3
-                    ? "Подключить постоянную торговлю"
-                    : owner
-                      ? "Переподключить владельца"
-                      : ready?.deployed
-                        ? "Подтвердить владельца и подключить"
-                        : "Активировать счёт и подключить"}
-              </Button>
-              <InfoTip label="О настройке торговли">
-                Relayer API Key используется при настройке и не сохраняется.
-                Отдельный ключ только для торговли хранится на сервере в
-                зашифрованном виде. После входа в ваш аккаунт PolyDesk торговля
-                подключается автоматически. При первой настройке подтвердите
-                запросы MetaMask; уже выданные разрешения повторно не
-                запрашиваются.
-              </InfoTip>
-            </>
-          )}
-          {ready?.reason ? (
-            <>
-              <p className="muted">
-                {ready.reason} Подключённый Main можно использовать как источник
-                средств в «Переводах».
-              </p>
-              <Button onClick={() => setAdd(true)}>
-                Добавить правильный аккаунт Polymarket
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                disabled={!!busy || !ready?.deployed || ready.verified}
+                disabled={!!busy || !ready?.deployed}
                 onClick={() =>
                   action("Подтвердите владельца в MetaMask…", (api) =>
                     api.confirmWalletOwner(wallet),
                   )
                 }
               >
-                Подтвердить владельца для пополнения
+                Подтвердить для пополнения
               </Button>
-              <InfoTip label="О настройке торговли">
-                Для пополнения достаточно подтверждения владельца. Relayer API
-                Key нужен для начальной настройки торгового доступа; Main
-                API-ключ не нужен.
-              </InfoTip>
-              <InfoTip label="О настройке торговли">
-                Выберите в MetaMask владельца этого счёта. На Polymarket
-                откройте «Настройки → API Keys → Relayer API Keys». Signer
-                Address ключа должен совпадать с адресом владельца выше.
-              </InfoTip>
-              <a
-                className="text-link"
-                href="https://polymarket.com/settings?tab=api-keys"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Открыть настройки Polymarket <ExternalLink size={14} />
-              </a>
-              <Button
-                disabled={
-                  !!busy ||
-                  !owner ||
-                  !gasless ||
-                  !ready?.verified ||
-                  ready.approved
-                }
-                onClick={() =>
-                  action("Разрешения…", (api) => api.approveAccount(wallet))
-                }
-              >
-                Выдать торговые разрешения
+            )}
+          </div>
+          {!ready?.reason && !ready?.verified && (
+            <p className="wallet-setup-note">
+              Для пополнения достаточно подтверждения владельца. Relayer API Key
+              для Main не нужен.
+            </p>
+          )}
+          {ready?.reason ? (
+            <div className="wallet-access-section">
+              <p className="wallet-setup-note">
+                {ready.reason} Main можно использовать как источник средств в
+                «Переводах».
+              </p>
+              <Button onClick={() => setAdd(true)}>
+                Добавить правильный аккаунт Polymarket
               </Button>
-              {ready?.walletType === 3 && (
-                <>
-                  <div className="wallet-setup-heading">
-                    <h3>Торговля без подтверждений MetaMask</h3>
-                    <Badge tone={session?.persistent ? "positive" : "neutral"}>
-                      {session?.persistent
-                        ? "Постоянный доступ"
-                        : "Не сохранено"}
-                    </Badge>
-                  </div>
-                  <InfoTip label="О настройке торговли">
-                    Один раз разрешите торговлю для этого счёта. Последующие
-                    покупки, продажи и отмена собственных заявок подписываются
-                    без новых окон MetaMask. Доступ сохраняется после закрытия и
-                    обновления страницы и действует до 180 дней, пока вы его не
-                    отзовёте. Вывод средств требует владельца и отдельного
-                    подтверждения.
-                  </InfoTip>
-                  <Button
-                    disabled={!!busy || restoring || !!session?.persistent}
-                    aria-describedby={sessionHelpId}
-                    onClick={() => {
-                      if (sessionStep === "connect") {
-                        keyField.current?.scrollIntoView({ block: "center" });
-                        keyField.current
-                          ?.querySelector("input")
-                          ?.focus({ preventScroll: true });
-                      } else if (sessionStep === "check")
-                        void action("Проверяем…", () => refresh());
-                      else if (sessionStep === "verify")
-                        void action(
-                          "Подтвердите владельца в MetaMask…",
-                          (api) => api.confirmWalletOwner(wallet),
-                        );
-                      else if (sessionStep === "approve")
-                        void action("Разрешения…", (api) =>
-                          api.approveAccount(wallet),
-                        );
-                      else if (sessionStep === "authorize")
-                        void action("Разрешите сессию в MetaMask…", (api) =>
-                          api.authorizeTradingSession(wallet),
-                        );
-                    }}
-                  >
-                    {
-                      {
-                        check: "Проверить готовность счёта",
-                        connect: "Сначала подключить владельца и API-ключ",
-                        verify: "Подтвердить владельца",
-                        approve: "Выдать торговые разрешения",
-                        authorize: pendingSave
-                          ? "Сохранить доступ повторно"
-                          : "Включить постоянный торговый доступ",
-                        connected: "Постоянный торговый доступ подключён",
-                      }[sessionStep]
-                    }
-                  </Button>
-                  <p id={sessionHelpId} className="wallet-session-help">
-                    {sessionHelp}
+            </div>
+          ) : (
+            <>
+              <details
+                ref={keyField}
+                className="wallet-key-field"
+                open={(!owner && !session?.persistent) || pendingSave}
+              >
+                <summary>
+                  <span>Подключение и Relayer API Key</span>
+                  <ChevronDown size={17} aria-hidden="true" />
+                </summary>
+                <div className="wallet-access-section">
+                  <Field label="Relayer API Key владельца">
+                    <Input
+                      disabled={!!busy || !ready || !!ready.reason}
+                      type="password"
+                      value={key}
+                      onChange={(e) => setKey(e.target.value)}
+                      maxLength={300}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="Для первой настройки"
+                    />
+                  </Field>
+                  <p className="wallet-setup-note">
+                    Ключ используется только при настройке и не сохраняется.
                   </p>
                   <Button
-                    disabled={!!busy || !owner}
+                    variant="primary"
+                    disabled={
+                      !!busy || restoring || (!key.trim() && !pendingSave)
+                    }
                     onClick={() =>
-                      action("Обновление разрешений…", async (api) =>
-                        setSessions(await api.listTradingSessions(wallet)),
+                      action(
+                        "Подключение…",
+                        (api) =>
+                          ready?.walletType === 3
+                            ? api.setupPersistentTrading(wallet, key)
+                            : api.setupAccount(wallet, key),
+                        true,
                       )
                     }
                   >
-                    Показать разрешённые ключи
+                    <KeyRound size={16} />
+                    {pendingSave
+                      ? "Сохранить доступ повторно"
+                      : ready?.walletType === 3
+                        ? "Подключить постоянную торговлю"
+                        : owner
+                          ? "Переподключить владельца"
+                          : ready?.deployed
+                            ? "Подтвердить владельца и подключить"
+                            : "Активировать счёт и подключить"}
                   </Button>
+                  <details className="wallet-access-help">
+                    <summary>Где взять ключ и как хранится доступ</summary>
+                    <p>
+                      Выберите владельца этого счёта в MetaMask. В Polymarket
+                      откройте «Настройки → API Keys → Relayer API Keys». Signer
+                      Address ключа должен совпадать с адресом владельца выше.
+                    </p>
+                    <a
+                      className="text-link"
+                      href="https://polymarket.com/settings?tab=api-keys"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Открыть настройки Polymarket <ExternalLink size={14} />
+                    </a>
+                    <p>
+                      При первой настройке подтвердите запросы MetaMask.
+                      Выданные разрешения повторно не запрашиваются. Отдельный
+                      ключ только для торговли хранится на сервере в
+                      зашифрованном виде и восстанавливается после входа в
+                      PolyDesk.
+                    </p>
+                  </details>
+                </div>
+              </details>
+              {!ready?.approved && (
+                <div className="wallet-access-section">
+                  <Button
+                    disabled={!!busy || !owner || !gasless || !ready?.verified}
+                    onClick={() =>
+                      action("Разрешения…", (api) => api.approveAccount(wallet))
+                    }
+                  >
+                    Выдать торговые разрешения
+                  </Button>
+                  {(!owner || !gasless || !ready?.verified) && (
+                    <p className="wallet-setup-note">
+                      Сначала подключите владельца с API-ключом и подтвердите
+                      счёт.
+                    </p>
+                  )}
+                </div>
+              )}
+              {ready?.walletType === 3 && (
+                <div className="wallet-access-section wallet-access-keys">
+                  <div className="wallet-access-section-heading">
+                    <strong>Разрешённые ключи</strong>
+                    <Button
+                      disabled={!!busy || !owner}
+                      onClick={() =>
+                        action("Обновление разрешений…", async (api) =>
+                          setSessions(await api.listTradingSessions(wallet)),
+                        )
+                      }
+                    >
+                      Показать ключи
+                    </Button>
+                  </div>
+                  <p className="wallet-setup-note">
+                    Торговый ключ разрешает покупки, продажи и отмену своих
+                    заявок, но не вывод. Доступ действует до 180 дней или до
+                    отзыва.
+                  </p>
+                  {!owner && (
+                    <p className="wallet-setup-note">
+                      Для просмотра и отзыва ключей подключите владельца в
+                      MetaMask.
+                    </p>
+                  )}
+                  {sessions?.length === 0 && (
+                    <p className="wallet-setup-note">Разрешённых ключей нет.</p>
+                  )}
                   {sessions?.map((s) => (
                     <div className="wallet-session-row" key={s.address}>
                       <span>
-                        <code>{shortAddress(s.address)}</code>
+                        <code title={s.address}>{shortAddress(s.address)}</code>
                         <small>
-                          {s.scopes.join(", ")}, до{" "}
+                          {s.scopes.join(", ")} — до{" "}
                           {new Date(s.validUntil * 1000).toLocaleDateString(
                             "ru-RU",
                           )}
@@ -395,22 +423,60 @@ export function WalletSetup({ wallet }: { wallet: Wallet }) {
                       </Button>
                     </div>
                   ))}
-                </>
+                </div>
               )}
             </>
           )}
         </div>
       </details>
-      <Button
-        variant="ghost"
-        disabled={!!busy}
-        onClick={() =>
-          action("Проверяем…", (api) => api.restoreSavedTrading(wallet))
-        }
-      >
-        <RefreshCw size={15} />
-        Проверить готовность
-      </Button>
+      {!ready?.reason && ready?.walletType === 3 && !session?.persistent && (
+        <div className="wallet-access-next">
+          <p id={sessionHelpId} className="wallet-setup-note">
+            {sessionHelp}
+          </p>
+          <Button
+            variant="primary"
+            disabled={!!busy || restoring}
+            aria-describedby={sessionHelpId}
+            onClick={() => {
+              if (sessionStep === "connect") {
+                keyField.current
+                  ?.closest(".wallet-access-details")
+                  ?.setAttribute("open", "");
+                if (keyField.current) keyField.current.open = true;
+                keyField.current?.scrollIntoView({ block: "center" });
+                keyField.current
+                  ?.querySelector("input")
+                  ?.focus({ preventScroll: true });
+              } else if (sessionStep === "check")
+                void action("Проверяем…", () => refresh());
+              else if (sessionStep === "verify")
+                void action("Подтвердите владельца в MetaMask…", (api) =>
+                  api.confirmWalletOwner(wallet),
+                );
+              else if (sessionStep === "approve")
+                void action("Разрешения…", (api) => api.approveAccount(wallet));
+              else if (sessionStep === "authorize")
+                void action("Разрешите сессию в MetaMask…", (api) =>
+                  api.authorizeTradingSession(wallet),
+                );
+            }}
+          >
+            {
+              {
+                check: "Проверить готовность счёта",
+                connect: "Настроить торговый доступ",
+                verify: "Подтвердить владельца",
+                approve: "Выдать торговые разрешения",
+                authorize: pendingSave
+                  ? "Сохранить доступ повторно"
+                  : "Включить постоянный доступ",
+                connected: "Доступ подключён",
+              }[sessionStep]
+            }
+          </Button>
+        </div>
+      )}
       <Modal
         open={forget}
         onClose={() => setForget(false)}

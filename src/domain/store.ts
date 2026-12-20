@@ -463,7 +463,9 @@ export const useWorkspace = create<Store>((set, get) => {
           ...markets,
           ...current.markets.filter((m) => !incoming.has(m.id)),
         ],
-        hiddenMarkets: current.hiddenMarkets.filter((id) => id !== selectedId),
+        hiddenMarkets: current.hiddenMarkets.filter(
+          (id) => !selectedId || !incoming.has(id),
+        ),
       });
       data.markets = preserveLiveMarkets(current.markets, data.markets);
       // Background quote enrichment is transient. Persist only an explicit catalog edit.
@@ -544,6 +546,12 @@ export const useWorkspace = create<Store>((set, get) => {
           },
           {
             backgroundVerification: true,
+            canSubmit: (walletId) =>
+              epoch === session &&
+              get().data.wallets.some(
+                (wallet) =>
+                  wallet.id === walletId && !wallet.archived && wallet.enabled,
+              ),
             onVerified: async () => {
               if (epoch === session) await get().refresh();
             },
@@ -676,15 +684,27 @@ export const useWorkspace = create<Store>((set, get) => {
       const w = s.wallets.find((w) => w.id === id)!;
       if (w.archived)
         throw Error("Сначала восстановите удалённое подключение.");
+      const tradingChanged = w.enabled !== enabled;
       w.name = name.trim();
       w.enabled = enabled;
+      if (!enabled)
+        s.selectedWallets = s.selectedWallets.filter(
+          (walletId) => walletId !== id,
+        );
       log(s, {
         type: "Wallet Updated",
         walletId: id,
-        description: `${w.name} · ${enabled ? "Trading enabled" : "Trading disabled"}`,
+        description: `${w.name}: ${enabled ? "Trading enabled" : "Trading disabled"}`,
         status: "Completed",
       });
-      commit(s, "Wallet updated.");
+      commit(
+        s,
+        tradingChanged
+          ? enabled
+            ? "Торговля возобновлена."
+            : "Торговля на паузе. Открытые заявки сохранены."
+          : "Кошелёк сохранён.",
+      );
     },
     async removeWallets(ids, restore = false) {
       const epoch = session;

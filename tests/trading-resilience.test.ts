@@ -396,6 +396,49 @@ it("returns a single ambiguous submission for verification instead of throwing a
   expect(placements).toHaveLength(1);
 });
 
+it("honors a wallet pause during readiness and before untouched batch accounts without affecting accepted peers", async () => {
+  postDelay = 100;
+  const paused = new Set<string>();
+  const waiting = state.wallets[0].id;
+  const untouched = state.wallets.at(-1)!.id;
+  const readiness: string[] = [];
+  const originalFetch = fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/wallets/readiness")) {
+        const walletId = new URL(url, "http://localhost").searchParams.get(
+          "walletId",
+        )!;
+        readiness.push(walletId);
+        if (walletId === waiting)
+          await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return originalFetch(url, init);
+    }),
+  );
+  const pending = placeLiveOrders(state, request, undefined, {
+    canSubmit: (walletId) => !paused.has(walletId),
+  });
+  await vi.advanceTimersByTimeAsync(1);
+  paused.add(waiting);
+  paused.add(untouched);
+  await vi.advanceTimersByTimeAsync(2000);
+  const receipts = await pending;
+  expect(placements).toHaveLength(18);
+  expect(placements.some((entry) => paused.has(entry.walletId))).toBe(false);
+  expect(readiness).toContain(waiting);
+  expect(readiness).not.toContain(untouched);
+  expect(receipts.filter((receipt) => receipt.orderId)).toHaveLength(18);
+  expect(receipts.filter((receipt) => receipt.uncertain)).toHaveLength(0);
+  for (const walletId of paused)
+    expect(
+      receipts.find((receipt) => receipt.walletId === walletId),
+    ).toMatchObject({
+      error: expect.stringContaining("приостановлена"),
+    });
+});
+
 it("returns twenty accepted receipts without waiting for delayed background verification", async () => {
   readDelay = 5000;
   const onVerified = vi.fn(async () => {});

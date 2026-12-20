@@ -9,10 +9,12 @@
 | Меню, маршруты, общий каркас | `src/components/terminal.tsx` |
 | Обзор | `src/components/overview.tsx` |
 | Кошельки, поиск, добавление/удаление, карточка кошелька | `src/components/wallets.tsx` |
+| Настройка доступа: владелец, разрешения, торговые ключи | `src/components/wallet-setup.tsx`, `src/styles/wallet-setup.css` |
 | Схема счетов | `src/components/accounts.tsx` |
 | Анимированные связи MetaMask → мост → Polymarket | `src/components/account-funding-flow.tsx` и одноимённый CSS Module |
 | Торговая страница, открытие события | `src/components/trade.tsx` |
 | Вкладки до 10 матчей, название/иконка, закрытие | `src/components/market-tabs.tsx`, `src/domain/trade-tabs.ts`, `src/styles/market-tabs.css` |
+| Диалог добавления матча из пустого экрана или плюса | `src/components/add-match-dialog.tsx` |
 | Облачные вкладки и выбранная карта события | `src/domain/trade-draft.ts`: `eventTabs`, `tabMarketIds`; сохраняются через `use-trade-draft.ts` |
 | Форма покупки/продажи, предварительная проверка | `src/components/trade-composer.tsx` |
 | Матч и карты в каталоге | `src/components/trade-catalog.tsx` |
@@ -75,6 +77,7 @@ npm run build
 npm run check:secrets
 DESKTOP_ONLY=1 PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:e2e -- --grep 'empty accounts render|four-account trading management'
 PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test e2e/scale.spec.ts
+PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test e2e/access-controls.spec.ts
 ```
 
 Для браузерных тестов сначала запустите production build через `npm run start -- --port 3001`. Они используют отдельные временные Supabase Auth/workspace записи и удаляют их. Финансовые сценарии интерфейса подменяют GET-ответы; реальные покупки, продажи и отмены не выполняются.

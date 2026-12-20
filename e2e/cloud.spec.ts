@@ -402,6 +402,9 @@ test("a public Polymarket event loads and its real watchlist survives reload", a
   const link =
     "https://polymarket.com/ru/esports/cs2/cct-europe/cs2-maybe-lt-2026-11-28";
   await page
+    .getByRole("button", { name: "Добавить матч", exact: true })
+    .click();
+  await page
     .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
     .fill(link);
   await page
@@ -856,6 +859,9 @@ test("trade separates real events, exposes inline choices and keeps the layout r
   await page.goto("/trade");
   for (const slug of ["cs2-maybe-lt-2026-11-28", "cs2-mouzn-hon1-2026-11-28"]) {
     await page
+      .getByRole("button", { name: "Добавить матч", exact: true })
+      .click();
+    await page
       .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
       .fill(`https://polymarket.com/ru/esports/cs2/cct-europe/${slug}`);
     await page
@@ -1016,6 +1022,9 @@ test("live server fallback streams real books without resetting the order draft"
   await page.goto("/trade");
   const timestamp = Math.floor(Date.now() / 300000) * 300;
   await page
+    .getByRole("button", { name: "Добавить матч", exact: true })
+    .click();
+  await page
     .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
     .fill(`https://polymarket.com/event/btc-updown-5m-${timestamp}`);
   await page
@@ -1158,6 +1167,9 @@ test("desktop order entry preserves drafts through reload, new tabs and quote ou
   });
   expect(saved.ok()).toBe(true);
   await page.goto("/trade");
+  await page
+    .getByRole("button", { name: "Добавить матч", exact: true })
+    .click();
   await page
     .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
     .fill(link);
@@ -1341,6 +1353,9 @@ test("compact trading keeps live quotes and exposes queue controls without chart
     },
   );
   await page.goto("/trade");
+  await page
+    .getByRole("button", { name: "Добавить матч", exact: true })
+    .click();
   await page
     .getByRole("textbox", { name: "Ссылка на рынок Polymarket", exact: true })
     .fill(link);

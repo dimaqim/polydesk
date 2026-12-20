@@ -115,3 +115,26 @@ it("never sends a sale for a settled market", async () => {
   ).rejects.toThrow("Нет позиций");
   expect(mocks.place).not.toHaveBeenCalled();
 });
+
+it("pauses new trades reversibly without cancelling existing orders or changing holdings", async () => {
+  const wallet = state.wallets[0];
+  const position = state.positions[0];
+  state.orders = [{ ...seed().orders[0], walletId: wallet.id }];
+  const orders = structuredClone(state.orders);
+  const positions = structuredClone(state.positions);
+  useWorkspace.setState({ data: structuredClone(state) });
+  useWorkspace.getState().select([wallet.id]);
+  useWorkspace.getState().updateWallet(wallet.id, wallet.name, false);
+  expect(useWorkspace.getState().data.selectedWallets).not.toContain(wallet.id);
+  expect(useWorkspace.getState().data.orders).toEqual(orders);
+  expect(useWorkspace.getState().data.positions).toEqual(positions);
+  await expect(
+    useWorkspace.getState().close([position.id], 100, "Market", 0),
+  ).rejects.toThrow("Нет позиций");
+  expect(mocks.place).not.toHaveBeenCalled();
+  useWorkspace.getState().updateWallet(wallet.id, wallet.name, true);
+  await expect(
+    useWorkspace.getState().close([position.id], 100, "Market", 0),
+  ).resolves.toBeUndefined();
+  expect(mocks.place).toHaveBeenCalledTimes(1);
+});

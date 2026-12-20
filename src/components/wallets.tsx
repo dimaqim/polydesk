@@ -2,7 +2,16 @@
 import { portfolio, walletStats } from "@/domain/portfolio";
 import { useWorkspace } from "@/domain/store";
 import { ru } from "@/lib/locale";
-import { ArrowUpDown, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ArrowUpDown,
+  Copy,
+  FileText,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { CounterText } from "./counter-text";
 import { MetaMaskBalance, useMetaMaskBalances } from "./metamask-balance";
@@ -15,7 +24,6 @@ import {
   Field,
   InfoTip,
   Input,
-  Menu,
   Modal,
   money,
   Panel,
@@ -178,7 +186,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
           >
             <option value="All">{ru("All wallets")}</option>
             <option value={"Enabled"}>{ru("Enabled")}</option>
-            <option value={"Disabled"}>{ru("Disabled")}</option>
+            <option value="Disabled">На паузе</option>
             {s.groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {ru(g.name)}
@@ -363,7 +371,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                           <Status
                             status={
                               !w.enabled
-                                ? "Disabled"
+                                ? "Пауза"
                                 : w.syncError
                                   ? "Данные задерживаются"
                                   : w.balanceKnown === false
@@ -378,8 +386,58 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                           <div className="wallet-row-actions">
                             <Button
                               variant="ghost"
+                              aria-label={`Сведения о кошельке ${w.name}`}
+                              title="Сведения о кошельке"
+                              onClick={() => open(w.id)}
+                            >
+                              <FileText size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              aria-label={`Копировать адрес ${w.name}`}
+                              title="Копировать адрес Polymarket"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(
+                                    w.tradingWalletAddress,
+                                  );
+                                  useWorkspace.setState({
+                                    toast: "Адрес скопирован.",
+                                  });
+                                } catch {
+                                  open(w.id);
+                                  setError(
+                                    "Выделите и скопируйте адрес вручную.",
+                                  );
+                                }
+                              }}
+                            >
+                              <Copy size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              aria-label={`${w.enabled ? "Приостановить" : "Возобновить"} торговлю ${w.name}`}
+                              title={
+                                w.enabled
+                                  ? "Пауза новых заявок. Открытые заявки сохраняются."
+                                  : "Возобновить торговлю в PolyDesk"
+                              }
+                              aria-pressed={!w.enabled}
+                              onClick={() =>
+                                store.updateWallet(w.id, w.name, !w.enabled)
+                              }
+                            >
+                              {w.enabled ? (
+                                <Pause size={16} />
+                              ) : (
+                                <Play size={16} />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
                               className="wallet-remove-action"
                               aria-label={`Удалить подключение ${w.name}`}
+                              title="Удалить подключение"
                               disabled={connectionBusy}
                               onClick={() => {
                                 setConnectionError("");
@@ -388,32 +446,6 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                             >
                               <Trash2 size={16} />
                             </Button>
-                            <Menu
-                              items={[
-                                {
-                                  label: "Wallet details",
-                                  onClick: () => open(w.id),
-                                },
-                                {
-                                  label: "Копировать адрес",
-                                  onClick: () =>
-                                    navigator.clipboard?.writeText(
-                                      w.tradingWalletAddress,
-                                    ),
-                                },
-                                {
-                                  label: w.enabled
-                                    ? "Disable trading"
-                                    : "Enable trading",
-                                  onClick: () =>
-                                    store.updateWallet(
-                                      w.id,
-                                      w.name,
-                                      !w.enabled,
-                                    ),
-                                },
-                              ]}
-                            />
                           </div>
                         </td>
                       </tr>
@@ -522,7 +554,7 @@ export function WalletsPage({ onAdd }: { onAdd?: () => void }) {
                       ? "Данные задерживаются"
                       : w.enabled
                         ? "Подключён"
-                        : "Disabled"
+                        : "Пауза"
                 }
               />
             </div>

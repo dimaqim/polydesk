@@ -1271,25 +1271,6 @@ body {
   line-height: 1.35;
   font-weight: 550;
 }
-.metric-card .summary-card-heading > .info-tip {
-  margin-left: auto;
-  align-self: flex-start;
-  margin-top: -2px;
-}
-.metric-card .summary-card-heading .info-tip > button {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-}
-.metric-card .summary-card-heading .info-tip svg {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-}
 .summary-strip.metric-grid .metric-card > strong {
   font-size: 1.75rem;
   line-height: 1.15;
@@ -1650,7 +1631,7 @@ body {
   width: 132px;
 }
 .wallets-table .wallet-col-actions {
-  width: 112px;
+  width: 148px;
 }
 .wallets-panel .wallets-table th:nth-child(n + 3):nth-child(-n + 8),
 .wallets-panel .wallets-table td:nth-child(n + 3):nth-child(-n + 8) {
@@ -1706,8 +1687,7 @@ body {
   gap: 2px;
   min-height: 32px;
 }
-.wallet-row-actions .button,
-.wallet-row-actions .menu-button {
+.wallet-row-actions .button {
   width: 30px;
   height: 30px;
   min-height: 30px;
@@ -1861,24 +1841,6 @@ body {
 }
 .wallet-detail-addresses code {
   font-size: 0.75rem;
-}
-.wallet-detail-dialog .wallet-setup {
-  border: 1px solid var(--border);
-  padding: 14px;
-  border-radius: 10px;
-}
-.wallet-detail-dialog .wallet-setup-heading {
-  gap: 8px;
-}
-.wallet-detail-dialog .wallet-setup-heading h3 {
-  font-size: 0.875rem;
-}
-.wallet-detail-dialog .wallet-session-help {
-  padding: 10px;
-  gap: 6px;
-}
-.wallet-detail-dialog .wallet-session-help > strong {
-  font-size: 0.8125rem;
 }
 .wallet-detail-dialog .dialog-actions {
   margin-top: 0;

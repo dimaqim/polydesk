@@ -1165,26 +1165,6 @@ select.input {
   margin-top: var(--space-3);
   margin-bottom: 0;
 }
-.dropdown {
-  z-index: 75;
-  min-width: 180px;
-  border: 1px solid var(--border);
-  background: var(--elevated);
-  border-radius: 10px;
-  padding: 5px;
-  box-shadow: var(--shadow);
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
-}
-.dropdown > div {
-  padding: 10px var(--space-3);
-  border-radius: 6px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.dropdown > div[data-highlighted] {
-  background: var(--hover);
-  color: var(--text);
-}
 .check {
   display: inline-flex;
   align-items: center;
@@ -3445,12 +3425,6 @@ select.input {
 }
 .dialog-overlay[data-state="closed"] {
   animation: overlay-close var(--duration-quick) var(--ease-smooth-out);
-}
-.dropdown[data-state="open"] {
-  animation: menu-open var(--duration-fast) var(--ease-smooth-out);
-}
-.dropdown[data-state="closed"] {
-  animation: menu-close var(--duration-quick) var(--ease-smooth-out);
 }
 @media (max-width: 767px) {
   .dialog[data-state="open"],

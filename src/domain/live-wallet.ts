@@ -424,6 +424,7 @@ export async function placeLiveOrders(
   options: {
     backgroundVerification?: boolean;
     onVerified?: () => Promise<void>;
+    canSubmit?: (walletId: string) => boolean;
   } = {},
 ) {
   const sessionEpoch = walletSessionEpoch();
@@ -552,6 +553,10 @@ export async function placeLiveOrders(
       try {
         if (sessionEpoch !== walletSessionEpoch())
           throw Error("Сеанс завершён. Новые заявки не отправлены.");
+        if (options.canSubmit && !options.canSubmit(wallet.id))
+          throw Error(
+            "Торговля этим счётом приостановлена. Заявка не отправлена.",
+          );
         const size =
           request.type === "Limit"
             ? request.side === "Buy"
@@ -589,6 +594,10 @@ export async function placeLiveOrders(
         const orderType = request.tif === "FOK" ? OrderType.FOK : OrderType.FAK;
         if (sessionEpoch !== walletSessionEpoch())
           throw Error("Сеанс завершён. Новые заявки не отправлены.");
+        if (options.canSubmit && !options.canSubmit(wallet.id))
+          throw Error(
+            "Торговля этим счётом приостановлена. Заявка не отправлена.",
+          );
         progress(wallet.id, "Отправляем в Polymarket");
         posting = true;
         const response =

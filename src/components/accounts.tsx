@@ -264,8 +264,9 @@ export function AccountsPage() {
       <Modal
         open={!!selected}
         onClose={() => setSelected(null)}
-        title={`Настройка: ${selected?.name ?? ""}`}
-        description="Один раз подтвердите владельца и включите постоянный торговый доступ."
+        title="Настройка доступа"
+        description={selected ? `Счёт «${selected.name}»` : undefined}
+        className="wallet-setup-dialog"
       >
         {selected && <WalletSetup key={selected.id} wallet={selected} />}
       </Modal>

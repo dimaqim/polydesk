@@ -1,7 +1,6 @@
 "use client";
 import { ru } from "@/lib/locale";
 import * as Dialog from "@radix-ui/react-dialog";
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import {
   Bitcoin,
@@ -18,7 +17,6 @@ import {
   Info,
   Landmark,
   LoaderCircle,
-  MoreHorizontal,
   Rocket,
   Search,
   Trophy,
@@ -523,16 +521,16 @@ export function Empty({
   title,
   description,
   action,
+  icon,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  icon?: ReactNode;
 }) {
   return (
     <div className="empty">
-      <div className="empty-mark">
-        <Search size={24} />
-      </div>
+      <div className="empty-mark">{icon ?? <Search size={24} />}</div>
       <h3>{ru(title)}</h3>
       <p>{ru(description)}</p>
       {ru(action)}
@@ -721,34 +719,6 @@ export function Modal({
   );
 }
 
-export function Menu({
-  items,
-}: {
-  items: { label: string; onClick: () => void; danger?: boolean }[];
-}) {
-  return (
-    <Dropdown.Root>
-      <Dropdown.Trigger asChild>
-        <IconButton label={ru("More actions")}>
-          <MoreHorizontal size={18} />
-        </IconButton>
-      </Dropdown.Trigger>
-      <Dropdown.Portal>
-        <Dropdown.Content className="dropdown" align="end" sideOffset={6}>
-          {items.map((x, i) => (
-            <Dropdown.Item
-              className={x.danger ? "negative" : ""}
-              key={i}
-              onSelect={x.onClick}
-            >
-              {ru(x.label)}
-            </Dropdown.Item>
-          ))}
-        </Dropdown.Content>
-      </Dropdown.Portal>
-    </Dropdown.Root>
-  );
-}
 export function ErrorMessage({ children }: { children: ReactNode }) {
   return children ? (
     <div className="error-message" role="alert">
@@ -960,16 +930,16 @@ export function SummaryCards({
           <div className="metric-copy">
             <div className="summary-card-heading">
               <span>{item.label}</span>
-              {item.detail && (
-                <InfoTip label={`О показателе «${item.label}»`}>
-                  {item.detail}
-                </InfoTip>
-              )}
             </div>
             <strong className="metric-value">
               <CounterText>{item.value}</CounterText>
             </strong>
           </div>
+          {item.detail && (
+            <InfoTip label={`О показателе «${item.label}»`}>
+              {item.detail}
+            </InfoTip>
+          )}
           {item.visual && (
             <MetricDiagram visual={item.visual} tone={item.tone} />
           )}

@@ -357,8 +357,7 @@ textarea.input:focus-visible {
   background: var(--surface-inset);
   box-shadow: none;
 }
-.styled-select-content,
-.dropdown {
+.styled-select-content {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--panel);
@@ -373,8 +372,7 @@ textarea.input:focus-visible {
 .styled-select-viewport {
   padding: 0;
 }
-.styled-select-option,
-.dropdown [role="menuitem"] {
+.styled-select-option {
   min-height: 36px;
   display: flex;
   align-items: center;
@@ -386,8 +384,7 @@ textarea.input:focus-visible {
   line-height: 1.4;
   outline: none;
 }
-.styled-select-option[data-highlighted],
-.dropdown [data-highlighted] {
+.styled-select-option[data-highlighted] {
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -586,10 +583,6 @@ textarea.input:focus-visible {
   align-items: center;
   min-height: 24px;
   gap: 8px;
-}
-.metric-card .summary-card-heading > .info-tip {
-  margin: 0 0 0 auto;
-  align-self: center;
 }
 .metric-card .metric-diagram {
   color: var(--accent);

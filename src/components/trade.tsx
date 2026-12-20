@@ -2,6 +2,7 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { appendMatchTab, matchTabs } from "@/domain/trade-tabs";
 import { MarketTabs } from "./market-tabs";
+import { AddMatchDialog } from "./add-match-dialog";
 import {
   eventKey,
   eventTitle,
@@ -11,7 +12,7 @@ import { parseMarketUrl } from "@/domain/market-url";
 import { useWorkspace } from "@/domain/store";
 import type { Market } from "@/domain/types";
 import { ru } from "@/lib/locale";
-import { ArrowUpRight, Link2 } from "lucide-react";
+import { ArrowUpRight, Plus, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CounterText } from "./counter-text";
 import { OrderQueuePanel } from "./order-queue";
@@ -23,7 +24,6 @@ import {
   cents,
   Empty,
   ErrorMessage,
-  Input,
   Modal,
   Panel,
   PanelHead,
@@ -74,8 +74,9 @@ function EmptyTradeWorkspace() {
   const setUrl = (url: string) => updateView({ url });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function open(event: React.FormEvent) {
-    event.preventDefault();
+  const [adding, setAdding] = useState(false);
+  async function open() {
+    if (busy) return;
     const workspace = useWorkspace.getState().workspaceId;
     setBusy(true);
     setError("");
@@ -99,34 +100,36 @@ function EmptyTradeWorkspace() {
     }
   }
   return (
-    <Panel className="empty-trade-panel">
-      <div className="panel-head">
-        <div>
-          <h2>Откройте рынок Polymarket</h2>
-        </div>
-      </div>
-      <form className="market-url" onSubmit={open}>
-        <Link2 size={18} />
-        <Input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-          aria-label="Ссылка на рынок Polymarket"
-          placeholder="https://polymarket.com/…"
+    <>
+      <Panel className="empty-trade-panel">
+        <Empty
+          title="Откройте матч"
+          description="Добавьте ссылку на матч Polymarket."
+          icon={<Trophy size={26} />}
+          action={
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <Plus size={18} />
+              Добавить матч
+            </Button>
+          }
         />
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? "Загружаем…" : "Открыть рынок"}
-          <ArrowUpRight size={16} />
-        </Button>
-      </form>
-      <ErrorMessage>{error}</ErrorMessage>
-      <Empty
-        title="Ваш список рынков пока пуст"
-        description="Здесь появятся добавленные вами события с исходами и текущими ценами."
+      </Panel>
+      <AddMatchDialog
+        open={adding}
+        url={url}
+        busy={busy}
+        error={error}
+        onUrl={setUrl}
+        onClose={() => {
+          setAdding(false);
+          setError("");
+        }}
+        onSubmit={() => void open()}
       />
-    </Panel>
+    </>
   );
 }
+
 function LoadedTradeWorkspace() {
   const mobile = useMobile();
   const [composerOpen, setComposerOpen] = useState(false);
@@ -317,16 +320,18 @@ function LoadedTradeWorkspace() {
       value={activeKey ?? "empty"}
       onValueChange={selectTab}
     >
-      <MarketTabs
-        tabs={tabs}
-        activeKey={activeKey}
-        onAdd={() => {
-          setError("");
-          setUrl("");
-          setAdding(true);
-        }}
-        onClose={closeTab}
-      />
+      {tabs.length > 0 && (
+        <MarketTabs
+          tabs={tabs}
+          activeKey={activeKey}
+          onAdd={() => {
+            setError("");
+            setUrl("");
+            setAdding(true);
+          }}
+          onClose={closeTab}
+        />
+      )}
       <Tabs.Content
         value={activeKey ?? "empty"}
         className="trade-event-content"
@@ -386,10 +391,24 @@ function LoadedTradeWorkspace() {
               )}
             </div>
           ) : (
-            <Panel>
+            <Panel className="empty-trade-panel">
               <Empty
                 title="Откройте матч"
-                description="Нажмите плюс над рабочей областью и добавьте ссылку Polymarket."
+                description="Добавьте ссылку на матч Polymarket."
+                icon={<Trophy size={26} />}
+                action={
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setError("");
+                      setUrl("");
+                      setAdding(true);
+                    }}
+                  >
+                    <Plus size={18} />
+                    Добавить матч
+                  </Button>
+                }
               />
             </Panel>
           )}
@@ -475,53 +494,18 @@ function LoadedTradeWorkspace() {
           </div>
         </Modal>
       </Tabs.Content>
-      <Modal
+      <AddMatchDialog
         open={adding}
+        url={url}
+        busy={loadingMarket}
+        error={error}
+        onUrl={setUrl}
         onClose={() => {
-          if (!loadingMarket) {
-            setAdding(false);
-            setError("");
-          }
+          setAdding(false);
+          setError("");
         }}
-        title="Добавить матч"
-        description="Вставьте ссылку на матч или рынок Polymarket."
-      >
-        <form
-          className="add-match-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void openMarket();
-          }}
-        >
-          <label className="field">
-            <span>Ссылка Polymarket</span>
-            <Input
-              aria-label="Ссылка на рынок Polymarket"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              required
-              placeholder="https://polymarket.com/…"
-              autoFocus
-              disabled={loadingMarket}
-            />
-          </label>
-          <ErrorMessage>{error}</ErrorMessage>
-          <div className="dialog-actions">
-            <Button
-              onClick={() => {
-                setAdding(false);
-                setError("");
-              }}
-              disabled={loadingMarket}
-            >
-              Отмена
-            </Button>
-            <Button type="submit" variant="primary" disabled={loadingMarket}>
-              {loadingMarket ? "Загружаем…" : "Открыть рынок"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onSubmit={() => void openMarket()}
+      />
     </Tabs.Root>
   );
 }

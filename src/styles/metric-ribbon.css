@@ -69,7 +69,7 @@
 }
 .metric-card .metric-copy .summary-card-heading,
 .metric-card .metric-copy .summary-card-heading > span:first-child,
-.metric-card .metric-copy .summary-card-heading .info-tip > button,
+.metric-card > .info-tip > button,
 .metric-copy > .metric-value {
   color: #fff;
 }
@@ -84,7 +84,21 @@
   line-height: 1.2;
   font-weight: 500;
 }
-.metric-copy .info-tip > button:hover {
+.metric-card > .info-tip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  margin: 0;
+}
+.metric-card > .info-tip > button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.metric-card > .info-tip > button:hover {
   background: rgb(255 255 255 / 18%);
 }
 .metric-bg-01 .metric-diagram {
